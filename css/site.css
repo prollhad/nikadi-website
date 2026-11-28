@@ -535,6 +535,8 @@ footer .brand b{font-size:1.2rem}
 .fld > span{font-size:.78rem;letter-spacing:.05em;color:var(--muted)}
 .fld > span i{color:var(--gold);font-style:normal}
 .fld small{font-size:.75rem;color:var(--muted)}
+.mixbox{border:1px solid var(--gold);border-left-width:3px;border-radius:10px;padding:12px 14px;display:grid;gap:8px;background:rgba(201,170,107,.08)}
+.mixbox[hidden]{display:none}.mixbox b{color:var(--gold-hi)}.mixbox p{margin:0;font-size:.92rem}.mixbox select{width:100%}
 .sheet input:not([type=checkbox]):not([type=radio]),.sheet select,.sheet textarea{background:var(--bg);border:1px solid var(--line);color:var(--ink);padding:12px;font-family:var(--body);font-size:1rem;font-weight:400;border-radius:2px;width:100%;min-width:0;color-scheme:dark}
 .sheet input[readonly]{border-style:dashed;color:var(--gold-hi)}
 .sheet textarea{min-height:90px;resize:vertical}

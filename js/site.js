@@ -642,6 +642,25 @@ try{
   function prettyTime(v){var p=v.split(':'),h=+p[0],m=p[1];return ((h%12)||12)+':'+m+(h<12?' AM':' PM');}
   function inr(n){return n.toLocaleString('en-IN');}
 
+  // We have 7 Deluxe Double, 2 Deluxe Twin and 2 Large Twin rooms. Asking for more rooms than one type has: say so and offer the other types.
+  var ROOM_CAP={'Deluxe Double':7,'Deluxe Twin':2,'Large Twin':2},ROOM_TYPES=['Deluxe Double','Deluxe Twin','Large Twin'];
+  function roomKey(v){return /large/i.test(v)?'Large Twin':/twin/i.test(v)?'Deluxe Twin':'Deluxe Double';}
+  function roomMix(f){
+    var box=f.querySelector('[data-role=mixbox]'),room=f.querySelector('[data-role=room]'),rooms=f.querySelector('[data-role=rooms]');
+    if(!box||!room||!rooms)return null;
+    var k=roomKey(room.value),rn=Math.min(11,Math.max(1,+rooms.value||1));
+    if(rn<=ROOM_CAP[k]){box.hidden=true;box.querySelector('[data-role=mixsum]').value='';return null;}
+    var sel=box.querySelector('[data-role=room2]'),others=ROOM_TYPES.filter(function(x){return x!==k;});
+    if(sel.dataset.forType!==k){sel.dataset.forType=k;sel.innerHTML=others.map(function(o){return '<option value="'+o+'">'+o+(o==='Deluxe Double'?' (King bed)':'')+'</option>';}).join('');}
+    var k2=others.indexOf(sel.value)>=0?sel.value:others[0],k3=others.filter(function(x){return x!==k2;})[0];
+    var a=ROOM_CAP[k],b=Math.min(rn-a,ROOM_CAP[k2]),c=Math.min(rn-a-b,ROOM_CAP[k3]),extra=rn-a;
+    var m=[[a,k],[b,k2],[c,k3]].filter(function(x){return x[0]>0;}),txt=m.map(function(x){return x[0]+' '+x[1];}).join(' + ');
+    box.hidden=false;
+    box.querySelector('[data-role=mixnote]').innerHTML='<b>We have only '+a+' '+k+' rooms.</b> Please choose the room type for your other '+extra+(extra>1?' rooms':' room')+':';
+    box.querySelector('[data-role=mixmore]').textContent=c>0?'We have only '+ROOM_CAP[k2]+' '+k2+' rooms too, so your last '+c+(c>1?' rooms are ':' room is ')+k3+'.':'';
+    box.querySelector('[data-role=mixtext]').textContent=txt;box.querySelector('[data-role=mixsum]').value=txt;
+    return m;
+  }
   // live calculations inside each form
   function calc(f){
     var ci=f.querySelector('[data-role=ci]'),co=f.querySelector('[data-role=co]'),n=f.querySelector('[data-role=n]'),
@@ -661,7 +680,12 @@ try{
       rooms.min=need;
       if(!rooms.dataset.manual||(+rooms.value||0)<need)rooms.value=need;
     }
-    if(total){var q=rooms?Math.max(1,+rooms.value||1):1,tt=qq?qq.total*q:0;total.value=nights>0?inr(tt):'';
+    var mix=roomMix(f);
+    if(mix){ // rooms of different types: each type at its own price
+      var mq=mix.map(function(x){return nights>0?NikadiRates.quote(x[1],ci.value,co.value,x[0],pct):null;});
+      rate.value=mix.map(function(x,i){var one=mq[i]?Math.round(mq[i].total/mq[i].nights/x[0]):NikadiRates.memberRate(NikadiRates.rate(x[1],ci.value||NikadiRates.today()),pct);return inr(one);}).filter(function(v,i,a){return a.indexOf(v)===i;}).join(' / ');
+    }
+    if(total){var q=rooms?Math.max(1,+rooms.value||1):1,tt=mix?(nights>0?mq.reduce(function(a,x){return a+x.total;},0):0):qq?qq.total*q:0;total.value=nights>0?inr(tt):'';
       var a50=f.querySelector('[data-role=adv50]');if(a50)a50.value=nights>0?inr(Math.ceil(tt/2)):'';}
   }
   document.querySelectorAll('.wform').forEach(function(f){
@@ -753,7 +777,7 @@ try{
         var g=function(id){var el=f.querySelector('#'+id);return el?el.value.trim():'';};
         var extras=[].slice.call(f.querySelectorAll('#a_x1:checked,#a_x2:checked')).map(function(x){return x.value;}).join(', ');
         var body={action:'deskBookingRequest',guest:g('a_name'),phone:g('a_mob'),email:g('a_email'),guests:(+g('a_ad')||0)+(+g('a_ch')||0),roomsNeeded:+g('a_rooms')||1,
-          roomType:g('a_room'),checkin:g('a_ci'),checkout:g('a_co'),waOk:!!(document.getElementById('a_wa')||{}).checked,notes:[g('a_city'),g('a_cit')?'Arrival '+g('a_cit'):'',extras,g('a_req')].filter(Boolean).join(' · ')};
+          roomType:(f.querySelector('[data-role=mixsum]')||{}).value||g('a_room'),checkin:g('a_ci'),checkout:g('a_co'),waOk:!!(document.getElementById('a_wa')||{}).checked,notes:[g('a_city'),g('a_cit')?'Arrival '+g('a_cit'):'',extras,g('a_req')].filter(Boolean).join(' · ')};
         try{fetch(BOOKING_API,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}).catch(function(){});}catch(err){}
       }
       if(BOOKING_API&&f.id==='fReg'){ // the registration card also goes straight to the staff app

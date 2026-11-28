@@ -921,3 +921,5 @@ button,a,[role=button],.btn,.idc-slot{touch-action:manipulation;-webkit-user-sel
 .wk-msg.sent.wk-pay .wk-send,.wk-msg.sent.wk-warm .wk-send{box-shadow:none;opacity:.8}
 .wk-qr{flex:1 1 100%;display:flex;align-items:center;justify-content:center;gap:8px;min-height:40px;border-radius:10px;border:1px dashed rgba(116,192,140,.8);background:rgba(116,192,140,.08);color:#8fe0a8;font:inherit;font-size:.82rem;font-weight:600;cursor:pointer}
 .wk-qr:active{background:rgba(116,192,140,.2)}
+/* booking form: "we have only 2 Deluxe Twin rooms" box, and the member price line */
+.mixnote select{margin:8px 0 6px}.mixnote .mixsum,.mixnote .small,.mixnote .err{display:block;margin-top:4px}.mem-auto b{color:#8fe0a8}

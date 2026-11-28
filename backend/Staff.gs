@@ -110,7 +110,7 @@ var DESK_SCHEMA = {
     ['checkout', 'Check-out date', 'd'], ['nights', 'Nights', 'n'], ['rate', 'Rate per room per night (₹)', 'n'], ['total', 'Total (₹)', 'n'],
     ['advanceDue', 'Advance required, 50% (₹)', 'n'], ['advancePaid', 'Advance paid (₹)', 'n'], ['refunded', 'Refunded (₹)', 'n'], ['notes', 'Notes'],
     ['created', 'Created', 't'], ['createdBy', 'Created by'], ['confirmedBy', 'Confirmed by'], ['confirmedAt', 'Confirmed at', 't'],
-    ['closedBy', 'Closed by'], ['closedAt', 'Closed at', 't'], ['closeNote', 'Cancellation / closing note'], ['advanceSet', 'Advance agreed (₹, blank = 50%)', 'n'], ['comp', 'Free stay (whose guest)'], ['compRef', 'Free stay reference'], ['waOk', 'WhatsApp messages OK (guest agreed)']] },
+    ['closedBy', 'Closed by'], ['closedAt', 'Closed at', 't'], ['closeNote', 'Cancellation / closing note'], ['advanceSet', 'Advance agreed (₹, blank = 50%)', 'n'], ['comp', 'Free stay (whose guest)'], ['compRef', 'Free stay reference'], ['waOk', 'WhatsApp messages OK (guest agreed)'], ['rateNote', 'Rate note']] },
   charges: { sheet: 'Room charges', cols: [['id', 'ID'], ['at', 'Date', 't'], ['stay', 'Stay ID'], ['room', 'Room', 'n'], ['item', 'Item'], ['qty', 'Qty', 'n'],
     ['price', 'Unit price (₹)', 'n'], ['total', 'Total (₹)', 'n'], ['free', 'Free'], ['note', 'Note'], ['by', 'Added by'], ['removed', 'Removed'], ['from', 'Bedding taken from (clean store / reuse)']] },
   payments: { sheet: 'Payments', cols: [['id', 'ID'], ['at', 'Date', 't'], ['stay', 'Stay ID'], ['room', 'Room', 'n'], ['amount', 'Amount (₹)', 'n'],
@@ -285,7 +285,7 @@ function deskCore(db, hooks) {
       roomType: b.roomType, rooms: roomList(b.rooms), checkin: b.checkin, checkout: b.checkout, nights: b.nights, created: b.created, createdBy: b.createdBy,
       confirmedBy: b.confirmedBy, confirmedAt: b.confirmedAt, closedBy: b.closedBy, closedAt: b.closedAt, closeNote: b.closeNote, daysBefore: daysBefore(b), waOk: b.waOk === 'Yes', comp: b.comp || '', compRef: b.compRef || '' };
     if (mgr) {
-      v.phone = b.phone; v.email = b.email; v.rate = b.rate; v.total = b.total; v.advanceDue = b.advanceDue; v.advanceSet = Number(b.advanceSet) > 0; v.advancePaid = b.advancePaid; v.refunded = b.refunded; v.notes = b.notes;
+      v.phone = b.phone; v.email = b.email; v.rate = b.rate; v.rateNote = b.rateNote || ''; v.rateAuto = bookingAuto(b); v.total = b.total; v.advanceDue = b.advanceDue; v.advanceSet = Number(b.advanceSet) > 0; v.advancePaid = b.advancePaid; v.refunded = b.refunded; v.notes = b.notes;
       v.payments = bookingPays(b.id).map(function (p) { return { id: p.id, at: p.at, amount: p.amount, method: p.method, ref: p.ref, note: p.note, by: p.by }; }).reverse();
       if (b.status === 'Checked in') { var bu = checkinUndoList(b, true); v.undoIn = checkinUndoBlock(bu) || 'ok'; v.undoInRooms = bu.list.map(function (x) { return Number(x.room); }).sort(function (a, c) { return a - c; }); }
       if (b.status === 'No-show' && stmtKey(b)) v.stmtUrl = DESK_STMT_URL + stmtKey(b);
@@ -507,7 +507,7 @@ function deskCore(db, hooks) {
     var tariff = usual > rate ? usual : rate, discounts = [];
     if (usual > rate) {
       var mem = memberOf(s.phone), pct = Math.round((usual - rate) / usual * 100), note = String(s.rateNote || '');
-      var custom = note && !/^Booking /.test(note) && !/member rate$/i.test(note);
+      var custom = note && !/^Booking /.test(note) && !/member rate/i.test(note);
       var label = mem && Number(mem.discount) === pct && !custom ? mem.tier + ' member discount (' + pct + '%)' : custom ? note + ' (' + pct + '%)' : 'Discount (' + pct + '%)';
       discounts.push({ label: label, note: 'On room tariff of ₹' + (usual * nights).toLocaleString('en-IN'), amount: (usual - rate) * nights });
     }
@@ -724,6 +724,72 @@ function deskCore(db, hooks) {
     dealMemo = { day: t, at: now, pm: ist().getUTCHours() >= DEAL_AFTER, deal: deal }; return deal;
   }
   function rateNow(type, ymd) { var r = deskRateOn(type, ymd); if (ymd !== today()) return r; var d = tonightDeal(); return d ? Math.min(r, d[/large/i.test(String(type || '')) ? 'double' : /twin/i.test(String(type || '')) ? 'twin' : 'double']) : r; }
+  /* ---------- Room types we really have · bookings with mixed room types · the member price, applied by itself ----------
+     We have 7 Deluxe Double (king bed), 2 Deluxe Twin and 2 Large Twin rooms (counted from the Rooms list, so it stays right if rooms change).
+     A booking for more rooms than one type has is stored as a mix, e.g. "2 Deluxe Twin + 3 Deluxe Double", and its rate per room per night
+     is the average of those rooms. A guest whose phone number is a Nikadi member gets the member price without anyone tapping a button,
+     unless the front desk agreed a special rate with them (a rate that is not the usual price is never touched). */
+  var DESK_TYPE_ORDER = ['Deluxe Double', 'Deluxe Twin', 'Large Twin'];
+  function typeCaps() { var c = { 'Deluxe Double': 0, 'Deluxe Twin': 0, 'Large Twin': 0 }; db.all('rooms').forEach(function (r) { var k = roomTypeKey(r.type) || 'Deluxe Double'; c[k]++; }); return c; }
+  /* "2 Deluxe Twin + 3 Deluxe Double" or "Deluxe Twin" × n → one type per room ([] for "Any") */
+  function typeList(roomType, n) {
+    var t = String(roomType || ''), out = [], m, re = /(\d+)\s*(?:x|×)?\s*(Deluxe Double|Deluxe Twin|Large Twin)/gi;
+    while ((m = re.exec(t))) { var k = roomTypeKey(m[2]); for (var i = 0; i < Number(m[1]) && out.length < 11; i++) out.push(k); }
+    n = Math.max(1, Math.round(Number(n) || out.length || 1));
+    if (!out.length) { var k1 = roomTypeKey(t); if (!k1) return []; for (var j = 0; j < n; j++) out.push(k1); return out; }
+    while (out.length < n) out.push('Deluxe Double');
+    return out.slice(0, n);
+  }
+  /* never more rooms of a type than we have: the extra ones move to a type that still has room */
+  function fitTypes(list) {
+    var caps = typeCaps(), cnt = {}, out = [], over = 0, moved = false;
+    list.forEach(function (k) { cnt[k] = (cnt[k] || 0) + 1; if (cnt[k] > caps[k]) { cnt[k]--; over++; moved = true; } });
+    DESK_TYPE_ORDER.forEach(function (k) { while (over > 0 && (cnt[k] || 0) < caps[k]) { cnt[k] = (cnt[k] || 0) + 1; over--; } });
+    list.forEach(function (k) { if (out.indexOf(k) < 0 && cnt[k]) out.push(k); }); DESK_TYPE_ORDER.forEach(function (k) { if (out.indexOf(k) < 0 && cnt[k]) out.push(k); });
+    var flat = []; out.forEach(function (k) { for (var i = 0; i < cnt[k]; i++) flat.push(k); });
+    return { list: flat, moved: moved, text: out.length > 1 ? out.map(function (k) { return cnt[k] + ' ' + k; }).join(' + ') : '' };
+  }
+  function roomTypes(nums) { return nums.map(function (n) { return roomTypeKey((find('rooms', 'room', Number(n)) || {}).type) || 'Deluxe Double'; }); }
+  function bookingTypes(b) { var l = roomList(b.rooms); return l.length ? roomTypes(l) : typeList(b.roomType, b.roomsNeeded); }
+  /* usual price per room per night for these rooms: every night at its own date's price, averaged (the website prices a stay the same way) */
+  function avgNight(type, cin, cout) { var n = Math.max(1, nightsBetween(cin, cout)), sum = 0; for (var i = 0; i < n; i++) sum += rateNow(type, addDays(cin, i)); return sum / n; }
+  function stdRate(types, cin, cout) { if (!types.length) types = ['Deluxe Double']; return Math.round(types.reduce(function (a, k) { return a + avgNight(k, cin, cout); }, 0) / types.length); }
+  function flatRate(types, cin, fn) { if (!types.length) types = ['Deluxe Double']; return Math.round(types.reduce(function (a, k) { return a + fn(k, cin); }, 0) / types.length); }
+  function usualRates(types, cin, cout) { return [stdRate(types, cin, cout), flatRate(types, cin, rateNow), flatRate(types, cin, deskRateOn)]; }
+  function memNote(mem) { return mem.tier + ' member rate (' + Number(mem.discount) + '% off)'; }
+  function isMemNote(n) { return /member rate \(\d+% off\)/i.test(String(n || '')); }
+  function memPct(phone) { var mem = memberOf(phone), d = mem ? Number(mem.discount) || 0 : 0; return d > 0 ? { mem: mem, d: d } : null; }
+  function quoteFor(phone, types, cin, cout) {
+    var std = stdRate(types, cin, cout), m = memPct(phone);
+    return { std: std, rate: m ? Math.round(std * (100 - m.d) / 100) : std, note: m ? memNote(m.mem) : '', member: m ? { tier: m.mem.tier, tierKey: m.mem.tierKey, discount: m.d, name: m.mem.name } : null };
+  }
+  /* is this booking still on the usual price (or the member price we set)? Then we may keep it right by ourselves. */
+  function bookingAuto(b) { return !b.comp && (isMemNote(b.rateNote) || usualRates(bookingTypes(b), b.checkin, b.checkout).indexOf(Number(b.rate)) >= 0); }
+  /* the guest is (or has become) a member: give an open booking the member price. Negotiated rates stay as agreed. */
+  function memberSync(b) {
+    if (!b || b.comp || (b.status !== 'Pending' && b.status !== 'Confirmed') || isMemNote(b.rateNote)) return;
+    var m = memPct(b.phone); if (!m || !bookingAuto(b)) return;
+    db.set('bookings', b, { rate: Math.round(Number(b.rate) * (100 - m.d) / 100), rateNote: memNote(m.mem) });
+    recomputeBooking(b);
+  }
+  /* rate when the desk picks the real rooms: same deal, moved to the price of those room types */
+  function confirmRate(b, rooms) {
+    if (b.comp || !bookingAuto(b)) return Number(b.rate);
+    var was = stdRate(typeList(b.roomType, b.roomsNeeded), b.checkin, b.checkout), now = stdRate(roomTypes(rooms), b.checkin, b.checkout);
+    return was === now || !was ? Number(b.rate) : Math.round(Number(b.rate) * now / was);
+  }
+  /* The front desk asks: what is the price for this guest, these rooms, these dates? (fills the rate in the forms by itself) */
+  function quoteApi(req) {
+    var me = auth(req); needMgr(me);
+    if (req.id) { var b0 = find('bookings', 'id', req.id) || fail('no_booking'); memberSync(b0); var rs = (req.rooms || []).map(Number).filter(Boolean);
+      return { rate: rs.length ? confirmRate(b0, rs) : Number(b0.rate), note: b0.rateNote || '', auto: bookingAuto(b0) }; }
+    var cin = String(req.checkin || today()), cout = String(req.checkout || '');
+    if (!isYmd(cin) || !isYmd(cout) || dayNum(cout) <= dayNum(cin)) fail('bad_dates');
+    var nums = (req.rooms || []).map(Number).filter(Boolean), fit = nums.length ? { list: roomTypes(nums), moved: false, text: '' } : fitTypes(typeList(req.roomType, req.roomsNeeded));
+    var q = quoteFor(phoneOk(req.phone || ''), fit.list, cin, cout);
+    q.caps = typeCaps(); q.moved = fit.moved; q.mix = fit.text;
+    return q;
+  };
   /* The no-show statement lives online, like a bill: www.nikadiguesthouse.com/bill/?s=<secret key>. The key is made when the booking is marked
      as a no-show (or the first time the desk asks for the link) and kept in the settings, so the link in the WhatsApp message always works. */
   var DESK_STMT_URL = DESK_BILL_URL.replace('?id=', '?s=');
@@ -791,7 +857,7 @@ function deskCore(db, hooks) {
     var due = Math.max(0, (Number(b.advanceDue) > 0 ? Number(b.advanceDue) : Math.ceil(total / 2)) - Number(b.advancePaid || 0));
     return sal + ', Hare Krishna! Thank you for choosing Nikadi Guest House. Your booking details:\n' +
       'Booking no.: ' + b.id + '\n' +
-      (list.length ? 'Room' + (list.length > 1 ? 's' : '') + ': ' + list.join(', ') + ' (' + DESK_TYPE_INFO[type][0] + ')' : 'Room: ' + rooms + ' × ' + DESK_TYPE_INFO[type][0]) + '\n' +
+      (list.length ? 'Room' + (list.length > 1 ? 's' : '') + ': ' + list.join(', ') + ' (' + (fitTypes(roomTypes(list)).text || DESK_TYPE_INFO[type][0]) + ')' : 'Room: ' + (fitTypes(typeList(b.roomType, rooms)).text || rooms + ' × ' + DESK_TYPE_INFO[type][0])) + '\n' +
       'Check-in: ' + dd(b.checkin) + ', from 11:00 AM\nCheck-out: ' + dd(b.checkout) + ', by 9:00 AM\n' +
       'Guests: ' + (b.guests || 2) + ' · ' + nights + ' night' + (nights > 1 ? 's' : '') + '\n' +
       'Total: ' + rupees(total) + (Number(b.advancePaid) > 0 ? '\nAdvance already received: ' + rupees(b.advancePaid) : '') + '\n\n' +
@@ -1227,8 +1293,10 @@ function deskCore(db, hooks) {
     var rate = comp ? 0 : money(req.rate); if (!comp && !(rate > 0)) fail('rate_required');
     var adv = comp || req.advance === '' || req.advance == null ? 0 : money(req.advance); if (isNaN(adv)) fail('invalid_amount');
     var clash = roomClash(r.room, cin, cout); if (clash) clashFail(r.room, clash);
+    var rnote = text(req.rateNote, 160), mm = comp || isMemNote(rnote) ? null : memPct(phoneOk(req.phone)); // a member on the usual price gets the member price
+    if (mm && usualRates(roomTypes([r.room]), cin, cout).concat([Number(r.rate)]).indexOf(rate) >= 0) { rate = Math.round(rate * (100 - mm.d) / 100); rnote = memNote(mm.mem); }
     var s = db.add('stays', { id: id('S'), room: r.room, guest: guest, phone: phoneOk(req.phone), guests: guests, checkin: cin, checkout: cout,
-      nights: nightsBetween(cin, cout), rate: rate, rateNote: text(req.rateNote, 160), status: 'In house', roomTotal: 0, extras: 0, paid: 0, balance: 0,
+      nights: nightsBetween(cin, cout), rate: rate, rateNote: rnote, status: 'In house', roomTotal: 0, extras: 0, paid: 0, balance: 0,
       notes: text(req.notes, 300), inBy: me.name, inAt: stamp(), outBy: '', outAt: '', booking: '', companions: companionsIn(req.companions, guests), comp: comp, compRef: comp ? text(req.compRef, 120) : '',
       waOk: consent(req.waOk), waOffers: consent(req.waOk) === 'Yes' ? consent(req.waOffers) : 'No' });
     if (adv > 0) {
@@ -1265,6 +1333,11 @@ function deskCore(db, hooks) {
     if (p.rate != null && Number(p.rate) !== Number(s.rate)) {
       var g0 = gate(me, 'updateStay', req, 'Room ' + s.room + ' · ' + s.guest + ': change rate from ₹' + s.rate + ' to ₹' + p.rate + ' per night');
       if (g0) return g0;
+    }
+    /* the phone number was added or changed and it is a member's: the usual price becomes the member price by itself */
+    if (p.phone && p.phone !== s.phone && !s.comp && s.status === 'In house' && p.rate == null && !isMemNote(p.rateNote != null ? p.rateNote : s.rateNote)) {
+      var mu = memPct(p.phone);
+      if (mu && usualRates(roomTypes([s.room]), s.checkin, s.checkout).concat([Number(room(s.room).rate)]).indexOf(Number(s.rate)) >= 0) { p.rate = Math.round(Number(s.rate) * (100 - mu.d) / 100); p.rateNote = memNote(mu.mem); }
     }
     var targetRoom = req.room != null ? Number(req.room) : Number(s.room);
     if (s.status === 'Checked out' && cout !== s.checkout && dayNum(cout) > dayNum(today())) fail('checkout_future');
@@ -2676,8 +2749,9 @@ function deskCore(db, hooks) {
   };
 
   /* ================= Bookings ================= */
+  var inputAuto = false; // the last bookingInput() set the rate by itself (usual or member price): no approval needed for that
   function bookingInput(req, b) {
-    var p = {};
+    var p = {}; inputAuto = false;
     var guest = text(req.guest != null ? req.guest : b && b.guest, 80); if (!guest) fail('name_required'); p.guest = guest;
     p.phone = phoneOk(req.phone != null ? req.phone : b && b.phone);
     if (!p.phone && !(req.comp != null ? req.comp : b && b.comp)) fail('phone_required'); // free stays: phone optional
@@ -2687,7 +2761,11 @@ function deskCore(db, hooks) {
     p.roomsNeeded = Math.round(Number(req.roomsNeeded != null ? req.roomsNeeded : b ? b.roomsNeeded : normal)) || normal;
     if (p.roomsNeeded < minRooms) p.roomsNeeded = minRooms;
     if (p.roomsNeeded > 11) fail('max_guests');
-    p.roomType = text(req.roomType != null ? req.roomType : b && b.roomType, 40) || 'Any';
+    p.roomType = text(req.roomType != null ? req.roomType : b && b.roomType, 60) || 'Any';
+    var fit = fitTypes(typeList(p.roomType, p.roomsNeeded)); // never more Twin / Large Twin rooms than we have
+    if (fit.text) p.roomType = fit.text; else if (fit.moved && fit.list.length) p.roomType = fit.list[0];
+    var held = b && b.status === 'Confirmed', nowRooms = held ? (req.rooms != null ? req.rooms.map(Number) : roomList(b.rooms)) : [];
+    if (held && nowRooms.length) fit = { list: roomTypes(nowRooms) }; // confirmed: priced on the rooms really held
     p.checkin = String(req.checkin != null ? req.checkin : b && b.checkin); p.checkout = String(req.checkout != null ? req.checkout : b && b.checkout);
     if (!isYmd(p.checkin) || !isYmd(p.checkout) || dayNum(p.checkout) <= dayNum(p.checkin)) fail('bad_dates');
     if (dayNum(p.checkout) - dayNum(p.checkin) > 60) fail('bad_dates');
@@ -2696,10 +2774,15 @@ function deskCore(db, hooks) {
     if (comp && DESK_COMP_HOSTS.indexOf(comp) < 0) fail('comp_host');
     if (comp && b && !b.comp && Number(b.advancePaid || 0) - Number(b.refunded || 0) > 0) fail('comp_has_advance');
     p.comp = comp; p.compRef = comp ? text(req.compRef != null ? req.compRef : b && b.compRef, 120) : '';
-    var rate = req.rate != null && req.rate !== '' ? money(req.rate) : b ? Number(b.rate) : NaN;
-    if (isNaN(rate) || rate <= 0) rate = rateNow(p.roomType, p.checkin);
-    p.rate = comp ? 0 : rate;
-    if (!comp && b && b.comp && !(Number(req.rate) > 0)) p.rate = rateNow(p.roomType, p.checkin); // back to a paying guest
+    /* rate: the usual price for these rooms and dates, or the member price when the phone number is a member's.
+       A rate typed by the desk that is neither of those is a negotiated rate and is kept exactly. */
+    var q = quoteFor(p.phone, fit.list, p.checkin, p.checkout), given = req.rate != null && req.rate !== '' ? money(req.rate) : NaN;
+    var changed = !b || (held && roomTypes(nowRooms).join() !== bookingTypes(b).join()) || p.phone !== b.phone || p.checkin !== b.checkin || p.checkout !== b.checkout || p.roomType !== b.roomType || Number(p.roomsNeeded) !== Number(b.roomsNeeded) || (!comp && b.comp);
+    var typed = given > 0 && given !== q.rate && given !== q.std && !(b && given === Number(b.rate));
+    if (typed) { p.rate = given; p.rateNote = ''; }
+    else if (b && !b.comp && !(changed && bookingAuto(b)) && !(given === q.rate || given === q.std)) { p.rate = Number(b.rate); p.rateNote = b.rateNote || ''; }
+    else { p.rate = q.rate; p.rateNote = q.note; inputAuto = true; }
+    if (comp) { p.rate = 0; p.rateNote = ''; }
     p.notes = text(req.notes != null ? req.notes : b && b.notes, 400);
     p.waOk = req.waOk != null ? consent(req.waOk) : b ? (b.waOk || 'No') : 'No';
     return p;
@@ -3406,6 +3489,7 @@ function deskCore(db, hooks) {
     var b = db.add('bookings', Object.assign(p, { id: id('B'), status: 'Pending', source: req._internal && req.source ? text(req.source, 30) : 'Website', rooms: '', nights: 0, total: 0, advanceDue: 0, advancePaid: 0, refunded: 0,
       created: stamp(), createdBy: req._internal && req.source ? text(req.source, 30) : 'Website form', confirmedBy: '', confirmedAt: '', closedBy: '', closedAt: '', closeNote: '' }));
     recomputeBooking(b);
+    memberSync(b); // an online booking from a member's number gets the member price
     return { id: b.id };
   };
 
@@ -3449,12 +3533,15 @@ function deskCore(db, hooks) {
       .sort(function (a, b) { return a.status === b.status ? (a.checkin < b.checkin ? -1 : 1) : a.status === 'Pending' ? -1 : 1; });
     var closed = all.filter(function (b) { return b.status !== 'Pending' && b.status !== 'Confirmed'; }).slice(0, 25);
     void t;
+    open.forEach(memberSync); // guests who joined the membership after booking get the member price
     return { open: open.map(function (b) { return bookingView(b, me); }), closed: closed.map(function (b) { return bookingView(b, me); }) };
   };
 
+  api.quote = quoteApi;
   api.booking = function (req) {
     var me = auth(req);
-    return { booking: bookingView(find('bookings', 'id', req.id) || fail('no_booking'), me) };
+    var b1 = find('bookings', 'id', req.id) || fail('no_booking'); memberSync(b1);
+    return { booking: bookingView(b1, me) };
   };
 
   api.bookingCreate = function (req) {
@@ -3475,7 +3562,7 @@ function deskCore(db, hooks) {
     var b = find('bookings', 'id', req.id) || fail('no_booking');
     if (b.status !== 'Pending' && b.status !== 'Confirmed') fail('booking_closed');
     var p = bookingInput(req, b);
-    if (b.status === 'Confirmed' && !p.comp && !b.comp && Number(p.rate) !== Number(b.rate)) {
+    if (b.status === 'Confirmed' && !p.comp && !b.comp && Number(p.rate) !== Number(b.rate) && !inputAuto) {
       var g0 = gate(me, 'bookingUpdate', req, 'Booking ' + b.id + ' · ' + b.guest + ': change rate from ₹' + b.rate + ' to ₹' + p.rate + ' per room per night');
       if (g0) return g0;
     }
@@ -3499,8 +3586,13 @@ function deskCore(db, hooks) {
     var rooms = (req.rooms || []).map(Number).filter(function (n, i, a) { return n && a.indexOf(n) === i; });
     if (!rooms.length) fail('pick_rooms');
     if (rooms.length * DESK_MAX_GUESTS < Number(b.guests)) fail('max_guests');
-    if (!b.comp && req.rate != null && req.rate !== '') { var rt = money(req.rate); if (!(rt > 0)) fail('rate_required'); db.set('bookings', b, { rate: rt }); }
     rooms.forEach(function (n) { room(n); var c = roomClash(n, b.checkin, b.checkout, { booking: b.id }); if (c) clashFail(n, c); });
+    memberSync(b);
+    if (!b.comp) { // the rate follows the rooms really picked (twin / double), unless the desk typed its own rate
+      var fair = confirmRate(b, rooms), rt = req.rate != null && req.rate !== '' ? money(req.rate) : fair;
+      if (!(rt > 0)) fail('rate_required');
+      if (rt === Number(b.rate) || rt === fair) db.set('bookings', b, { rate: fair }); else db.set('bookings', b, { rate: rt, rateNote: '' });
+    }
     if (b.comp) { // free stay: just reserve the rooms
       db.set('bookings', b, { rooms: rooms.join(', '), roomsNeeded: rooms.length, status: 'Confirmed', confirmedBy: me.name, confirmedAt: stamp() });
       recomputeBooking(b);
@@ -3601,10 +3693,15 @@ function deskCore(db, hooks) {
     if (dayNum(b.checkout) <= dayNum(cin)) fail('bad_dates');
     var left = Number(b.advancePaid || 0) - Number(b.refunded || 0), each = Math.floor(left / rooms.length), guestsLeft = Number(b.guests);
     var made = [];
+    memberSync(b);
+    /* rooms of different types on the usual / member price: each room is billed at its own type's price */
+    var rt0 = roomTypes(rooms), split = !b.comp && rt0.some(function (k) { return k !== rt0[0]; }) && bookingAuto(b), avg0 = stdRate(rt0, b.checkin, b.checkout);
+    var rateOf = function (i) { return b.comp ? 0 : split && avg0 ? Math.round(Number(b.rate) * stdRate([rt0[i]], b.checkin, b.checkout) / avg0) : b.rate; };
+    var noteMem = isMemNote(b.rateNote) ? ' · ' + b.rateNote : '';
     rooms.forEach(function (n, i) {
       var g = Math.min(DESK_MAX_GUESTS, Math.max(1, Math.ceil(guestsLeft / (rooms.length - i)))); guestsLeft -= g;
       var s = db.add('stays', { id: id('S'), room: n, guest: b.guest, phone: b.phone, guests: g, checkin: cin, checkout: b.checkout, nights: nightsBetween(cin, b.checkout),
-        rate: b.comp ? 0 : b.rate, rateNote: 'Booking ' + b.id + (rooms.length > 1 ? ' · ' + rooms.length + ' rooms' : ''), status: 'In house', roomTotal: 0, extras: 0, paid: 0, balance: 0,
+        rate: rateOf(i), rateNote: 'Booking ' + b.id + (rooms.length > 1 ? ' · ' + rooms.length + ' rooms' : '') + noteMem, status: 'In house', roomTotal: 0, extras: 0, paid: 0, balance: 0,
         notes: b.notes, inBy: me.name, inAt: stamp(), outBy: '', outAt: '', booking: b.id, comp: b.comp || '', compRef: b.comp ? b.compRef || '' : '', waOk: b.waOk === 'Yes' ? 'Yes' : 'No', waOffers: 'No' });
       var share = i === 0 ? left - each * (rooms.length - 1) : each;
       if (share > 0) db.add('payments', { id: id('P'), at: stamp(), stay: s.id, room: n, amount: share, method: FROM_ADV, note: 'Advance from booking ' + b.id, by: me.name, booking: b.id, ref: '' });

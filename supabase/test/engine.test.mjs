@@ -477,3 +477,46 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
   }
   if (!free || !lateOk) throw new Error('late check-out step broken');
 }
+{ // room-type limits, mixed bookings and the automatic member price
+  const s = await call('deskState', { token: tok });
+  const add = (ymd, n) => new Date(Date.parse(ymd + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+  let ci = add(s.today, 200); while (new Date(ci + 'T00:00:00Z').getUTCDay() !== 1) ci = add(ci, 1); // a Monday: no weekend price inside
+  const co = add(ci, 2);
+  const q = await call('deskQuote', { token: tok, roomType: 'Deluxe Twin', roomsNeeded: 8, checkin: ci, checkout: co, phone: '' }); // the test guest house has 6 twin + 5 double rooms
+  const q1 = await call('deskQuote', { token: tok, roomType: 'Deluxe Twin', roomsNeeded: 1, checkin: ci, checkout: co });
+  const q2 = await call('deskQuote', { token: tok, roomType: 'Deluxe Double (King)', roomsNeeded: 1, checkin: ci, checkout: co });
+  console.log('quote mix', q.mix, q.moved, q.std, q1.std, q2.std, JSON.stringify(q.caps));
+  if (q.mix !== '6 Deluxe Twin + 2 Deluxe Double' || !q.moved || q.std !== Math.round((6 * q1.std + 2 * q2.std) / 8) || q.caps['Deluxe Twin'] !== 6 || q.caps['Deluxe Double'] !== 5) throw new Error('room mix quote broken');
+  // online booking by a member (9123456789 joined above: Silver, 5% off), asking for 5 twin rooms
+  const r1 = await call('deskBookingRequest', { guest: 'Member Online', phone: '9123456789', guests: 16, roomsNeeded: 8, roomType: 'Deluxe Twin', checkin: ci, checkout: co, waOk: true });
+  const b1 = (await call('deskBooking', { token: tok, id: r1.id })).booking;
+  console.log('member online', b1.roomType, b1.rate, b1.rateNote, b1.total);
+  if (b1.roomType !== '6 Deluxe Twin + 2 Deluxe Double' || b1.rate !== Math.round(q.std * 0.95) || !/Silver member rate \(5% off\)/.test(b1.rateNote) || b1.total !== b1.rate * 8 * 2) throw new Error('member online booking price broken');
+  // a guest books online first, joins the membership afterwards: the open booking moves to the member price
+  const r2 = await call('deskBookingRequest', { guest: 'Joins Later', phone: '9123400001', guests: 2, roomsNeeded: 1, roomType: 'Deluxe Double (King bed)', checkin: ci, checkout: co, waOk: true });
+  const before = (await call('deskBooking', { token: tok, id: r2.id })).booking;
+  const j = await call('join', { name: 'Joins Later', phone: '9123400001', city: 'Kolkata', email: '', password: 'secret123', dob: '1991-02-02' });
+  const list = await call('deskBookings', { token: tok }); const after = list.open.find(b => b.id === r2.id);
+  console.log('joins later', before.rate, '→', after.rate, after.rateNote, j.ok);
+  if (before.rate !== q2.std || before.rateNote || after.rate !== Math.round(q2.std * 0.95) || !/member rate/.test(after.rateNote)) throw new Error('booking did not move to the member price');
+  // a negotiated rate is never touched
+  const c3 = await call('deskBookingCreate', { token: tok, guest: 'Deal Member', phone: '9123456789', guests: 2, roomsNeeded: 1, roomType: 'Deluxe Twin', checkin: add(ci, 7), checkout: add(ci, 9), rate: '2222', waOk: true, source: 'Phone' });
+  const l3 = (await call('deskBookings', { token: tok })).open.find(b => b.id === c3.booking.id);
+  console.log('negotiated', c3.booking.rate, l3.rate, JSON.stringify(l3.rateNote));
+  if (l3.rate !== 2222 || l3.rateNote) throw new Error('negotiated rate was changed');
+  // confirm the mixed booking on real rooms, check in: each room is billed at its own type's member price
+  const cq = await call('deskQuote', { token: tok, id: r1.id, rooms: [1, 3, 5, 7, 9, 11, 2, 4] });
+  if (cq.rate !== b1.rate) throw new Error('confirm quote changed for the same room types: ' + cq.rate);
+  const cq2 = await call('deskQuote', { token: tok, id: r1.id, rooms: [1, 3, 5, 7, 2, 4, 6, 8] });
+  console.log('confirm quote', cq.rate, '4 twin + 4 double →', cq2.rate);
+  if (cq2.rate !== Math.round(b1.rate * Math.round((4 * q1.std + 4 * q2.std) / 8) / q.std)) throw new Error('confirm quote for other rooms broken');
+  // walk-in: member's number on the usual price → member price by itself
+  const free = s.rooms.find(r => r.status === 'Ready' && !r.booked);
+  if (free) {
+    const wq = await call('deskQuote', { token: tok, rooms: [free.room], checkin: s.today, checkout: add(s.today, 1), phone: '9123456789' });
+    const w = await call('deskCheckIn', { token: tok, room: free.room, guest: 'Walk Member', phone: '9123456789', guests: 1, checkin: s.today, checkout: add(s.today, 1), rate: String(wq.std), advance: 0, method: 'Cash', waOk: false });
+    const st = w.ok ? (await call('deskStay', { token: tok, id: w.stay.id })).stay : {};
+    console.log('walk-in member', wq.std, wq.rate, wq.note, w.ok || w.error, st.rate, st.rateNote);
+    if (!w.ok || wq.rate !== Math.round(wq.std * 0.95) || st.rate !== wq.rate || !/Silver member rate/.test(st.rateNote)) throw new Error('walk-in member price broken');
+  } else console.log('walk-in member: no ready room, skipped');
+}
