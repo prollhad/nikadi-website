@@ -3519,5 +3519,124 @@
 "Дата",
 "日期",
 "Fecha"
+],
+"Festival months · stays from 24 December to 31 March": [
+"উৎসবের মাস · ২৪ ডিসেম্বর থেকে ৩১ মার্চ পর্যন্ত থাকা",
+"उत्सव के महीने · 24 दिसंबर से 31 मार्च तक का ठहराव",
+"Фестивальные месяцы · проживание с 24 декабря по 31 марта",
+"节庆月份 · 12月24日至3月31日的入住",
+"Meses de festival · estancias del 24 de diciembre al 31 de marzo"
+],
+"NON-REFUNDABLE ADVANCE": [
+"অগ্রিম অফেরতযোগ্য",
+"अग्रिम राशि वापस नहीं होगी",
+"ПРЕДОПЛАТА НЕ ВОЗВРАЩАЕТСЯ",
+"预付款不予退还",
+"ANTICIPO NO REEMBOLSABLE"
+],
+"For any stay from 24 December to 31 March, the advance is <strong>not refunded once it is paid</strong>, whenever you cancel, and it cannot be moved to other dates. These are our busiest months: rooms are booked 2 to 3 months ahead, and we turn other guests away to hold your room.": [
+"২৪ ডিসেম্বর থেকে ৩১ মার্চের মধ্যে যেকোনো থাকার জন্য, অগ্রিম <strong>একবার দেওয়া হলে আর ফেরত দেওয়া হয় না</strong>, আপনি যখনই বাতিল করুন, এবং তা অন্য তারিখে সরানো যায় না। এগুলি আমাদের সবচেয়ে ব্যস্ত মাস: ঘর ২ থেকে ৩ মাস আগে বুক হয়ে যায়, এবং আপনার ঘর ধরে রাখতে আমরা অন্য অতিথিদের ফিরিয়ে দিই।",
+"24 दिसंबर से 31 मार्च के बीच के किसी भी ठहराव के लिए, अग्रिम राशि <strong>एक बार भुगतान होने के बाद वापस नहीं की जाती</strong>, आप जब भी रद्द करें, और इसे दूसरी तारीखों पर नहीं बदला जा सकता। ये हमारे सबसे व्यस्त महीने हैं: कमरे 2 से 3 महीने पहले बुक हो जाते हैं, और आपका कमरा रोकने के लिए हम दूसरे मेहमानों को मना करते हैं।",
+"Для любого проживания с 24 декабря по 31 марта предоплата <strong>после внесения не возвращается</strong>, когда бы вы ни отменили бронь, и её нельзя перенести на другие даты. Это наши самые загруженные месяцы: номера бронируют за 2–3 месяца, и мы отказываем другим гостям, чтобы сохранить номер за вами.",
+"凡12月24日至3月31日期间的入住，预付款<strong>一经支付概不退还</strong>，无论何时取消，且不可改到其他日期。这是我们最繁忙的月份：客房提前2至3个月就被订满，为给您保留房间，我们会婉拒其他客人。",
+"Para cualquier estancia del 24 de diciembre al 31 de marzo, el anticipo <strong>no se reembolsa una vez pagado</strong>, cancele cuando cancele, y no puede trasladarse a otras fechas. Son nuestros meses de mayor demanda: las habitaciones se reservan con 2 o 3 meses de antelación y rechazamos a otros huéspedes para guardarle la suya."
+],
+"For all other dates (1 April to 23 December):": [
+"অন্য সব তারিখের জন্য (১ এপ্রিল থেকে ২৩ ডিসেম্বর):",
+"बाकी सभी तारीखों के लिए (1 अप्रैल से 23 दिसंबर):",
+"Для всех остальных дат (с 1 апреля по 23 декабря):",
+"其他所有日期（4月1日至12月23日）：",
+"Para todas las demás fechas (del 1 de abril al 23 de diciembre):"
+],
+"When a refund is due (not for festival-month stays), the full advance goes back to the same UPI ID or bank account you paid from.": [
+"যখন ফেরত প্রাপ্য হয় (উৎসবের মাসের থাকার জন্য নয়), পুরো অগ্রিম সেই UPI আইডি বা ব্যাংক অ্যাকাউন্টেই ফেরত যায় যেখান থেকে আপনি পরিশোধ করেছিলেন।",
+"जब रिफंड बनता है (उत्सव के महीनों के ठहराव के लिए नहीं), पूरी अग्रिम राशि उसी UPI आईडी या बैंक खाते में वापस जाती है जिससे आपने भुगतान किया था।",
+"Когда возврат положен (не для проживания в фестивальные месяцы), вся предоплата возвращается на тот же UPI ID или банковский счёт, с которого вы платили.",
+"符合退款条件时（节庆月份的入住除外），全部预付款将退回您付款时使用的同一UPI账号或银行账户。",
+"Cuando corresponde un reembolso (no en estancias de los meses de festival), el anticipo completo vuelve al mismo ID de UPI o cuenta bancaria desde la que pagó."
+],
+"The advance is for the dates you booked and cannot be moved to other dates. Outside the festival months, to change dates, cancel 3 or more days before check-in for a full refund, then make a new booking.": [
+"অগ্রিম আপনার বুক করা তারিখের জন্য এবং তা অন্য তারিখে সরানো যায় না। উৎসবের মাসের বাইরে, তারিখ বদলাতে চাইলে চেক-ইনের ৩ বা তার বেশি দিন আগে বাতিল করে পুরো টাকা ফেরত নিন, তারপর নতুন বুকিং করুন।",
+"अग्रिम राशि आपकी बुक की हुई तारीखों के लिए है और इसे दूसरी तारीखों पर नहीं बदला जा सकता। उत्सव के महीनों के बाहर, तारीख बदलने के लिए चेक-इन से 3 या अधिक दिन पहले रद्द करके पूरा रिफंड लें, फिर नई बुकिंग करें।",
+"Предоплата действует для забронированных дат и не переносится на другие даты. Вне фестивальных месяцев, чтобы изменить даты, отмените бронь за 3 или более дней до заезда с полным возвратом и оформите новую.",
+"预付款仅适用于您预订的日期，不可改到其他日期。节庆月份以外，如需更改日期，请在入住前3天或更早取消以获得全额退款，然后重新预订。",
+"El anticipo corresponde a las fechas reservadas y no puede trasladarse a otras. Fuera de los meses de festival, para cambiar de fechas cancele 3 o más días antes de la llegada con reembolso completo y haga una nueva reserva."
+],
+"To confirm a booking we need an advance of <b>50% of the total room price</b>. <b>Festival months, stays from 24 December to 31 March: NON-REFUNDABLE ADVANCE.</b> Once paid, it is not refunded if you cancel. For other dates, cancel <b>3 or more days before check-in</b> and we refund the full advance; less than 3 days before check-in, on the day of arrival, or a no-show is <b>not refunded</b>. The advance cannot be moved to another date.": [
+"বুকিং নিশ্চিত করতে <b>মোট ঘরভাড়ার ৫০%</b> অগ্রিম প্রয়োজন। <b>উৎসবের মাস, ২৪ ডিসেম্বর থেকে ৩১ মার্চের থাকা: অগ্রিম অফেরতযোগ্য।</b> একবার দেওয়া হলে, বাতিল করলেও ফেরত দেওয়া হয় না। অন্য তারিখের জন্য, <b>চেক-ইনের ৩ বা তার বেশি দিন আগে</b> বাতিল করলে আমরা পুরো অগ্রিম ফেরত দিই; চেক-ইনের ৩ দিনের কম আগে, আসার দিনে, বা না এলে <b>ফেরত দেওয়া হয় না</b>। অগ্রিম অন্য তারিখে সরানো যায় না।",
+"बुकिंग पक्की करने के लिए <b>कुल कमरा किराए का 50%</b> अग्रिम चाहिए। <b>उत्सव के महीने, 24 दिसंबर से 31 मार्च तक का ठहराव: अग्रिम राशि वापस नहीं होगी।</b> एक बार भुगतान के बाद, रद्द करने पर भी वापस नहीं की जाती। बाकी तारीखों के लिए, <b>चेक-इन से 3 या अधिक दिन पहले</b> रद्द करने पर हम पूरी अग्रिम राशि लौटाते हैं; चेक-इन से 3 दिन से कम पहले, आगमन के दिन, या न आने पर <b>रिफंड नहीं</b> मिलता। अग्रिम राशि दूसरी तारीख पर नहीं बदली जा सकती।",
+"Для подтверждения брони нужна предоплата <b>50% от общей стоимости номера</b>. <b>Фестивальные месяцы, проживание с 24 декабря по 31 марта: ПРЕДОПЛАТА НЕ ВОЗВРАЩАЕТСЯ.</b> После внесения она не возвращается при отмене. Для остальных дат: при отмене <b>за 3 или более дней до заезда</b> мы возвращаем всю предоплату; менее чем за 3 дня до заезда, в день прибытия или при неявке она <b>не возвращается</b>. Предоплату нельзя перенести на другую дату.",
+"确认预订需支付<b>房费总额50%</b>的预付款。<b>节庆月份（12月24日至3月31日的入住）：预付款不予退还。</b>一经支付，取消也不退。其他日期：<b>入住前3天或更早</b>取消，全额退还预付款；入住前不足3天、到店当天取消或未入住，<b>不予退款</b>。预付款不可改到其他日期。",
+"Para confirmar una reserva necesitamos un anticipo del <b>50% del precio total de la habitación</b>. <b>Meses de festival, estancias del 24 de diciembre al 31 de marzo: ANTICIPO NO REEMBOLSABLE.</b> Una vez pagado, no se devuelve si cancela. Para otras fechas, cancele <b>3 o más días antes de la llegada</b> y devolvemos todo el anticipo; con menos de 3 días, el día de llegada o si no se presenta, <b>no hay reembolso</b>. El anticipo no puede trasladarse a otra fecha."
+],
+"For stays from 24 December to 31 March (our festival months) the advance is <span>non-refundable</span>. For other dates, cancel 3 or more days before check-in and we refund your full advance. <span>Less than 3 days before, on the day of arrival or a no-show is not refunded.</span> <a>Read the full policy</a>.": [
+"২৪ ডিসেম্বর থেকে ৩১ মার্চের থাকার জন্য (আমাদের উৎসবের মাস) অগ্রিম <span>অফেরতযোগ্য</span>। অন্য তারিখের জন্য, চেক-ইনের ৩ বা তার বেশি দিন আগে বাতিল করলে আমরা পুরো অগ্রিম ফেরত দিই। <span>৩ দিনের কম আগে, আসার দিনে বা না এলে ফেরত দেওয়া হয় না।</span> <a>পুরো নীতি পড়ুন</a>।",
+"24 दिसंबर से 31 मार्च के ठहराव के लिए (हमारे उत्सव के महीने) अग्रिम राशि <span>वापस नहीं होती</span>। बाकी तारीखों के लिए, चेक-इन से 3 या अधिक दिन पहले रद्द करने पर हम पूरी अग्रिम राशि लौटाते हैं। <span>3 दिन से कम पहले, आगमन के दिन या न आने पर रिफंड नहीं मिलता।</span> <a>पूरी नीति पढ़ें</a>।",
+"Для проживания с 24 декабря по 31 марта (наши фестивальные месяцы) предоплата <span>не возвращается</span>. Для остальных дат: при отмене за 3 или более дней до заезда мы возвращаем всю предоплату. <span>Менее чем за 3 дня, в день прибытия или при неявке возврата нет.</span> <a>Читать полные правила</a>.",
+"12月24日至3月31日（我们的节庆月份）的入住，预付款<span>不予退还</span>。其他日期：入住前3天或更早取消，全额退还预付款。<span>不足3天、到店当天取消或未入住，不予退款。</span><a>阅读完整政策</a>。",
+"Para estancias del 24 de diciembre al 31 de marzo (nuestros meses de festival) el anticipo es <span>no reembolsable</span>. Para otras fechas, cancele 3 o más días antes de la llegada y le devolvemos todo el anticipo. <span>Con menos de 3 días, el día de llegada o si no se presenta, no hay reembolso.</span> <a>Lea la política completa</a>."
+],
+"<b>NON-REFUNDABLE ADVANCE FOR THESE DATES</b>Your stay is in one of our festival months (bookings from 24 December to 31 March). Once the advance is paid, it is not refunded if you cancel.": [
+"<b>এই তারিখগুলির জন্য অগ্রিম অফেরতযোগ্য</b>আপনার থাকা আমাদের উৎসবের মাসের মধ্যে পড়ছে (২৪ ডিসেম্বর থেকে ৩১ মার্চের বুকিং)। অগ্রিম একবার দেওয়া হলে, বাতিল করলেও ফেরত দেওয়া হয় না।",
+"<b>इन तारीखों के लिए अग्रिम राशि वापस नहीं होगी</b>आपका ठहराव हमारे उत्सव के महीनों में है (24 दिसंबर से 31 मार्च की बुकिंग)। अग्रिम का भुगतान होने के बाद, रद्द करने पर भी वापस नहीं किया जाता।",
+"<b>ДЛЯ ЭТИХ ДАТ ПРЕДОПЛАТА НЕ ВОЗВРАЩАЕТСЯ</b>Ваше проживание приходится на один из наших фестивальных месяцев (брони с 24 декабря по 31 марта). После внесения предоплата не возвращается при отмене.",
+"<b>这些日期的预付款不予退还</b>您的入住在我们的节庆月份内（12月24日至3月31日的预订）。预付款一经支付，取消也不退。",
+"<b>ANTICIPO NO REEMBOLSABLE PARA ESTAS FECHAS</b>Su estancia cae en uno de nuestros meses de festival (reservas del 24 de diciembre al 31 de marzo). Una vez pagado el anticipo, no se devuelve si cancela."
+],
+"I agree to the advance and cancellation policy: 50% advance;": [
+"আমি অগ্রিম ও বাতিল নীতিতে সম্মত: ৫০% অগ্রিম;",
+"मैं अग्रिम और रद्दीकरण नीति से सहमत हूँ: 50% अग्रिम;",
+"Я согласен(на) с правилами предоплаты и отмены: предоплата 50%;",
+"我同意预付款及取消政策：预付50%；",
+"Acepto la política de anticipo y cancelación: 50% de anticipo;"
+],
+"for stays from 24 December to 31 March the advance is non-refundable": [
+"২৪ ডিসেম্বর থেকে ৩১ মার্চের থাকার জন্য অগ্রিম অফেরতযোগ্য",
+"24 दिसंबर से 31 मार्च के ठहराव के लिए अग्रिम राशि वापस नहीं होगी",
+"для проживания с 24 декабря по 31 марта предоплата не возвращается",
+"12月24日至3月31日的入住，预付款不予退还",
+"para estancias del 24 de diciembre al 31 de marzo el anticipo no es reembolsable"
+],
+"; for other dates, full refund only if cancelled 3 or more days before check-in;": [
+"; অন্য তারিখের জন্য, চেক-ইনের ৩ বা তার বেশি দিন আগে বাতিল করলেই পুরো ফেরত;",
+"; बाकी तारीखों के लिए, चेक-इन से 3 या अधिक दिन पहले रद्द करने पर ही पूरा रिफंड;",
+"; для остальных дат полный возврат только при отмене за 3 или более дней до заезда;",
+"；其他日期，仅在入住前3天或更早取消才可全额退款；",
+"; para otras fechas, reembolso completo solo si cancela 3 o más días antes de la llegada;"
+],
+"Pure vegetarian property. No smoking, tobacco, gutka, pan or alcohol, with a ₹2,000 fine for any violation. Meals are not served; Govinda's is a 10 minute walk. A first aid kit is kept at reception. A 50% advance confirms your booking: <span>non-refundable for stays from 24 December to 31 March; for other dates, refundable only if you cancel 3 or more days before check-in</span> (<a>policy</a>).": [
+"সম্পূর্ণ নিরামিষ প্রতিষ্ঠান। ধূমপান, তামাক, গুটখা, পান বা মদ নিষিদ্ধ; যেকোনো লঙ্ঘনে ₹২,০০০ জরিমানা। খাবার পরিবেশন করা হয় না; গোবিন্দাজ ১০ মিনিটের হাঁটা পথ। রিসেপশনে প্রাথমিক চিকিৎসার বাক্স রাখা আছে। ৫০% অগ্রিমে আপনার বুকিং নিশ্চিত হয়: <span>২৪ ডিসেম্বর থেকে ৩১ মার্চের থাকার জন্য অফেরতযোগ্য; অন্য তারিখের জন্য, চেক-ইনের ৩ বা তার বেশি দিন আগে বাতিল করলেই ফেরতযোগ্য</span> (<a>নীতি</a>)।",
+"पूर्ण शाकाहारी संपत्ति। धूम्रपान, तंबाकू, गुटखा, पान या शराब वर्जित; किसी भी उल्लंघन पर ₹2,000 जुर्माना। भोजन नहीं परोसा जाता; गोविंदा'ज़ 10 मिनट की पैदल दूरी पर है। रिसेप्शन पर प्राथमिक चिकित्सा किट रखी है। 50% अग्रिम से आपकी बुकिंग पक्की होती है: <span>24 दिसंबर से 31 मार्च के ठहराव के लिए वापस नहीं होती; बाकी तारीखों के लिए, चेक-इन से 3 या अधिक दिन पहले रद्द करने पर ही वापस होती है</span> (<a>नीति</a>)।",
+"Полностью вегетарианский объект. Курение, табак, гутка, пан и алкоголь запрещены; штраф ₹2 000 за любое нарушение. Питание не предоставляется; до Govinda's 10 минут пешком. Аптечка находится на ресепшене. Бронь подтверждается предоплатой 50%: <span>для проживания с 24 декабря по 31 марта она не возвращается; для остальных дат возвращается только при отмене за 3 или более дней до заезда</span> (<a>правила</a>).",
+"纯素食物业。禁止吸烟、烟草、古特卡、槟榔或酒精，违者罚款₹2,000。不供应餐食；步行10分钟可到Govinda's。前台备有急救箱。支付50%预付款即可确认预订：<span>12月24日至3月31日的入住不予退还；其他日期仅在入住前3天或更早取消才可退款</span>（<a>政策</a>）。",
+"Propiedad estrictamente vegetariana. Prohibido fumar, tabaco, gutka, pan o alcohol, con multa de ₹2.000 por cualquier infracción. No se sirven comidas; Govinda's está a 10 minutos a pie. Hay un botiquín en recepción. Un anticipo del 50% confirma su reserva: <span>no reembolsable para estancias del 24 de diciembre al 31 de marzo; para otras fechas, reembolsable solo si cancela 3 o más días antes de la llegada</span> (<a>política</a>)."
+],
+"NON-REFUNDABLE ADVANCE FOR THESE DATES": [
+"এই তারিখগুলির জন্য অগ্রিম অফেরতযোগ্য",
+"इन तारीखों के लिए अग्रिम राशि वापस नहीं होगी",
+"ДЛЯ ЭТИХ ДАТ ПРЕДОПЛАТА НЕ ВОЗВРАЩАЕТСЯ",
+"这些日期的预付款不予退还",
+"ANTICIPO NO REEMBOLSABLE PARA ESTAS FECHAS"
+],
+"This is one of our festival months (bookings from 24 December to 31 March). Once the advance is paid, it is not refunded if you cancel.": [
+"এটি আমাদের উৎসবের মাসগুলির একটি (২৪ ডিসেম্বর থেকে ৩১ মার্চের বুকিং)। অগ্রিম একবার দেওয়া হলে, বাতিল করলেও ফেরত দেওয়া হয় না।",
+"यह हमारे उत्सव के महीनों में से एक है (24 दिसंबर से 31 मार्च की बुकिंग)। अग्रिम का भुगतान होने के बाद, रद्द करने पर भी वापस नहीं किया जाता।",
+"Это один из наших фестивальных месяцев (брони с 24 декабря по 31 марта). После внесения предоплата не возвращается при отмене.",
+"这是我们的节庆月份之一（12月24日至3月31日的预订）。预付款一经支付，取消也不退。",
+"Es uno de nuestros meses de festival (reservas del 24 de diciembre al 31 de marzo). Una vez pagado el anticipo, no se devuelve si cancela."
+],
+"NON-REFUNDABLE ADVANCE IN FESTIVAL MONTHS": [
+"উৎসবের মাসে অগ্রিম অফেরতযোগ্য",
+"उत्सव के महीनों में अग्रिम राशि वापस नहीं होगी",
+"В ФЕСТИВАЛЬНЫЕ МЕСЯЦЫ ПРЕДОПЛАТА НЕ ВОЗВРАЩАЕТСЯ",
+"节庆月份预付款不予退还",
+"ANTICIPO NO REEMBOLSABLE EN MESES DE FESTIVAL"
+],
+"For stays from 24 December to 31 March the advance is not refunded if you cancel.": [
+"২৪ ডিসেম্বর থেকে ৩১ মার্চের থাকার জন্য, বাতিল করলে অগ্রিম ফেরত দেওয়া হয় না।",
+"24 दिसंबर से 31 मार्च के ठहराव के लिए, रद्द करने पर अग्रिम राशि वापस नहीं की जाती।",
+"Для проживания с 24 декабря по 31 марта предоплата при отмене не возвращается.",
+"12月24日至3月31日的入住，取消时预付款不予退还。",
+"Para estancias del 24 de diciembre al 31 de marzo, el anticipo no se devuelve si cancela."
 ]
 }

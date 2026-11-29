@@ -923,3 +923,5 @@ button,a,[role=button],.btn,.idc-slot{touch-action:manipulation;-webkit-user-sel
 .wk-qr:active{background:rgba(116,192,140,.2)}
 /* booking form: "we have only 2 Deluxe Twin rooms" box, and the member price line */
 .mixnote select{margin:8px 0 6px}.mixnote .mixsum,.mixnote .small,.mixnote .err{display:block;margin-top:4px}.mem-auto b{color:#8fe0a8}
+/* festival months: non-refundable advance warning */
+.fest-note{border-width:2px}.fest-note b{letter-spacing:.04em;font-size:1.02em}

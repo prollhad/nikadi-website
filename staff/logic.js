@@ -86,10 +86,30 @@ var DESK_HSN = {
 };
 var DESK_POLICY = {
   advancePct: 50,      // advance needed to confirm a booking
-  freeCancelDays: 3,   // cancel at least this many days before check-in = full refund of the advance
-  text: 'To confirm a booking we need an advance of 50% of the total room price. Cancel 3 or more days before check-in and we refund the full advance. ' +
-    'Cancellations less than 3 days before check-in, on the day of arrival, or no-shows are not refunded, and the advance cannot be moved to another date.'
+  freeCancelDays: 3,   // cancel at least this many days before check-in = full refund of the advance (April to November check-ins)
+  /* Festival months (owner, 29-30 Nov 2026): for stays from 24 December to 31 March the advance is NON-REFUNDABLE: once paid it is not
+     given back, whenever the guest cancels. These are the busy months: rooms are booked 2 to 3 months ahead and other guests are turned
+     away to hold the room. Bookings whose advance was already recorded before festFrom keep the 3-day rule they were told when they paid. */
+  festStart: '12-24', festEnd: '03-31',   // month-day, every year
+  festFrom: '2026-11-30',
+  text: 'To confirm a booking we need an advance of 50% of the total room price. FESTIVAL MONTHS, stays from 24 December to 31 March: NON-REFUNDABLE ADVANCE. Once the advance is paid it is not refunded if you cancel, ' +
+    'because these are our busiest months and we turn other guests away to hold your room. Other dates: cancel 3 or more days before check-in and we refund the full advance; ' +
+    'less than 3 days before, on the day of arrival, or a no-show is not refunded. The advance cannot be moved to another date.'
 };
+/* Is this night in the festival months (24 December to 31 March)? With a check-out date: does any night of the stay fall in them? */
+function deskFestDate(ymd, cout) {
+  function one(d) { var md = String(d || '').slice(5, 10); return md.length === 5 && (md >= DESK_POLICY.festStart || md <= DESK_POLICY.festEnd); }
+  if (one(ymd)) return true;
+  if (!cout || !/^\d{4}-\d\d-\d\d$/.test(String(ymd)) || !/^\d{4}-\d\d-\d\d$/.test(String(cout))) return false;
+  var a = Date.parse(ymd + 'T00:00:00Z'), b = Date.parse(cout + 'T00:00:00Z');
+  for (var t = a + 864e5, i = 0; t < b && i < 400; t += 864e5, i++) if (one(new Date(t).toISOString().slice(0, 10))) return true;
+  return false;
+}
+/* The one cancellation line to tell a guest for their dates */
+function deskCancelLine(ymd, cout) {
+  return deskFestDate(ymd, cout) ? 'Cancellation: *NON-REFUNDABLE ADVANCE.* Your dates are in our festival months (24 December to 31 March), so the advance is not refunded if you cancel and cannot be moved to another date.'
+    : 'Cancellation: 3 or more days before check-in, full refund of the advance; after that the advance is not refundable.';
+}
 
 var DESK_SCHEMA = {
   rooms: { sheet: 'Rooms', cols: [['room', 'Room', 'n'], ['type', 'Room type'], ['beds', 'Beds'], ['rate', 'Usual rate per night (₹)', 'n'],
@@ -273,6 +293,10 @@ function deskCore(db, hooks) {
     db.set('bookings', b, { nights: nights, total: total, advanceDue: b.comp ? 0 : Number(b.advanceSet) > 0 ? Number(b.advanceSet) : Math.ceil(total * DESK_POLICY.advancePct / 100), advancePaid: paid, refunded: refunded });
   }
   function daysBefore(b) { return Math.round(dayNum(b.checkin) - dayNum(today())); }
+  /* festival-month booking whose advance falls under the no-refund rule (advance recorded on or after festFrom) */
+  function festNoRefund(b) { return deskFestDate(b.checkin, b.checkout) && String(b.confirmedAt || stamp()).slice(0, 10) >= DESK_POLICY.festFrom; }
+  /* what the policy gives back if this booking is cancelled today */
+  function policyRefundOf(b) { return b.status === 'Confirmed' && !festNoRefund(b) && daysBefore(b) >= DESK_POLICY.freeCancelDays ? Number(b.advancePaid || 0) - Number(b.refunded || 0) : 0; }
   function bookingView(b, me) {
     var mgr = isMgr(me);
     var v = { id: b.id, status: b.status, source: b.source, guest: mgr ? b.guest : String(b.guest || '').split(/\s+/)[0], guests: b.guests, roomsNeeded: b.roomsNeeded,
@@ -283,7 +307,7 @@ function deskCore(db, hooks) {
       v.payments = bookingPays(b.id).map(function (p) { return { id: p.id, at: p.at, amount: p.amount, method: p.method, ref: p.ref, note: p.note, by: p.by }; }).reverse();
       if (b.status === 'Checked in') { var bu = checkinUndoList(b, true); v.undoIn = checkinUndoBlock(bu) || 'ok'; v.undoInRooms = bu.list.map(function (x) { return Number(x.room); }).sort(function (a, c) { return a - c; }); }
       if (b.status === 'No-show' && stmtKey(b)) v.stmtUrl = DESK_STMT_URL + stmtKey(b);
-      v.refundable = b.status === 'Confirmed' && daysBefore(b) >= DESK_POLICY.freeCancelDays ? Number(b.advancePaid || 0) - Number(b.refunded || 0) : 0;
+      v.refundable = policyRefundOf(b); v.fest = deskFestDate(b.checkin, b.checkout); v.festNoRefund = festNoRefund(b); v.festOld = v.fest && !v.festNoRefund && b.status === 'Confirmed';
     }
     return v;
   }
@@ -648,7 +672,7 @@ function deskCore(db, hooks) {
   function waHandText(kind, p, link) {
     if (kind === 'welcome') return p[0] + ', Hare Krishna! Welcome to Nikadi Guest House!\nYour room is ' + p[1] + ', from ' + p[2] + ' to ' + p[3] + '. Check-out is by 9:00 AM.\nFor anything you need, just reply here or call +91 75011 01137.\n🌐 ' + DESK_WA_SITE;
     if (kind === 'membership') return p[0] + ', Hare Krishna! Thank you for choosing Nikadi Guest House.\nJoin the free Nikadi Membership and get 100 welcome points:\n⭐ Silver (on joining): 5% off every stay, 1 point per ₹100, birthday points\n⭐ Gold (15 nights in 2 years): 10% off, 1.5 points per ₹100, early check-in\n⭐ Platinum (40 nights in 2 years): 15% off, 2 points per ₹100, late check-out till 11 AM, free room upgrade, free dental kit\n⭐ Platinum Plus (100 nights, kept for 10 years): 20% off, 4 points per ₹100, late check-out till 12 noon, free extra mattress, festival booking priority\nJoin before you check out and this stay counts too. Join in one minute: ' + DESK_WA_SITE + '/app/?join=1';
-    if (kind === 'booking') return p[0] + ', Hare Krishna! Your booking ' + p[1] + ' at Nikadi Guest House is confirmed: ' + p[2] + ' room(s), ' + p[3] + ' to ' + p[4] + '. Advance received: ' + p[5] + '.\nCheck-in from 11:00 AM, check-out by 9:00 AM. Cancel 3 or more days before check-in for a full refund; after that the advance is not refundable.\n📍 How to reach us: Bhaktisiddhanta Saraswati Marg, opposite ISKCON Gate No. 4, Mayapur. Reception is on the first floor: enter at the left corner of the building and take the stairs up, near the Mahaprabhu photo. Google Maps: https://maps.google.com/?cid=4814848157732686064\nQuestions: +91 75011 01137.';
+    if (kind === 'booking') return p[0] + ', Hare Krishna! Your booking ' + p[1] + ' at Nikadi Guest House is confirmed: ' + p[2] + ' room(s), ' + p[3] + ' to ' + p[4] + '. Advance received: ' + p[5] + '.\nCheck-in from 11:00 AM, check-out by 9:00 AM. ' + (p[6] || deskCancelLine('')) + '\n📍 How to reach us: Bhaktisiddhanta Saraswati Marg, opposite ISKCON Gate No. 4, Mayapur. Reception is on the first floor: enter at the left corner of the building and take the stairs up, near the Mahaprabhu photo. Google Maps: https://maps.google.com/?cid=4814848157732686064\nQuestions: +91 75011 01137.';
     if (kind === 'bill') return p[0] + ', thank you so much for staying with us at Nikadi Guest House. Your bill ' + p[1] + ': total ' + p[2] + ' (incl. GST), ' + p[3] + '.\n🧾 See or download your bill: ' + link + '\nWe hope your time in Sri Dham Mayapur was peaceful and full of blessings, and we will be happy to welcome you again.\n⭐ Enjoyed your stay? A short Google review helps other devotees find us: https://g.page/r/CfDIGanjxtFCEAE/review';
     throw new Error('bad_kind');
   }
@@ -678,7 +702,7 @@ function deskCore(db, hooks) {
     var n = o.first, out = [];
     function add(kind, label, text) { out.push({ kind: kind, label: label, text: text }); }
     if (folder === 'in') {
-      if (o.booking) add('booking', 'Booking confirmed', waHandText('booking', [n, o.booking.id, String(o.rooms), dd(o.checkin), dd(o.checkout), rupees(o.advance)]));
+      if (o.booking) add('booking', 'Booking confirmed', waHandText('booking', [n, o.booking.id, String(o.rooms), dd(o.checkin), dd(o.checkout), rupees(o.advance), deskCancelLine(o.checkin, o.checkout)]));
       if (o.booking) add('reg', 'Registration form', n + ', Hare Krishna! Please fill our guest registration form before arrival, so check-in takes only a minute: ' + DESK_WA_SITE + '/#guest-registration');
       add('directions', 'How to reach us', n + ', Hare Krishna! Here is how to reach Nikadi Guest House:\n📍 Bhaktisiddhanta Saraswati Marg, opposite ISKCON Gate No. 4 (Namahatta Bhavan), Mayapur. Look for our lit NIKADI GUEST HOUSE sign.\nEnter at the left corner of the building, beside the picture of Sri Chaitanya Mahaprabhu, and take the stairs up to our first-floor reception.\nGoogle Maps: ' + DESK_WA_MAPS + '\nCall us any time: +91 75011 01137.');
       if (o.room) add('welcome', 'Welcome', waHandText('welcome', [n, String(o.room), dd(o.checkin), dd(o.checkout)]));
@@ -829,12 +853,12 @@ function deskCore(db, hooks) {
       else add('full', 'Sorry, we are full', n + ', Hare Krishna! Sorry, we are fully booked for ' + when + '. If your dates can change a little, tell us and we will check again. Thank you!');
       if (best) {
         var adv = Math.round(best.total / 2);
-        add('advance', 'Ask for 50% advance', n + ', Hare Krishna! To hold your ' + DESK_TYPE_INFO[best.type][0] + ' for ' + when + ', please pay the 50% advance of ' + rupees(adv) + ' (total ' + rupees(best.total) + '). The balance is paid at check-in.\n💳 UPI ID: ' + DESK_UPI + '\nPaid to: ' + DESK_PAY_WHO + '\nPayment QR (tap or long-press to pay): ' + DESK_PAY_LINK + '\n' + DESK_BANK + '\nPlease send the payment screenshot in this chat and we will confirm your booking right away.\nCancellation: 3 or more days before check-in, full refund of the advance.');
+        add('advance', 'Ask for 50% advance', n + ', Hare Krishna! To hold your ' + DESK_TYPE_INFO[best.type][0] + ' for ' + when + ', please pay the 50% advance of ' + rupees(adv) + ' (total ' + rupees(best.total) + '). The balance is paid at check-in.\n💳 UPI ID: ' + DESK_UPI + '\nPaid to: ' + DESK_PAY_WHO + '\nPayment QR (tap or long-press to pay): ' + DESK_PAY_LINK + '\n' + DESK_BANK + '\nPlease send the payment screenshot in this chat and we will confirm your booking right away.\n' + deskCancelLine(o.ci, o.co));
         add('paid', 'Advance received', n + ', Hare Krishna! Thank you, we have received your advance' + (adv ? ' of ' + rupees(adv) : '') + '. We are confirming your booking now and will send the confirmation with all the details in a moment.');
       }
     }
     add('reg', 'Registration form', n + ', Hare Krishna! Please fill our guest registration form before arrival, so check-in takes only a minute: ' + DESK_WA_SITE + '/#guest-registration');
-    add('policy', 'Check-in & cancellation', n + ', Hare Krishna! Check-in from 11:00 AM, check-out by 9:00 AM. Please bring a photo ID for every guest.\nA 50% advance holds the room; the balance is paid at check-in.\nCancellation: cancel 3 or more days before check-in for a full refund of the advance; after that the advance is not refundable.\nFull details: ' + DESK_WA_SITE + '/#cancellation');
+    add('policy', 'Check-in & cancellation', n + ', Hare Krishna! Check-in from 11:00 AM, check-out by 9:00 AM. Please bring a photo ID for every guest.\nA 50% advance holds the room; the balance is paid at check-in.\nCancellation, festival months (stays from 24 December to 31 March): *NON-REFUNDABLE ADVANCE.* Once the advance is paid it is not refunded.\nOther dates: cancel 3 or more days before check-in for a full refund of the advance; after that it is not refundable.\nThe advance cannot be moved to another date. Full details: ' + DESK_WA_SITE + '/#cancellation');
     return out;
   }
   function noPayText(b, sal) {
@@ -858,7 +882,7 @@ function deskCore(db, hooks) {
       'To confirm your booking, please pay the advance of ' + rupees(due) + '. The balance is paid at check-in.\n' +
       'UPI ID: ' + DESK_UPI + '\nPaid to: ' + DESK_PAY_WHO + '\nPayment QR (tap or long-press to pay): ' + DESK_PAY_LINK + '\n' + DESK_BANK + '\n' +
       'Please send the payment screenshot in this chat. Your room is held for you once the advance is received.\n' +
-      'Cancellation: 3 or more days before check-in, full refund of the advance.';
+      deskCancelLine(b.checkin, b.checkout);
   }
   /* General enquiry replies: no name or dates needed, send to anyone */
   function genMsgs() {
@@ -873,7 +897,7 @@ function deskCore(db, hooks) {
     add('gphotos', 'Photos & website', G + ' You can see our rooms and photos here: ' + DESK_WA_SITE + '/#rooms');
     add('gpay', 'Advance & payment', G + ' To confirm a booking we take a 50% advance; the balance is paid at check-in.\nUPI ID: ' + DESK_UPI + '\nPaid to: ' + DESK_PAY_WHO + '\nPayment QR (tap or long-press to pay): ' + DESK_PAY_LINK + '\n' + DESK_BANK + '\nPlease send the payment screenshot in this chat.');
     add('grules', 'Check-in & house rules', G + ' Check-in from 11:00 AM, check-out by 9:00 AM. Please bring a photo ID for every guest.\nNikadi is a pure vegetarian home: no smoking, tobacco or alcohol. Quiet hours 10 PM to 6 AM. Rooms only; Govinda\'s and prasadam halls are a short walk away.');
-    add('gcancel', 'Cancellation policy', G + ' Cancel 3 or more days before check-in for a full refund of the advance. After that, the advance is not refundable. Full details: ' + DESK_WA_SITE + '/#cancellation');
+    add('gcancel', 'Cancellation policy', G + ' Festival months (stays from 24 December to 31 March): *NON-REFUNDABLE ADVANCE.* Once the advance is paid it is not refunded, because these are our busiest months and we turn other guests away to hold your room.\nOther dates: cancel 3 or more days before check-in for a full refund of the advance; after that it is not refundable.\nThe advance cannot be moved to another date. Full details: ' + DESK_WA_SITE + '/#cancellation');
     add('gcall', 'We will call you back', G + ' Thank you for your message. Our reception will call you back shortly. You can also call us on +91 75011 01137.');
     add('gthanks', 'Thank you, see you soon', G + ' Thank you for choosing Nikadi Guest House. We look forward to welcoming you in Sri Dham Mayapur!');
     return out;
@@ -3631,20 +3655,21 @@ function deskCore(db, hooks) {
     return { booking: bookingView(b, me) };
   };
 
-  /* Cancellation policy: 3+ days before check-in = full advance refunded; later, same day or no-show = nothing back.
+  /* Cancellation policy: stays from 24 December to 31 March (festival months) = the advance is never refunded.
+     Other dates: 3+ days before check-in = full advance refunded; later, same day or no-show = nothing back.
      Only the Owner may give back a different amount (recorded with a note). */
   api.bookingCancel = function (req) {
     var me = auth(req); needMgr(me);
     var b = find('bookings', 'id', req.id) || fail('no_booking');
     if (b.status !== 'Pending' && b.status !== 'Confirmed') fail('booking_closed');
     var reason = text(req.reason, 160);
-    var policyRefund = b.status === 'Confirmed' && daysBefore(b) >= DESK_POLICY.freeCancelDays ? Number(b.advancePaid || 0) - Number(b.refunded || 0) : 0;
+    var policyRefund = policyRefundOf(b);
     if (req._approvedReq && req.policyRefund != null) policyRefund = Number(req.policyRefund); // policy as on the day reception asked
     var refund = policyRefund;
     if (b.status === 'Confirmed' && me.role === 'Receptionist') {
       if (req.refund != null && req.refund !== '' && Number(req.refund) !== policyRefund) fail('not_allowed');
       req.policyRefund = policyRefund;
-      var g = gate(me, 'bookingCancel', req, 'Booking ' + b.id + ' · ' + b.guest + ': cancel (' + daysBefore(b) + ' days before check-in) · ' + (policyRefund > 0 ? 'refund ₹' + policyRefund + ' by ' + req.method : 'no refund, ₹' + (Number(b.advancePaid || 0) - Number(b.refunded || 0)) + ' kept'));
+      var g = gate(me, 'bookingCancel', req, 'Booking ' + b.id + ' · ' + b.guest + ': cancel (' + daysBefore(b) + ' days before check-in' + (festNoRefund(b) ? ', festival months: non-refundable advance' : '') + ') · ' + (policyRefund > 0 ? 'refund ₹' + policyRefund + ' by ' + req.method : 'no refund, ₹' + (Number(b.advancePaid || 0) - Number(b.refunded || 0)) + ' kept'));
       if (g) return g;
     }
     if (req.refund != null && req.refund !== '' && Number(req.refund) !== policyRefund) {

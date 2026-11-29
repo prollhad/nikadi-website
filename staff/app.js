@@ -1464,6 +1464,14 @@
   var RATE_KEY = { 'Deluxe Double': 'Deluxe Double (King)', 'Deluxe Twin': 'Deluxe Twin', 'Large Twin': 'Large Twin' };
   /* room types we really have (counted from the Rooms list): 7 Deluxe Double, 2 Deluxe Twin, 2 Large Twin */
   var ROOM_TYPES = ['Deluxe Double', 'Deluxe Twin', 'Large Twin'];
+  /* festival months, 24 December to 31 March: non-refundable advance */
+  function festStay(cin, cout) {
+    function one(d) { var md = String(d || '').slice(5, 10); return md.length === 5 && (md >= '12-24' || md <= '03-31'); }
+    if (one(cin)) return true; if (!cout || !(nights(cin, cout) > 0)) return false;
+    for (var t = Date.parse(cin + 'T00:00:00Z') + 864e5, e = Date.parse(cout + 'T00:00:00Z'), i = 0; t < e && i < 400; t += 864e5, i++) if (one(new Date(t).toISOString().slice(0, 10))) return true;
+    return false;
+  }
+  var FEST_TELL = '<div class="note bad fest-note"><b>NON-REFUNDABLE ADVANCE · festival months</b>These dates are in our festival months (24 December to 31 March). Tell the guest clearly before taking the advance: once paid, it is not refunded if they cancel, and it cannot be moved to another date.</div>';
   function typeKey(v) { v = String(v || ''); return /large/i.test(v) ? 'Large Twin' : /twin/i.test(v) ? 'Deluxe Twin' : /double|king/i.test(v) ? 'Deluxe Double' : ''; }
   function typeCaps() { var c = { 'Deluxe Double': 0, 'Deluxe Twin': 0, 'Large Twin': 0 }; (S.st.rooms || []).forEach(function (r) { var k = typeKey(r.type) || 'Deluxe Double'; c[k]++; }); return c; }
   function mixParse(v) { var out = [], m, re = /(\d+)\s*(?:x|×)?\s*(Deluxe Double|Deluxe Twin|Large Twin)/gi; while ((m = re.exec(String(v || '')))) out.push([Number(m[1]), typeKey(m[2])]); return out; }
@@ -2467,6 +2475,8 @@
     }
     if ((b.status === 'Cancelled' || b.status === 'No-show') && b.advancePaid - b.refunded > 0) h += '<div class="btns"><button class="btn btn-quiet" id="k-ref" type="button">Refund money (' + inr(b.advancePaid - b.refunded) + ' kept)</button></div>';
     if (b.payments.length) h += '<p class="small">Tap a payment to correct a mistake.' + (rcp() ? ' Changes go to the manager for approval.' : '') + '</p>';
+    if (open && !b.comp && b.fest) h += b.festOld ? '<div class="note gold"><b>Festival months · old rule for this booking</b>The advance was recorded before 30 Nov 2026, when the guest was told the 3-day rule, so that rule still applies to this booking.</div>'
+      : '<div class="note bad fest-note"><b>NON-REFUNDABLE ADVANCE · festival months</b>This stay is between 24 December and 31 March. The advance is not refunded if the guest cancels, and cannot be moved to another date.</div>';
     if (open && !b.comp) h += '<div class="policy"><b>Cancellation policy</b>' + esc(S.st.policy.text) + '</div>';
     body.innerHTML = h;
     var q = function (sel) { return $(sel, body); };
@@ -2520,7 +2530,7 @@
       (isNew ? '<div class="field"><span>Booked by</span>' + seg('src', ['Phone', 'WhatsApp', 'Walk-in', 'Website', 'Other'], 'Phone') + '</div>' : '') +
       field('Notes', '<textarea class="input" id="b-notes" rows="2" maxlength="400" placeholder="Arrival time, requests, negotiation…">' + esc(pre.notes || '') + '</textarea>') +
       (rcp() && pre.status === 'Confirmed' ? '<p class="small">Changing the rate of a confirmed booking needs a manager\'s approval.</p>' + field('Reason for a rate change', '<input class="input" id="b-why" maxlength="200">') : '') +
-      '<div class="calc" id="b-calc"></div><p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" id="go" type="button">' + (isNew ? 'Save booking (pending)' : 'Save changes') + '</button>';
+      '<div class="calc" id="b-calc"></div><div id="b-fest"></div><p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" id="go" type="button">' + (isNew ? 'Save booking (pending)' : 'Save changes') + '</button>';
     var bFree = function () { return segVal(body, 'bstype') === 'Free stay'; };
     wireSegs(body, function () { $('#b-freew', body).hidden = !bFree(); $('#b-paidw', body).hidden = bFree(); calc(); });
     var picked = (pre.rooms || []).slice();
@@ -2566,6 +2576,7 @@
     function calc() {
       var n = nights($('#b-in', body).value, $('#b-out', body).value), g = Number($('#b-guests', body).value.replace(/\D/g, '')) || 0;
       var rn = roomsN(); drawMix();
+      var bf = $('#b-fest', body); if (bf) bf.innerHTML = festStay($('#b-in', body).value, $('#b-out', body).value) && !bFree() ? FEST_TELL : '';
       var rate = Number($('#b-rate', body).value.replace(/\D/g, '')) || 0, tot = n * rn * rate;
       $('#b-hint', body).textContent = g > 3 ? g + ' guests need at least ' + Math.ceil(g / 3) + ' rooms (maximum 3 per room).' : '';
       $('#b-calc', body).innerHTML = n > 0 && bFree() ? n + (n > 1 ? ' nights' : ' night') + ' × ' + rn + (rn > 1 ? ' rooms' : ' room') + ' · <b>free stay</b>, no advance' : n > 0 ? n + (n > 1 ? ' nights' : ' night') + ' × ' + rn + (rn > 1 ? ' rooms' : ' room') + ' × ' + inr(rate) + ' = <b>' + inr(tot) + '</b><br>Advance to confirm (50%): <b>' + inr(Math.ceil(tot / 2)) + '</b>' : 'Check-out must be after check-in';
@@ -2637,7 +2648,7 @@
       '<p class="label">2 · Money received</p>' +
       field('Amount received (₹)', '<input class="input" id="c-amt" inputmode="numeric" value="' + b.advanceDue + '">', true) +
       '<div class="field"><span>Received by</span>' + seg('method', S.st.methods, 'UPI') + '</div>' + refField('c-ref') +
-      '<div class="policy"><b>Cancellation policy</b>' + esc(S.st.policy.text) + '</div>' + (b.comp ? '</div>' : '') +
+      (!b.comp && festStay(b.checkin, b.checkout) ? FEST_TELL : '') + '<div class="policy"><b>Cancellation policy</b>' + esc(S.st.policy.text) + '</div>' + (b.comp ? '</div>' : '') +
       '<p class="err" id="err" role="alert"></p><div id="c-warn"></div><button class="btn btn-gold big-cta" id="go" type="button">' + (b.comp ? 'Reserve the rooms: confirm' : 'Money received: confirm booking') + '</button>' +
       '<p class="small">Saved with your name (' + esc(S.me.name) + ') and the time. The rooms are then blocked on the calendar.</p>';
     wireSegs(body);
@@ -2712,7 +2723,8 @@
     var body = openSheet('Cancel booking', 'dirty');
     var paid = b.advancePaid - b.refunded, refund = b.refundable || 0, days = b.daysBefore;
     var outcome = b.status === 'Pending' ? '<div class="note"><b>Not confirmed</b>No advance was recorded, so there is nothing to refund. The booking will be closed.</div>'
-      : refund > 0 ? '<div class="note ok"><b>Full refund: ' + inr(refund) + '</b>Cancelled ' + days + ' days before check-in (3 or more days), so the full advance is refunded.</div>'
+      : b.festNoRefund ? '<div class="note bad fest-note"><b>No refund · NON-REFUNDABLE ADVANCE (festival months)</b>This stay is between 24 December and 31 March, so the advance of ' + inr(paid) + ' is kept whenever the booking is cancelled. It cannot be moved to another date.' + (owner() ? ' Only you, the owner, can give back a different amount below.' : '') + '</div>'
+      : refund > 0 ? '<div class="note ok"><b>Full refund: ' + inr(refund) + '</b>Cancelled ' + days + ' days before check-in (3 or more days), so the full advance is refunded.' + (b.festOld ? ' This is a festival-month stay, but the advance was recorded before 30 Nov 2026, so the old 3-day rule applies to it.' : '') + '</div>'
       : '<div class="note bad"><b>No refund</b>' + (days < 0 ? 'The check-in date has passed.' : days === 0 ? 'Cancelled on the day of arrival.' : 'Cancelled ' + days + (days === 1 ? ' day' : ' days') + ' before check-in (less than 3).') + ' The advance of ' + inr(paid) + ' is kept, as per the policy. It cannot be moved to another date.</div>';
     body.innerHTML = outcome +
       (b.status === 'Confirmed' && (refund > 0 || owner()) ? (owner() ? field('Refund amount (₹)' + (refund > 0 ? '' : ' (owner can change)'), '<input class="input" id="x-amt" inputmode="numeric" value="' + refund + '">') : '') +

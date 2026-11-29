@@ -520,3 +520,21 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
     if (!w.ok || wq.rate !== Math.round(wq.std * 0.95) || st.rate !== wq.rate || !/Silver member rate/.test(st.rateNote)) throw new Error('walk-in member price broken');
   } else console.log('walk-in member: no ready room, skipped');
 }
+{ // festival months (24 Dec to 31 Mar): the advance is not refundable; other dates keep the 3-day rule
+  const s = await call('deskState', { token: tok });
+  const y = +s.today.slice(0, 4) + (s.today.slice(5) > '12-20' ? 2 : 1);
+  const mk = async (ci, co, room) => {
+    const c = await call('deskBookingCreate', { token: tok, guest: 'Fest Test', phone: '9876511' + String(room).padStart(3, '0'), guests: 2, roomsNeeded: 1, roomType: 'Deluxe Twin', checkin: ci, checkout: co, rate: '3000', waOk: true, source: 'Phone' });
+    if (!c.ok) throw new Error('fest booking create ' + c.error);
+    const f = await call('deskBookingConfirm', { token: tok, id: c.booking.id, amount: 1500, method: 'Cash', rooms: [room] });
+    if (!f.ok) throw new Error('fest booking confirm ' + f.error);
+    return (await call('deskBooking', { token: tok, id: c.booking.id })).booking;
+  };
+  const fest = await mk(y + '-01-10', y + '-01-12', 9), edge = await mk((y - 1) + '-12-23', (y - 1) + '-12-25', 7), normal = await mk(y + '-06-10', y + '-06-12', 9);
+  console.log('festival refund', fest.fest, fest.refundable, '| 23→25 Dec', edge.fest, edge.refundable, '| June', normal.fest, normal.refundable, '|', /NON-REFUNDABLE ADVANCE/.test(s.policy.text));
+  if (!fest.fest || fest.refundable !== 0 || !fest.festNoRefund || !edge.fest || edge.refundable !== 0 || normal.fest || normal.refundable !== 1500 || !/NON-REFUNDABLE ADVANCE/.test(s.policy.text)) throw new Error('festival no-refund rule broken');
+  const x = await call('deskBookingCancel', { token: tok, id: fest.id, reason: 'test' });
+  const after = (await call('deskBooking', { token: tok, id: fest.id })).booking;
+  console.log('festival cancel', x.ok || x.error, after.status, after.refunded, after.advancePaid);
+  if (!x.ok || after.status !== 'Cancelled' || Number(after.refunded || 0) !== 0) throw new Error('festival cancel refunded money');
+}

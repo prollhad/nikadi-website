@@ -478,6 +478,11 @@ html.sky-day .s:not(.alt) .head p,html.sky-sunset .s:not(.alt) .head p,html.sky-
 .cpol-when{font-size:.7rem;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
 .cpol-card b{font-family:var(--display);font-size:1.35rem;font-weight:400}.cpol-card.ok b{color:var(--gold-hi)}
 .cpol-card small{color:var(--muted);font-size:.85rem}
+.cpol-fest{border:2px solid #ff8a8a;background:rgba(255,110,110,.12);padding:20px;display:grid;gap:8px}
+.cpol-fest .cpol-when{color:#ffc2c2;font-weight:600}.cpol-fest b{font-family:var(--display);font-weight:600;font-size:clamp(1.5rem,4.6vw,2.1rem);letter-spacing:.04em;color:#ff9e9e;line-height:1.15}
+.cpol-fest p{margin:0;color:var(--ink);line-height:1.6}
+.festwarn{border:2px solid #ff8a8a;background:rgba(255,110,110,.14);border-radius:10px;padding:12px 14px;color:var(--ink);line-height:1.5;font-size:.95rem}
+.festwarn[hidden]{display:none}.festwarn b{display:block;color:#ff9e9e;font-weight:700;letter-spacing:.05em;font-size:1.02rem}
 .cpol-card.no{border-color:rgba(255,138,138,.45);border-left:3px solid #ff8a8a;background:rgba(255,120,120,.08)}.cpol-card.no b{color:#ff9e9e}.cpol-card.no .cpol-when{color:#ffb3b3}.nref{color:#ff9e9e}
 .cpol-list{margin:0;display:grid;gap:14px}.cpol-list div{display:grid;grid-template-columns:170px minmax(0,1fr);gap:16px;border-top:1px solid var(--line);padding-top:14px}
 @media (max-width:640px){.cpol-list div{grid-template-columns:1fr;gap:4px}}

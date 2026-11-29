@@ -642,6 +642,13 @@ try{
   function prettyTime(v){var p=v.split(':'),h=+p[0],m=p[1];return ((h%12)||12)+':'+m+(h<12?' AM':' PM');}
   function inr(n){return n.toLocaleString('en-IN');}
 
+  // Festival months: any night from 24 December to 31 March = non-refundable advance (same rule as DESK_POLICY in staff/logic.js)
+  window.nkFest=function(ci,co){
+    function one(d){var md=String(d||'').slice(5,10);return md.length===5&&(md>='12-24'||md<='03-31');}
+    if(one(ci))return true;if(!ci||!co)return false;
+    for(var t=Date.parse(ci+'T00:00:00Z')+864e5,e=Date.parse(co+'T00:00:00Z'),i=0;t<e&&i<400;t+=864e5,i++)if(one(new Date(t).toISOString().slice(0,10)))return true;
+    return false;
+  };
   // We have 7 Deluxe Double, 2 Deluxe Twin and 2 Large Twin rooms. Asking for more rooms than one type has: say so and offer the other types.
   var ROOM_CAP={'Deluxe Double':7,'Deluxe Twin':2,'Large Twin':2},ROOM_TYPES=['Deluxe Double','Deluxe Twin','Large Twin'];
   function roomKey(v){return /large/i.test(v)?'Large Twin':/twin/i.test(v)?'Deluxe Twin':'Deluxe Double';}
@@ -680,6 +687,7 @@ try{
       rooms.min=need;
       if(!rooms.dataset.manual||(+rooms.value||0)<need)rooms.value=need;
     }
+    var fw=f.querySelector('[data-role=festwarn]');if(fw)fw.hidden=!(ci&&ci.value&&window.nkFest(ci.value,co&&co.value));
     var mix=roomMix(f);
     if(mix){ // rooms of different types: each type at its own price
       var mq=mix.map(function(x){return nights>0?NikadiRates.quote(x[1],ci.value,co.value,x[0],pct):null;});
@@ -1877,9 +1885,13 @@ try{
       :'<div class="dp-sum" style="grid-template-columns:1fr"><div class="act"><span>'+T(c.la||'Date')+'</span><b>'+(S.a?fmt(S.a,{weekday:'long',day:'numeric',month:'long',year:'numeric'}):'—')+'</b></div></div>';
     var note='';var look=S.hover||S.b||S.a;if(look&&FEST[look])note='<b>'+fmt(look,{day:'numeric',month:'short'})+' · '+FEST[look].n+'</b>'+(FEST[look].big?' · '+T('busy at the temple, book early'):'');
     else if(c.b)note=S.phase==='a'?T('Tap your check-in date'):T('Now tap your check-out date');
+    // festival months (24 Dec to 31 Mar): bold warning when the chosen dates, or the months on show, are in them
+    var fest='';if(c.b&&window.nkFest){var fsel=S.a&&window.nkFest(S.a,S.b||''),fview=!S.a&&ms.some(function(m){return window.nkFest(m,add(m,31));});
+      if(fsel)fest='<p class="dp-fest" role="alert"><b>'+T('NON-REFUNDABLE ADVANCE FOR THESE DATES')+'</b>'+T('This is one of our festival months (bookings from 24 December to 31 March). Once the advance is paid, it is not refunded if you cancel.')+'</p>';
+      else if(fview)fest='<p class="dp-fest"><b>'+T('NON-REFUNDABLE ADVANCE IN FESTIVAL MONTHS')+'</b>'+T('For stays from 24 December to 31 March the advance is not refunded if you cancel.')+'</p>';}
     box.innerHTML='<div class="dp-h"><h3>'+(c.b?T('Choose your dates'):T('Choose a date'))+'</h3><button type="button" class="dp-x" aria-label="'+T('Close')+'">×</button></div>'+sum+chips+
       '<div class="dp-nav"><button type="button" data-nav="-1" aria-label="'+T('Previous month')+'"'+(prevOk?'':' disabled')+'>‹</button><button type="button" data-nav="1" aria-label="'+T('Next month')+'"'+(nextOk?'':' disabled')+'>›</button></div>'+
-      '<div class="dp-ms">'+ms.map(monthHTML).join('')+'</div><p class="dp-note" aria-live="polite">'+note+'</p>'+
+      '<div class="dp-ms">'+ms.map(monthHTML).join('')+'</div><p class="dp-note" aria-live="polite">'+note+'</p>'+fest+
       '<div class="dp-f"><div class="lg">'+(Object.keys(FEST).length?'<span><i></i>'+T('Festival day')+'</span>':'')+(c.b&&c.room?'<span><em>₹</em>'+T('Offer price per night')+'</span>':'')+'</div><div class="bt"><button type="button" class="dp-clr">'+T('Clear')+'</button><button type="button" class="dp-ok"'+((c.b?(S.a&&S.b):S.a)?'':' disabled')+'>'+T('Done')+'</button></div></div>';
     box.querySelector('.dp-x').onclick=close;
     box.querySelectorAll('[data-nav]').forEach(function(b){b.onclick=function(){var x=d(S.view);x.setUTCMonth(x.getUTCMonth()+Number(b.dataset.nav));S.view=iso(x).slice(0,8)+'01';draw();};});
