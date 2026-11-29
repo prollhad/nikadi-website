@@ -1130,6 +1130,10 @@ html[data-lang=ru] h1,html[data-lang=ru] h2,html[data-lang=ru] h3{font-weight:60
 .avc-acts{display:flex;gap:10px;flex-wrap:wrap}
 .avc-acts .btn{padding:12px 20px}
 .avc-note{color:var(--muted);font-size:.78rem}
+.avc-pol{border:2px solid #ff8a8a;background:rgba(255,110,110,.13);border-radius:10px;padding:12px 14px;line-height:1.5;font-size:.93rem;color:var(--ink)}
+.avc-pol[hidden]{display:none}.avc-pol b{display:block;color:#ff9e9e;font-weight:700;letter-spacing:.05em}
+.avc-pol.ok{border-color:#6fd39a;background:rgba(90,200,140,.12)}.avc-pol.ok b{color:#8fe0a8}
+.avc-terms{display:flex;flex-wrap:wrap;gap:10px}.avc-terms .btn{padding:10px 16px;font-size:.78rem}
 .avc.offline .avc-legend span:has(.lg.full){display:none}.avc.offline .avd:not([class*="a-dm-"]) i{display:none}
 
 /* weather gadget opens the full forecast */

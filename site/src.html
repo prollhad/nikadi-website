@@ -1161,6 +1161,10 @@ html[data-lang=ru] h1,html[data-lang=ru] h2,html[data-lang=ru] h3{font-weight:60
 .avc-acts{display:flex;gap:10px;flex-wrap:wrap}
 .avc-acts .btn{padding:12px 20px}
 .avc-note{color:var(--muted);font-size:.78rem}
+.avc-pol{border:2px solid #ff8a8a;background:rgba(255,110,110,.13);border-radius:10px;padding:12px 14px;line-height:1.5;font-size:.93rem;color:var(--ink)}
+.avc-pol[hidden]{display:none}.avc-pol b{display:block;color:#ff9e9e;font-weight:700;letter-spacing:.05em}
+.avc-pol.ok{border-color:#6fd39a;background:rgba(90,200,140,.12)}.avc-pol.ok b{color:#8fe0a8}
+.avc-terms{display:flex;flex-wrap:wrap;gap:10px}.avc-terms .btn{padding:10px 16px;font-size:.78rem}
 .avc.offline .avc-legend span:has(.lg.full){display:none}.avc.offline .avd:not([class*="a-dm-"]) i{display:none}
 
 /* weather gadget opens the full forecast */
@@ -2073,6 +2077,8 @@ At least you should visit this hotel once.It is right next to the temple.</p><bu
         <p id="avcSel" aria-live="polite">Pick your check-in date.</p>
         <div class="avc-acts"><button type="button" class="btn btn-line" id="avcClear" hidden>Clear dates</button><a class="btn btn-gold" id="avcBook" href="#home" hidden>Book these dates on WhatsApp</a></div>
       </div>
+      <p class="avc-pol" id="avcPol" aria-live="polite" hidden></p>
+      <div class="avc-terms"><a class="btn btn-line" href="#cancellation">Full cancellation policy</a><a class="btn btn-line" href="#rules">Terms and house rules</a></div>
       <p class="avc-note" id="avcNote">Live from our front desk, updated every few minutes. Your booking is confirmed once we reply on WhatsApp.</p>
     </div>
 
@@ -4882,6 +4888,14 @@ row.querySelectorAll('.igc').forEach(function(c){var q=c.querySelector('[data-in
     else if(!co)sel.innerHTML=nkT('Check-in <b>{0}</b>. Now pick your check-out date.').replace('{0}',nice(ci)).replace('.</b>.','.</b>');
     else{var n=0;for(var d=ci;d<co;d=addDay(d,1))n++;var q=R?R.quote(type,ci,co,1,0):null;sel.innerHTML=nkT('<b>{0}</b> to <b>{1}</b>').replace('{0}',nice(ci)).replace('{1}',nice(co))+' · '+nkT(n+' night'+(n>1?'s':''))+(q&&q.total?' · '+nkT('<b>₹'+q.total.toLocaleString('en-IN')+'</b> for one '+type+' room'):'');}
     $('avcBook').hidden=!(ci&&co);$('avcClear').hidden=!ci;
+    // refund rule for the dates picked, or for the months on show: festival months (24 Dec to 31 Mar) = non-refundable advance
+    var pol=$('avcPol'),F=window.nkFest,pad2=function(n){return (n<10?'0':'')+n;},v1=y+'-'+pad2(m+1)+'-01',v2=(m2===11?y2+1:y2)+'-'+pad2(m2===11?1:m2+2)+'-01';
+    if(pol&&F){
+      if(ci&&F(ci,co||'')){pol.hidden=false;pol.className='avc-pol';pol.innerHTML='<b>'+nkT('NON-REFUNDABLE ADVANCE FOR THESE DATES')+'</b>'+nkT('This is one of our festival months (bookings from 24 December to 31 March). Once the advance is paid, it is not refunded if you cancel.');}
+      else if(ci&&co){pol.hidden=false;pol.className='avc-pol ok';pol.innerHTML='<b>'+nkT('FULL REFUND FOR THESE DATES')+'</b>'+nkT('Cancel 3 or more days before check-in and we refund your full advance.');}
+      else if(!ci&&F(v1,v2)){pol.hidden=false;pol.className='avc-pol';pol.innerHTML='<b>'+nkT('NON-REFUNDABLE ADVANCE IN FESTIVAL MONTHS')+'</b>'+nkT('For stays from 24 December to 31 March the advance is not refunded if you cancel.')+' '+nkT('For other dates you get a full refund if you cancel 3 or more days before check-in.');}
+      else pol.hidden=true;
+    }
   }
   box.addEventListener('click',function(e){
     var t=e.target.closest('[data-avt]');

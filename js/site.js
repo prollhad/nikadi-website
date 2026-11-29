@@ -1460,6 +1460,14 @@ try{
     else if(!co)sel.innerHTML=nkT('Check-in <b>{0}</b>. Now pick your check-out date.').replace('{0}',nice(ci)).replace('.</b>.','.</b>');
     else{var n=0;for(var d=ci;d<co;d=addDay(d,1))n++;var q=R?R.quote(type,ci,co,1,0):null;sel.innerHTML=nkT('<b>{0}</b> to <b>{1}</b>').replace('{0}',nice(ci)).replace('{1}',nice(co))+' · '+nkT(n+' night'+(n>1?'s':''))+(q&&q.total?' · '+nkT('<b>₹'+q.total.toLocaleString('en-IN')+'</b> for one '+type+' room'):'');}
     $('avcBook').hidden=!(ci&&co);$('avcClear').hidden=!ci;
+    // refund rule for the dates picked, or for the months on show: festival months (24 Dec to 31 Mar) = non-refundable advance
+    var pol=$('avcPol'),F=window.nkFest,pad2=function(n){return (n<10?'0':'')+n;},v1=y+'-'+pad2(m+1)+'-01',v2=(m2===11?y2+1:y2)+'-'+pad2(m2===11?1:m2+2)+'-01';
+    if(pol&&F){
+      if(ci&&F(ci,co||'')){pol.hidden=false;pol.className='avc-pol';pol.innerHTML='<b>'+nkT('NON-REFUNDABLE ADVANCE FOR THESE DATES')+'</b>'+nkT('This is one of our festival months (bookings from 24 December to 31 March). Once the advance is paid, it is not refunded if you cancel.');}
+      else if(ci&&co){pol.hidden=false;pol.className='avc-pol ok';pol.innerHTML='<b>'+nkT('FULL REFUND FOR THESE DATES')+'</b>'+nkT('Cancel 3 or more days before check-in and we refund your full advance.');}
+      else if(!ci&&F(v1,v2)){pol.hidden=false;pol.className='avc-pol';pol.innerHTML='<b>'+nkT('NON-REFUNDABLE ADVANCE IN FESTIVAL MONTHS')+'</b>'+nkT('For stays from 24 December to 31 March the advance is not refunded if you cancel.')+' '+nkT('For other dates you get a full refund if you cancel 3 or more days before check-in.');}
+      else pol.hidden=true;
+    }
   }
   box.addEventListener('click',function(e){
     var t=e.target.closest('[data-avt]');
