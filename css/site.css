@@ -481,9 +481,16 @@ html.sky-day .s:not(.alt) .head p,html.sky-sunset .s:not(.alt) .head p,html.sky-
 .cpol-fest{border:2px solid #ff8a8a;background:rgba(255,110,110,.12);padding:20px;display:grid;gap:8px}
 .cpol-fest .cpol-when{color:#ffc2c2;font-weight:600}.cpol-fest b{font-family:var(--display);font-weight:600;font-size:clamp(1.5rem,4.6vw,2.1rem);letter-spacing:.04em;color:#ff9e9e;line-height:1.15}
 .cpol-fest p{margin:0;color:var(--ink);line-height:1.6}
+.cpol-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:stretch}
+@media (max-width:720px){.cpol-two{grid-template-columns:1fr}}
+.cpol-full{border:2px solid #6fd39a;background:rgba(90,200,140,.12);padding:20px;display:grid;gap:8px;align-content:start}
+.cpol-full .cpol-when{color:#b9efd0;font-weight:600}.cpol-full b{font-family:var(--display);font-weight:600;font-size:clamp(1.5rem,4.6vw,2.1rem);letter-spacing:.04em;color:#8fe0a8;line-height:1.15}
+.cpol-full p{margin:0;color:var(--ink);line-height:1.6}
+.refundok{border:2px solid #6fd39a;background:rgba(90,200,140,.13);border-radius:10px;padding:12px 14px;color:var(--ink);line-height:1.5;font-size:.95rem}
+.refundok[hidden]{display:none}.refundok b{display:block;color:#8fe0a8;font-weight:700;letter-spacing:.05em;font-size:1.02rem}
 .festwarn{border:2px solid #ff8a8a;background:rgba(255,110,110,.14);border-radius:10px;padding:12px 14px;color:var(--ink);line-height:1.5;font-size:.95rem}
 .festwarn[hidden]{display:none}.festwarn b{display:block;color:#ff9e9e;font-weight:700;letter-spacing:.05em;font-size:1.02rem}
-.cpol-card.no{border-color:rgba(255,138,138,.45);border-left:3px solid #ff8a8a;background:rgba(255,120,120,.08)}.cpol-card.no b{color:#ff9e9e}.cpol-card.no .cpol-when{color:#ffb3b3}.nref{color:#ff9e9e}
+.cpol-card.no{border-color:rgba(255,138,138,.45);border-left:3px solid #ff8a8a;background:rgba(255,120,120,.08)}.cpol-card.no b{color:#ff9e9e}.cpol-card.no .cpol-when{color:#ffb3b3}.rfok{color:#8fe0a8!important;font-weight:700}.nref{color:#ff9e9e}
 .cpol-list{margin:0;display:grid;gap:14px}.cpol-list div{display:grid;grid-template-columns:170px minmax(0,1fr);gap:16px;border-top:1px solid var(--line);padding-top:14px}
 @media (max-width:640px){.cpol-list div{grid-template-columns:1fr;gap:4px}}
 .cpol-list dt{color:var(--ink);font-weight:500}.cpol-list dd{margin:0;color:var(--muted);line-height:1.6}

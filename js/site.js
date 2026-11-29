@@ -687,7 +687,8 @@ try{
       rooms.min=need;
       if(!rooms.dataset.manual||(+rooms.value||0)<need)rooms.value=need;
     }
-    var fw=f.querySelector('[data-role=festwarn]');if(fw)fw.hidden=!(ci&&ci.value&&window.nkFest(ci.value,co&&co.value));
+    var fw=f.querySelector('[data-role=festwarn]'),isF=!!(ci&&ci.value&&window.nkFest(ci.value,co&&co.value));if(fw)fw.hidden=!isF;
+    var rk=f.querySelector('[data-role=refundok]');if(rk)rk.hidden=!(ci&&ci.value&&co&&co.value&&!isF);
     var mix=roomMix(f);
     if(mix){ // rooms of different types: each type at its own price
       var mq=mix.map(function(x){return nights>0?NikadiRates.quote(x[1],ci.value,co.value,x[0],pct):null;});
@@ -1888,6 +1889,7 @@ try{
     // festival months (24 Dec to 31 Mar): bold warning when the chosen dates, or the months on show, are in them
     var fest='';if(c.b&&window.nkFest){var fsel=S.a&&window.nkFest(S.a,S.b||''),fview=!S.a&&ms.some(function(m){return window.nkFest(m,add(m,31));});
       if(fsel)fest='<p class="dp-fest" role="alert"><b>'+T('NON-REFUNDABLE ADVANCE FOR THESE DATES')+'</b>'+T('This is one of our festival months (bookings from 24 December to 31 March). Once the advance is paid, it is not refunded if you cancel.')+'</p>';
+      else if(S.a)fest='<p class="dp-fest ok"><b>'+T('FULL REFUND FOR THESE DATES')+'</b>'+T('Cancel 3 or more days before check-in and we refund your full advance.')+'</p>';
       else if(fview)fest='<p class="dp-fest"><b>'+T('NON-REFUNDABLE ADVANCE IN FESTIVAL MONTHS')+'</b>'+T('For stays from 24 December to 31 March the advance is not refunded if you cancel.')+'</p>';}
     box.innerHTML='<div class="dp-h"><h3>'+(c.b?T('Choose your dates'):T('Choose a date'))+'</h3><button type="button" class="dp-x" aria-label="'+T('Close')+'">×</button></div>'+sum+chips+
       '<div class="dp-nav"><button type="button" data-nav="-1" aria-label="'+T('Previous month')+'"'+(prevOk?'':' disabled')+'>‹</button><button type="button" data-nav="1" aria-label="'+T('Next month')+'"'+(nextOk?'':' disabled')+'>›</button></div>'+

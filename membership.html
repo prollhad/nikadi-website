@@ -30,7 +30,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Lato:wght@300;400;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Lato:wght@300;400;700&display=swap"></noscript>
-<link rel="stylesheet" href="/css/site.css?v=83503374">
+<link rel="stylesheet" href="/css/site.css?v=fc27c5bc">
 <script>(function(){var M={"home":"/","heroMember":"/","offerCard":"/","ocTag":"/","ocTitle":"/","ocFoot":"/","heroSlides":"/","capKick":"/","capText":"/","capNo":"/","capOf":"/","heroProg":"/","heroPrev":"/","heroNext":"/","bookForm":"/","rm":"/","gu":"/","bookSum":"/","overview":"/","rooms":"/","avc":"/","avcPrev":"/","avcNext":"/","avcMonths":"/","avcSel":"/","avcClear":"/","avcBook":"/","avcNote":"/","now":"/","gwClock":"/","gClock":"/","gDate":"/","gDesk":"/","gwWx":"/","gTemp":"/","gCond":"/","gWxSub":"/","gFc":"/","gwSun":"/","gSunDot":"/","gRise":"/","gSet":"/","gSunSub":"/","gwPrice":"/","gPrLbl":"/","gPrDs":"/","gPrD":"/","gPrTs":"/","gPrT":"/","gAratiLbl":"/","gArati":"/","gAratiIn":"/","gTrain":"/","gTrainIn":"/","gTrainMore":"/","gTrainAc":"/","gFar":"/","gFarBtn":"/","reviews":"/","revTrack":"/","member-teaser":"/","amenities":"/","gallery":"/","galMore":"/","booking":"/","cancellation":"/","paybox":"/","payOnline":"/","poName":"/","poPhone":"/","poAmt":"/","poNote":"/","poHint":"/","poErr":"/","poGo":"/","poOk":"/","qr":"/","upiId":"/","upiActs":"/","upiLink":"/","upiMsg":"/","accNo":"/","ifsc":"/","bankMsg":"/","forms":"/","faq":"/","phone":"/","email":"/","emailMsg":"/","qForm":"/","cMsg":"/","temple":"/temple.html","prog":"/temple.html","progLive":"/temple.html","progLiveName":"/temple.html","progLiveSub":"/temple.html","progNow":"/temple.html","progNext":"/temple.html","progIn":"/temple.html","igs":"/temple.html","festivals":"/temple.html","fvNext":"/temple.html","gaura-purnima":"/temple.html","fvCal":"/temple.html","fvMonths":"/temple.html","fvDlg":"/temple.html","fvdT":"/temple.html","meet":"/temple.html","meetIg":"/temple.html","mvid":"/temple.html","mvidV":"/temple.html","mvidS":"/temple.html","meetNav":"/temple.html","location":"/travel.html","transport":"/travel.html","gourdham":"/travel.html","gtForm":"/travel.html","gtMoney":"/travel.html","about":"/about.html","team":"/about.html","staffGrid":"/about.html","guests":"/about.html","guestWall":"/about.html","rules":"/about.html","explore":"/things-to-do.html","views":"/things-to-do.html"},h=location.hash.slice(1);if(h&&M[h])location.replace(M[h]+"#"+h);})();</script>
 </head>
 <body data-page="membership">
@@ -218,8 +218,9 @@
           <span>Photo ID is mandatory at check-in for every guest.</span>
           <span><b>No smoking, tobacco, gutka, pan or alcohol on the premises. ₹2,000 fine for any violation.</b></span>
         </div>
+        <div class="refundok" data-role="refundok" hidden style="margin-bottom:16px"><b>FULL REFUND FOR THESE DATES</b>Cancel 3 or more days before check-in and we refund your full advance.</div>
         <div class="festwarn" data-role="festwarn" hidden style="margin-bottom:16px"><b>NON-REFUNDABLE ADVANCE FOR THESE DATES</b>Your stay is in one of our festival months (bookings from 24 December to 31 March). Once the advance is paid, it is not refunded if you cancel.</div>
-        <div class="policy-box" style="margin-bottom:16px"><p class="kicker">Advance and cancellation policy</p><p>To confirm a booking we need an advance of <b>50% of the total room price</b>. <b class="nref">Festival months, stays from 24 December to 31 March: NON-REFUNDABLE ADVANCE.</b> Once paid, it is not refunded if you cancel. For other dates, cancel <b>3 or more days before check-in</b> and we refund the full advance; less than 3 days before check-in, on the day of arrival, or a no-show is <b class="nref">not refunded</b>. The advance cannot be moved to another date.</p></div>
+        <div class="policy-box" style="margin-bottom:16px"><p class="kicker">Advance and cancellation policy</p><p>To confirm a booking we need an advance of <b>50% of the total room price</b>. <b class="rfok">FULL REFUND</b> of the advance if you cancel <b>3 or more days before check-in</b>, for stays from 1 April to 23 December; less than 3 days before check-in, on the day of arrival, or a no-show is <b class="nref">not refunded</b>. <b class="nref">Festival months, stays from 24 December to 31 March: NON-REFUNDABLE ADVANCE.</b> Once paid, it is not refunded if you cancel. The advance cannot be moved to another date.</p></div>
         <div class="grid">
           <label class="agree full wa-ok"><input type="checkbox" id="a_wa" required data-l="Agreed to WhatsApp messages (booking, updates, bill, review)"> I agree that Nikadi Guest House may message me on WhatsApp (+91 75011 01137) about my booking, updates, my bill and a review request. I can reply STOP any time.</label>
           <label class="agree full"><input type="checkbox" id="a_agree" required data-l="Agreed to house rules"> I confirm these details are correct and I agree to the house rules of Nikadi Guest House.</label>
@@ -884,6 +885,7 @@
 .dp-note b{color:var(--gold-hi);font-weight:500}
 .dp-fest{margin:10px 0 0;border:2px solid #ff8a8a;background:rgba(255,110,110,.14);border-radius:10px;padding:10px 12px;font-size:.88rem;line-height:1.45;color:var(--ink)}
 .dp-fest b{display:block;color:#ff9e9e;font-weight:700;letter-spacing:.05em}
+.dp-fest.ok{border-color:#6fd39a;background:rgba(90,200,140,.13)}.dp-fest.ok b{color:#8fe0a8}
 .dp-f{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px;flex-wrap:wrap}
 .dp-f .lg{flex:1 1 220px;display:flex;gap:14px;font-size:.78rem;color:var(--muted);flex-wrap:wrap}
 .dp-f .lg span{display:inline-flex;align-items:center;gap:6px}
@@ -923,6 +925,6 @@
 <script src="/pricing.js?v=2"></script>
 <script src="/calendar.js?v=3"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="/js/site.js?v=5c12ece5"></script>
+<script src="/js/site.js?v=5e704c4b"></script>
 </body>
 </html>
