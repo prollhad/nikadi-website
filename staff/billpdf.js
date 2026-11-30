@@ -40,8 +40,16 @@
             var sr = sheet.getBoundingClientRect(), k = canvas.width / sr.width;
             var tops = function (sel) { return Array.prototype.map.call(doc.querySelectorAll(sel), function (e) { return Math.round((e.getBoundingClientRect().top - sr.top) * k); }).sort(function (a, b) { return a - b; }); };
             var cand = tops('.lines tr, .incl, .split, .pays, .ptab tr, .member, .decl, .sign, .foot'), major = tops('.split, .pays'), cuts = [];
-            for (var yy = 0; canvas.height - yy > pageH;) {
-              var lim = yy + pageH, c = 0;
+            /* Every page after the first starts with the same heading again (logo, invoice details, billed to, supplier), and the table's
+               heading row when the list of charges carries on, then the bill continues. */
+            var pe = doc.querySelector('.parties'), headH = pe ? Math.round((pe.getBoundingClientRect().bottom - sr.top) * k) + Math.round(10 * k) : 0;
+            var lt = doc.querySelector('.lines'), th = lt && lt.querySelector('tr'), lr = lt && lt.getBoundingClientRect(), tr0 = th && th.getBoundingClientRect();
+            var thY = tr0 ? Math.round((tr0.top - sr.top) * k) : 0, thH = tr0 ? Math.round(tr0.height * k) : 0, ltEnd = lr ? Math.round((lr.bottom - sr.top) * k) : 0;
+            var rowTops = tops('.lines tr'), lastRow = rowTops.length ? rowTops[rowTops.length - 1] : 0;
+            if (headH > pageH * 0.45) headH = 0;
+            var extra = function (at) { return at ? headH + (thH && at > thY && at <= lastRow ? thH : 0) : 0; };
+            for (var yy = 0; canvas.height - yy > pageH - extra(yy);) {
+              var lim = yy + pageH - extra(yy), c = 0;
               cand.forEach(function (v) { if (v > yy + pageH * 0.35 && v <= lim) c = v; });
               if (!c) c = lim;
               if (canvas.height - c < pageH * 0.3) { var m = major.filter(function (v) { return v > yy + pageH * 0.35 && v < c; })[0]; if (m) c = m; }
@@ -50,15 +58,16 @@
             cuts.push(canvas.height);
             var pages = cuts.length, pn = 0;
             while (y < canvas.height) {
-              var h = Math.min(pageH, cuts.shift() - y), part = document.createElement('canvas');
+              var ex = extra(y), h0 = Math.min(pageH - ex, cuts.shift() - y), h = h0 + ex, part = document.createElement('canvas');
               part.width = canvas.width; part.height = h;
               var cx = part.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, part.width, h);
-              cx.drawImage(canvas, 0, y, canvas.width, h, 0, 0, canvas.width, h);
+              if (ex) { cx.drawImage(canvas, 0, 0, canvas.width, headH, 0, 0, canvas.width, headH); if (ex > headH) cx.drawImage(canvas, 0, thY, canvas.width, thH, 0, headH, canvas.width, thH); }
+              cx.drawImage(canvas, 0, y, canvas.width, h0, 0, ex, canvas.width, h0);
               if (!first) pdf.addPage();
               pdf.addImage(part.toDataURL('image/jpeg', 0.9), 'JPEG', mx, my, pw, h / pxPerMm, undefined, 'FAST');
               pn++;
               if (pages > 1) { pdf.setFontSize(7.5); pdf.setTextColor(120); pdf.text('Invoice ' + d.no + '  ·  Page ' + pn + ' of ' + pages + (pn < pages ? '  ·  continued on the next page' : ''), mx + pw / 2, my + ph + 5, { align: 'center' }); }
-              first = false; y += h;
+              first = false; y += h0;
             }
             var blob = pdf.output('blob');
             document.body.removeChild(f);
