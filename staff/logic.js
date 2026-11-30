@@ -663,6 +663,34 @@ function deskCore(db, hooks) {
     d.url = DESK_BILL_URL + d.id;
     return { row: row, data: d };
   }
+  /* Bills made the old way: the same guest's rooms each got their own invoice. Put them on ONE invoice (the oldest keeps its number),
+     cancel the others (kept in the list as "Cancelled · now on invoice …", their links open the one bill) and get the bill ready to go out again.
+     Looks at bills of the last 10 days; rooms marked "separate bill" and free stays are left alone. */
+  function mergePartyBills(me) {
+    var since = addDays(today(), -10), done = [], dead = function (b) { return /^(Cancelled|On hold)/.test(String(b.status || '')); };
+    db.all('bills').filter(function (b) { return String(b.at).slice(0, 10) >= since; }).sort(function (a, b) { return String(a.at) < String(b.at) ? -1 : 1; }).forEach(function (row) {
+      if (dead(row) || !row.stay) return;
+      var lead = find('stays', 'id', row.stay); if (!lead || lead.status !== 'Checked out') return;
+      var took = [], mem = (JSON.parse(row.data) || {}).member || null;
+      partyOf(lead).forEach(function (x) {
+        if (x.id === lead.id || x.status !== 'Checked out') return;
+        var xr = billOfStay(x.id); if (!xr || xr.id === row.id || dead(xr) || String(xr.at).slice(0, 10) < since) return;
+        var xd = JSON.parse(xr.data) || {};
+        if (xd.member) { if (!mem) mem = xd.member; else { mem.earned = Number(mem.earned || 0) + Number(xd.member.earned || 0); if (xd.member.balance != null) mem.balance = Math.max(Number(mem.balance || 0), Number(xd.member.balance)); if (mem.saved || xd.member.saved) mem.saved = Number(mem.saved || 0) + Number(xd.member.saved || 0); } }
+        xd.void = true; xd.mergedInto = row.no;
+        pdfClear(xr.id);
+        db.set('bills', xr, { status: 'Cancelled · now on invoice ' + row.no, wa: 'Cancelled', stay: '', stays: '', sendAt: '', total: 0, pdf: '', edited: stamp() + ' · ' + me.name + ' · put on one bill ' + row.no, data: JSON.stringify(xd) });
+        took.push(xr.no);
+      });
+      if (!took.length) return;
+      var b = saveBill(lead, me, mem, true), l2 = find('stays', 'id', b.row.stay) || lead;
+      pdfClear(b.row.id);
+      db.set('bills', b.row, { pdf: '', sent: '', status: l2.email ? 'Scheduled' : 'No email', sendAt: plusHours(stamp(), 1), wa: !l2.phone ? 'No phone' : l2.waOk === 'Yes' ? 'Waiting' : 'No WhatsApp consent',
+        edited: stamp() + ' · ' + me.name + ' · one bill for rooms ' + b.row.rooms + ' (was also ' + took.join(', ') + ')' });
+      done.push({ no: row.no, rooms: b.row.rooms, cancelled: took });
+    });
+    return done;
+  }
   /* The PDF is made by the staff app (it looks exactly like the bill) and kept here until it is emailed. */
   var PDF_PART = 45000;
   function pdfParts(id) { return db.all('billpdfs').filter(function (x) { return x.bill === id && x.data; }).sort(function (a, b) { return a.part - b.part; }); }
@@ -754,7 +782,7 @@ function deskCore(db, hooks) {
   function billParams(row) {
     var d = JSON.parse(row.data), B = typeof NikadiBill !== 'undefined' ? NikadiBill : null, c = B ? B.compute(d) : null;
     var total = c ? c.total : Number(row.total || 0), due = c ? c.due : 0;
-    return [B ? B.greetName(d.guest) : first(d.guest.name), d.no, rupees(total), Math.abs(due) < 0.5 ? 'paid in full' : due > 0 ? 'balance due ' + rupees(due) : 'refund due ' + rupees(-due)];
+    return [B ? B.greetName(d.guest) : first(d.guest.name), d.no + (d.rooms && d.rooms.length > 1 ? ' for rooms ' + d.room.no : ''), rupees(total), Math.abs(due) < 0.5 ? 'paid in full' : due > 0 ? 'balance due ' + rupees(due) : 'refund due ' + rupees(-due)];
   }
   function waHandList() {
     if (waAutoOn()) return [];
@@ -1042,7 +1070,8 @@ function deskCore(db, hooks) {
       } else if (s.status === 'Checked out' && String(s.outAt || s.checkout).slice(0, 10) >= addDays(t, -3)) {
         member = mem(s.phone);
         var b = billOfStay(s.id), bill = b ? { params: billParams(b), link: DESK_BILL_URL + b.id } : null;
-        push('out', s.id, { name: s.guest, first: salute(s.guest, s.title), phone: s.phone, room: s.room, checkout: s.checkout, bill: bill, member: member, sub: 'Room ' + s.room + ' · left ' + dd(String(s.outAt || s.checkout).slice(0, 10)) });
+        if (b && b.stays && b.stay !== s.id) return; // several rooms on one bill: one thank-you + bill message, under the first room
+        push('out', s.id, { name: s.guest, first: salute(s.guest, s.title), phone: s.phone, room: s.room, checkout: s.checkout, bill: bill, member: member, sub: (b && b.rooms ? 'Rooms ' + b.rooms : 'Room ' + s.room) + ' · left ' + dd(String(s.outAt || s.checkout).slice(0, 10)) });
       }
     });
     folders.out.reverse();
@@ -2386,7 +2415,8 @@ function deskCore(db, hooks) {
   /* Recent bills for the front desk list. */
   api.bills = function (req) {
     var me = auth(req); needMgr(me);
-    return { bills: db.all('bills').slice(-60).reverse().map(function (b) { return { no: b.no, at: b.at, stay: b.stay, room: b.room, rooms: b.rooms || '', guest: b.guest, total: b.total, sent: b.sent, status: b.status || '', sendAt: b.sendAt || '', url: DESK_BILL_URL + b.id }; }) };
+    var merged = mergePartyBills(me); // a guest's rooms that still have separate bills go on one
+    return { merged: merged, bills: db.all('bills').slice(-60).reverse().map(function (b) { return { no: b.no, at: b.at, stay: b.stay, room: b.room, rooms: b.rooms || '', guest: b.guest, total: b.total, sent: b.sent, status: b.status || '', sendAt: b.sendAt || '', url: DESK_BILL_URL + b.id }; }) };
   };
   /* Public: the QR code / link on a bill. Only the secret bill id opens it. */
   /* ================= Owner's own bills (Owner only) =================
@@ -2450,7 +2480,9 @@ function deskCore(db, hooks) {
     var b = find('bills', 'id', key);
     if (!b && db.findOld) b = db.findOld('bills', key); // older bills live in the archive Sheet
     if (!b) fail('no_bill');
-    var d = JSON.parse(b.data); d.id = b.id;
+    var d = JSON.parse(b.data);
+    if (d.void && d.mergedInto) { var nb = find('bills', 'no', d.mergedInto); if (nb) { b = nb; d = JSON.parse(b.data); } } // this invoice was put on the guest's one bill: show that one
+    d.id = b.id;
     return { bill: d };
   };
 
@@ -3198,7 +3230,7 @@ function deskCore(db, hooks) {
     function js(v) { try { return JSON.parse(v || '') || null; } catch (e) { return null; } }
     var stayOf = {}; db.all('stays').forEach(function (x) { stayOf[x.id] = x; });
     return { from: from, to: to, made: stamp(), by: me.name,
-      bills: rowsOf('bills', 'at', 'id').map(function (b) { return { no: b.no, at: b.at, guest: b.guest, room: b.room, total: Number(b.total) || 0, d: js(b.data) }; }),
+      bills: rowsOf('bills', 'at', 'id').filter(function (b) { return !/^Cancelled/.test(String(b.status || '')); }).map(function (b) { return { no: b.no, at: b.at, guest: b.guest, room: b.room, total: Number(b.total) || 0, d: js(b.data) }; }),
       ownBills: rowsOf('ownbills', 'at', 'id').filter(function (b) { return !yes(b.removed); }).map(function (b) { return { no: b.no, at: b.at, guest: b.guest, total: Number(b.total) || 0, d: js(b.data) }; }),
       payments: rowsOf('payments', 'at', 'id').filter(function (x) { return !yes(x.voided); }).map(function (x) { var st = stayOf[x.stay];
         return { at: x.at, amount: Number(x.amount) || 0, method: x.method || '', ref: x.ref || '', note: x.note || '', room: x.room, guest: st ? st.guest : '', booking: x.booking || '' }; }),

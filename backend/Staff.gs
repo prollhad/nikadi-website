@@ -669,6 +669,34 @@ function deskCore(db, hooks) {
     d.url = DESK_BILL_URL + d.id;
     return { row: row, data: d };
   }
+  /* Bills made the old way: the same guest's rooms each got their own invoice. Put them on ONE invoice (the oldest keeps its number),
+     cancel the others (kept in the list as "Cancelled · now on invoice …", their links open the one bill) and get the bill ready to go out again.
+     Looks at bills of the last 10 days; rooms marked "separate bill" and free stays are left alone. */
+  function mergePartyBills(me) {
+    var since = addDays(today(), -10), done = [], dead = function (b) { return /^(Cancelled|On hold)/.test(String(b.status || '')); };
+    db.all('bills').filter(function (b) { return String(b.at).slice(0, 10) >= since; }).sort(function (a, b) { return String(a.at) < String(b.at) ? -1 : 1; }).forEach(function (row) {
+      if (dead(row) || !row.stay) return;
+      var lead = find('stays', 'id', row.stay); if (!lead || lead.status !== 'Checked out') return;
+      var took = [], mem = (JSON.parse(row.data) || {}).member || null;
+      partyOf(lead).forEach(function (x) {
+        if (x.id === lead.id || x.status !== 'Checked out') return;
+        var xr = billOfStay(x.id); if (!xr || xr.id === row.id || dead(xr) || String(xr.at).slice(0, 10) < since) return;
+        var xd = JSON.parse(xr.data) || {};
+        if (xd.member) { if (!mem) mem = xd.member; else { mem.earned = Number(mem.earned || 0) + Number(xd.member.earned || 0); if (xd.member.balance != null) mem.balance = Math.max(Number(mem.balance || 0), Number(xd.member.balance)); if (mem.saved || xd.member.saved) mem.saved = Number(mem.saved || 0) + Number(xd.member.saved || 0); } }
+        xd.void = true; xd.mergedInto = row.no;
+        pdfClear(xr.id);
+        db.set('bills', xr, { status: 'Cancelled · now on invoice ' + row.no, wa: 'Cancelled', stay: '', stays: '', sendAt: '', total: 0, pdf: '', edited: stamp() + ' · ' + me.name + ' · put on one bill ' + row.no, data: JSON.stringify(xd) });
+        took.push(xr.no);
+      });
+      if (!took.length) return;
+      var b = saveBill(lead, me, mem, true), l2 = find('stays', 'id', b.row.stay) || lead;
+      pdfClear(b.row.id);
+      db.set('bills', b.row, { pdf: '', sent: '', status: l2.email ? 'Scheduled' : 'No email', sendAt: plusHours(stamp(), 1), wa: !l2.phone ? 'No phone' : l2.waOk === 'Yes' ? 'Waiting' : 'No WhatsApp consent',
+        edited: stamp() + ' · ' + me.name + ' · one bill for rooms ' + b.row.rooms + ' (was also ' + took.join(', ') + ')' });
+      done.push({ no: row.no, rooms: b.row.rooms, cancelled: took });
+    });
+    return done;
+  }
   /* The PDF is made by the staff app (it looks exactly like the bill) and kept here until it is emailed. */
   var PDF_PART = 45000;
   function pdfParts(id) { return db.all('billpdfs').filter(function (x) { return x.bill === id && x.data; }).sort(function (a, b) { return a.part - b.part; }); }
@@ -760,7 +788,7 @@ function deskCore(db, hooks) {
   function billParams(row) {
     var d = JSON.parse(row.data), B = typeof NikadiBill !== 'undefined' ? NikadiBill : null, c = B ? B.compute(d) : null;
     var total = c ? c.total : Number(row.total || 0), due = c ? c.due : 0;
-    return [B ? B.greetName(d.guest) : first(d.guest.name), d.no, rupees(total), Math.abs(due) < 0.5 ? 'paid in full' : due > 0 ? 'balance due ' + rupees(due) : 'refund due ' + rupees(-due)];
+    return [B ? B.greetName(d.guest) : first(d.guest.name), d.no + (d.rooms && d.rooms.length > 1 ? ' for rooms ' + d.room.no : ''), rupees(total), Math.abs(due) < 0.5 ? 'paid in full' : due > 0 ? 'balance due ' + rupees(due) : 'refund due ' + rupees(-due)];
   }
   function waHandList() {
     if (waAutoOn()) return [];
@@ -1048,7 +1076,8 @@ function deskCore(db, hooks) {
       } else if (s.status === 'Checked out' && String(s.outAt || s.checkout).slice(0, 10) >= addDays(t, -3)) {
         member = mem(s.phone);
         var b = billOfStay(s.id), bill = b ? { params: billParams(b), link: DESK_BILL_URL + b.id } : null;
-        push('out', s.id, { name: s.guest, first: salute(s.guest, s.title), phone: s.phone, room: s.room, checkout: s.checkout, bill: bill, member: member, sub: 'Room ' + s.room + ' · left ' + dd(String(s.outAt || s.checkout).slice(0, 10)) });
+        if (b && b.stays && b.stay !== s.id) return; // several rooms on one bill: one thank-you + bill message, under the first room
+        push('out', s.id, { name: s.guest, first: salute(s.guest, s.title), phone: s.phone, room: s.room, checkout: s.checkout, bill: bill, member: member, sub: (b && b.rooms ? 'Rooms ' + b.rooms : 'Room ' + s.room) + ' · left ' + dd(String(s.outAt || s.checkout).slice(0, 10)) });
       }
     });
     folders.out.reverse();
@@ -2392,7 +2421,8 @@ function deskCore(db, hooks) {
   /* Recent bills for the front desk list. */
   api.bills = function (req) {
     var me = auth(req); needMgr(me);
-    return { bills: db.all('bills').slice(-60).reverse().map(function (b) { return { no: b.no, at: b.at, stay: b.stay, room: b.room, rooms: b.rooms || '', guest: b.guest, total: b.total, sent: b.sent, status: b.status || '', sendAt: b.sendAt || '', url: DESK_BILL_URL + b.id }; }) };
+    var merged = mergePartyBills(me); // a guest's rooms that still have separate bills go on one
+    return { merged: merged, bills: db.all('bills').slice(-60).reverse().map(function (b) { return { no: b.no, at: b.at, stay: b.stay, room: b.room, rooms: b.rooms || '', guest: b.guest, total: b.total, sent: b.sent, status: b.status || '', sendAt: b.sendAt || '', url: DESK_BILL_URL + b.id }; }) };
   };
   /* Public: the QR code / link on a bill. Only the secret bill id opens it. */
   /* ================= Owner's own bills (Owner only) =================
@@ -2456,7 +2486,9 @@ function deskCore(db, hooks) {
     var b = find('bills', 'id', key);
     if (!b && db.findOld) b = db.findOld('bills', key); // older bills live in the archive Sheet
     if (!b) fail('no_bill');
-    var d = JSON.parse(b.data); d.id = b.id;
+    var d = JSON.parse(b.data);
+    if (d.void && d.mergedInto) { var nb = find('bills', 'no', d.mergedInto); if (nb) { b = nb; d = JSON.parse(b.data); } } // this invoice was put on the guest's one bill: show that one
+    d.id = b.id;
     return { bill: d };
   };
 
@@ -3204,7 +3236,7 @@ function deskCore(db, hooks) {
     function js(v) { try { return JSON.parse(v || '') || null; } catch (e) { return null; } }
     var stayOf = {}; db.all('stays').forEach(function (x) { stayOf[x.id] = x; });
     return { from: from, to: to, made: stamp(), by: me.name,
-      bills: rowsOf('bills', 'at', 'id').map(function (b) { return { no: b.no, at: b.at, guest: b.guest, room: b.room, total: Number(b.total) || 0, d: js(b.data) }; }),
+      bills: rowsOf('bills', 'at', 'id').filter(function (b) { return !/^Cancelled/.test(String(b.status || '')); }).map(function (b) { return { no: b.no, at: b.at, guest: b.guest, room: b.room, total: Number(b.total) || 0, d: js(b.data) }; }),
       ownBills: rowsOf('ownbills', 'at', 'id').filter(function (b) { return !yes(b.removed); }).map(function (b) { return { no: b.no, at: b.at, guest: b.guest, total: Number(b.total) || 0, d: js(b.data) }; }),
       payments: rowsOf('payments', 'at', 'id').filter(function (x) { return !yes(x.voided); }).map(function (x) { var st = stayOf[x.stay];
         return { at: x.at, amount: Number(x.amount) || 0, method: x.method || '', ref: x.ref || '', note: x.note || '', room: x.room, guest: st ? st.guest : '', booking: x.booking || '' }; }),
@@ -4164,7 +4196,7 @@ function deskCore(db, hooks) {
       '</div></body></html>';
   }
 
-  var PRINT = ['.paidimg{width:66px;height:66px;margin-top:4px}.wm{top:150px;width:72%}body{background:#fff;font-size:9.5px;line-height:1.3}.incl{margin-top:3px}.parties .kv.sm{margin-top:3px}.small{margin-top:3px}.decl p{font-size:9px}.foot{font-size:9px;line-height:1.45}.foot .thanks{font-size:10.5px;margin-top:3px}.words{margin-top:5px}.stamp{margin-top:5px}.top{gap:14px;padding-bottom:10px}.logo{width:120px}.qr-svg{width:96px;height:96px}.doc h1{font-size:18px}.parties{padding:10px 0;gap:18px}.who{font-size:11.5px}.lines{margin-top:10px}.lines td{padding:5px 6px}.lines th{padding:6px}.split{margin-top:10px}.tax td,.tax th,.ptab td,.ptab th{padding:3px 5px}.pays,.member,.decl{margin-top:10px}.sign{margin-top:8px}.sign .line{margin-top:2px}.sign .sig{width:185px}.foot>div:first-child{display:none}.stamp{display:none}.srow.tot{margin:3px 0}.srow.bal{margin-top:3px;padding:4px 6px}.lines tfoot td{padding:5px 6px}.kv th,.kv td,.kv td.colon{padding-top:0;padding-bottom:0}.party{line-height:1.35}.tax td,.tax th{padding:2px 5px}.ptab td,.ptab th{padding:2px 5px}.srow{padding:1px 0}.lines td{padding:4px 6px}.qr span{font-size:8px}.decl p{line-height:1.35}.split{gap:14px}.foot{margin-top:12px;padding-top:8px}.member{padding:6px 10px}.totals{padding:6px 10px}.srow{padding:2px 0}.srow.tot{font-size:13px;padding:5px 0}section,.totals,.taxbox,table{break-inside:avoid}.toolbar{display:none}.sheet{box-shadow:none;margin:0;max-width:none;padding:0;border-top-width:4px}',
+  var PRINT = ['.lines tr,.split,.pays,.member,.decl,.sign,.foot{break-inside:avoid;page-break-inside:avoid}.split,.pays,.member,.decl{break-after:avoid;page-break-after:avoid}.paidimg{width:66px;height:66px;margin-top:4px}.wm{top:150px;width:72%}body{background:#fff;font-size:9.5px;line-height:1.3}.incl{margin-top:3px}.parties .kv.sm{margin-top:3px}.small{margin-top:3px}.decl p{font-size:9px}.foot{font-size:9px;line-height:1.45}.foot .thanks{font-size:10.5px;margin-top:3px}.words{margin-top:5px}.stamp{margin-top:5px}.top{gap:14px;padding-bottom:10px}.logo{width:120px}.qr-svg{width:96px;height:96px}.doc h1{font-size:18px}.parties{padding:10px 0;gap:18px}.who{font-size:11.5px}.lines{margin-top:10px}.lines td{padding:5px 6px}.lines th{padding:6px}.split{margin-top:10px}.tax td,.tax th,.ptab td,.ptab th{padding:3px 5px}.pays,.member,.decl{margin-top:10px}.sign{margin-top:8px}.sign .line{margin-top:2px}.sign .sig{width:185px}.foot>div:first-child{display:none}.stamp{display:none}.srow.tot{margin:3px 0}.srow.bal{margin-top:3px;padding:4px 6px}.lines tfoot td{padding:5px 6px}.kv th,.kv td,.kv td.colon{padding-top:0;padding-bottom:0}.party{line-height:1.35}.tax td,.tax th{padding:2px 5px}.ptab td,.ptab th{padding:2px 5px}.srow{padding:1px 0}.lines td{padding:4px 6px}.qr span{font-size:8px}.decl p{line-height:1.35}.split{gap:14px}.foot{margin-top:12px;padding-top:8px}.member{padding:6px 10px}.totals{padding:6px 10px}.srow{padding:2px 0}.srow.tot{font-size:13px;padding:5px 0}section,.totals,.taxbox,table{break-inside:avoid}.toolbar{display:none}.sheet{box-shadow:none;margin:0;max-width:none;padding:0;border-top-width:4px}',
     '.top{grid-template-columns:1fr auto 1.25fr}.parties{grid-template-columns:1fr 1fr}.split{grid-template-columns:1fr 250px}',
     '.lines th,.srow.bal,.lines tfoot td,.tax th,.ptab th,.member{-webkit-print-color-adjust:exact;print-color-adjust:exact}'].join('');
 
@@ -4308,7 +4340,7 @@ function deskCore(db, hooks) {
       'Hare Krishna! 🙏\n\n' +
       'Thank you so much for staying with us at *Nikadi Guest House*. It was a real pleasure to have you, and we hope your time in Sri Dham Mayapur was peaceful and full of blessings.\n\n' +
       (opt.link ? 'Here is your bill:\n' : 'Your bill is attached as a PDF:\n') +
-      '*Tax Invoice ' + d.no + '*\n' +
+      '*Tax Invoice ' + d.no + '*' + (d.rooms && d.rooms.length > 1 ? ' · Rooms ' + d.room.no : '') + '\n' +
       'Total ' + inr(c.total) + ' (incl. GST) · ' + (paid ? 'Paid in full ✅' : c.due > 0 ? 'Balance due ' + inr(c.due) : 'To be refunded ' + inr(-c.due)) + '\n' +
       (opt.link && d.url ? d.url + '\n' : '') +
       (m && m.earned ? '\n⭐ As our ' + m.level + ' member, you earned ' + m.earned + ' points on this stay' + (m.balance != null ? '. Your balance is now ' + grp(String(m.balance)) + ' points' : '') + '.\n' : '') +

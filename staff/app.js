@@ -3159,12 +3159,13 @@
   function viewBills(v) {
     if (!BILLS.list) {
       v.innerHTML = '<div><p class="kicker">Front desk</p><h1>Bills</h1></div><div class="loading">Loading bills…</div>';
-      api('deskBills').then(function (r) { BILLS.list = r.bills; if (S.tab === 'bills') render(); }, function (e) { toast(errText(e)); });
+      api('deskBills').then(function (r) { if (r.merged && r.merged.length) toast('One bill made for rooms ' + r.merged.map(function (m) { return m.rooms; }).join(' · ') + '. Open it to check and send.'); BILLS.list = r.bills; if (S.tab === 'bills') render(); }, function (e) { toast(errText(e)); });
       return;
     }
     var L = BILLS.list;
     v.innerHTML = '<div class="hrow"><div><p class="kicker">Front desk · last ' + L.length + '</p><h1>Bills</h1></div><button class="btn btn-quiet" type="button" id="brf">Refresh</button></div>' + ownBox() +
       (L.length ? '<div class="list">' + L.map(function (b, i) {
+        if (/^Cancelled/.test(b.status || '')) return '<div class="bl" style="opacity:.6"><span class="t"><b>' + esc(b.guest) + '</b><small>' + esc(b.no) + ' · ' + esc(b.status) + '</small></span></div>';
         return '<button type="button" class="bl bl-btn" data-i="' + i + '"><span class="t"><b>' + esc(b.guest) + '</b><small>' + esc(b.no) + (b.rooms ? ' · Rooms ' + esc(b.rooms) : ' · Room ' + esc(b.room)) + ' · ' + esc(dShort(b.at)) + (b.status === 'Scheduled' ? ' · emails ' + whenText(b.sendAt) : b.status === 'Sent' ? ' · emailed' : b.status ? ' · ' + b.status.toLowerCase() : '') + '</small></span><span class="a">' + inr(b.total) + '</span></button>';
       }).join('') + '</div>' : '<p class="small">No bills yet. A bill is made automatically when a guest checks out (from 13 Nov 2026 onwards). Open it here to view, send or edit it.</p>');
     $('#brf', v).onclick = function () { BILLS.list = null; OWN.list = null; render(); };

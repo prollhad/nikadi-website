@@ -573,3 +573,35 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
     }
   }
 }
+{ // old separate bills of one guest are put on one bill
+  const s = await call('deskState', { token: tok });
+  const add = (ymd, n) => new Date(Date.parse(ymd + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+  const ready = s.rooms.filter(r => r.status === 'Ready' && !r.booked).slice(0, 2);
+  console.log('merge bills: ready rooms', ready.map(r => r.room).join());
+  if (ready.length >= 2) {
+    const ins = [];
+    for (const r of ready) {
+      const w = await call('deskCheckIn', { token: tok, room: r.room, guest: 'Old Twobills', phone: '9811100077', guests: 2, checkin: s.today, checkout: add(s.today, 1), rate: '2500', rateNote: 'Agreed', advance: 0, method: 'Cash', waOk: false });
+      if (!w.ok) throw new Error('merge check-in ' + w.error); ins.push(w.stay);
+      const so = await call('deskBillSolo', { token: tok, id: w.stay.id, solo: true }); if (!so.ok) throw new Error('solo ' + so.error);
+    }
+    const o1 = await call('deskCheckOut', { token: tok, id: ins[0].id, nights: 1 });
+    const o2 = await call('deskCheckOut', { token: tok, id: ins[1].id, nights: 1 });
+    if (!o1.ok || !o2.ok || o1.bill.no === o2.bill.no) throw new Error('separate bills not made ' + (o1.error || o2.error || 'same no'));
+    // as it was before the one-bill update: nobody asked for separate bills
+    DB.records.filter(r => r.tbl === 'stays' && (r.data.id === ins[0].id || r.data.id === ins[1].id)).forEach(r => { r.data.billSolo = ''; });
+    DB.versions.stays = (DB.versions.stays || 0) + 1;
+    const r1 = await call('deskBills', { token: tok });
+    const m = (r1.merged || [])[0] || {}, rows = r1.bills || [];
+    const keep = rows.find(b => b.no === o1.bill.no) || {}, gone = rows.find(b => b.no === o2.bill.no) || {};
+    console.log('merge bills:', JSON.stringify(r1.merged), '| kept', keep.no, keep.rooms, keep.total, keep.status, '| other', gone.status);
+    const exp = 2500 * 2;
+    if (!r1.ok || m.no !== o1.bill.no || (m.cancelled || []).join() !== o2.bill.no || Number(keep.total) !== exp || !/^Cancelled/.test(gone.status || '') || keep.rooms !== ins.map(x => x.room).sort((a, b) => a - b).join(', ')) throw new Error('merge of old bills broken');
+    const v = await call('deskBillView', { id: o2.bill.id });
+    console.log('merge bills: old link opens', v.ok ? v.bill && v.bill.no || JSON.stringify(Object.keys(v)) : v.error);
+    const r2 = await call('deskBills', { token: tok });
+    if ((r2.merged || []).length) throw new Error('merge ran twice');
+    const b2 = await call('deskBill', { token: tok, id: ins[1].id });
+    if (!b2.ok || b2.bill.no !== o1.bill.no) throw new Error('second room does not open the one bill');
+  }
+}
