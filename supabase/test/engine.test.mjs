@@ -538,3 +538,38 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
   console.log('festival cancel', x.ok || x.error, after.status, after.refunded, after.advancePaid);
   if (!x.ok || after.status !== 'Cancelled' || Number(after.refunded || 0) !== 0) throw new Error('festival cancel refunded money');
 }
+{ // one bill for a guest with several rooms
+  const s = await call('deskState', { token: tok });
+  const add = (ymd, n) => new Date(Date.parse(ymd + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+  const ready = s.rooms.filter(r => r.status === 'Ready' && !r.booked).slice(0, 3);
+  console.log('one bill: ready rooms', ready.map(r => r.room).join());
+  if (ready.length >= 2) {
+    const ins = [];
+    for (const r of ready.slice(0, 2)) {
+      const w = await call('deskCheckIn', { token: tok, room: r.room, guest: 'Group Payer', phone: '9811100001', guests: 2, checkin: s.today, checkout: add(s.today, 2), rate: '3000', rateNote: 'Agreed', advance: 0, method: 'Cash', waOk: false });
+      if (!w.ok) throw new Error('group check-in ' + w.error); ins.push(w.stay);
+    }
+    await call('deskItemSave', { token: tok, item: 'Extra mattress', price: 1000, sell: true });
+    const ch = await call('deskCharge', { token: tok, room: ins[1].room, item: 'Extra mattress', qty: 1 });
+    const v = (await call('deskStay', { token: tok, id: ins[0].id })).stay;
+    const o1 = await call('deskCheckOut', { token: tok, id: ins[0].id, nights: 2 });
+    const o2 = await call('deskCheckOut', { token: tok, id: ins[1].id, nights: 2 });
+    if (!o1.ok || !o2.ok) throw new Error('group check-out ' + (o1.error || o2.error));
+    const d = o2.bill.data, it = d.items.find(x => /mattress/i.test(x.label));
+    console.log('one bill:', o1.bill.no, o2.bill.no, '| rooms', d.room.no, '| billWith', JSON.stringify(v.billWith), '| item', it && it.where, '| extra ok', ch.ok || ch.error);
+    const exp = 3000 * 2 * 2 + 1000;
+    const lst = (await call('deskBills', { token: tok })).bills || [];
+    const row = lst.find(b => b.no === o2.bill.no) || {};
+    console.log('one bill total', row.total, 'expected', exp, '| rooms col', row.rooms);
+    if (o1.bill.no !== o2.bill.no || !d.rooms || d.rooms.length !== 2 || d.room.no !== ins.map(x => x.room).sort((a, b) => a - b).join(', ') || !it || it.where !== 'In Room ' + ins[1].room || Number(row.total) !== exp || v.billWith.join() !== String(ins[1].room)) throw new Error('combined bill broken');
+    // reverse the second room's check-out: the bill keeps the first room only; checking out again puts it back
+    const u = await call('deskUndoCheckout', { token: tok, id: ins[1].id, reason: 'test: still staying' });
+    const b1 = (await call('deskBill', { token: tok, id: ins[0].id })).bill;
+    console.log('one bill after undo:', u.ok || u.error, b1.no, b1.data.rooms ? b1.data.rooms.length : 1, b1.data.room.no);
+    if (u.ok) {
+      if (b1.no !== o1.bill.no || (b1.data.rooms && b1.data.rooms.length > 1)) throw new Error('bill after undo broken');
+      const o3 = await call('deskCheckOut', { token: tok, id: ins[1].id, nights: 2 });
+      if (!o3.ok || o3.bill.no !== o1.bill.no || o3.bill.data.rooms.length !== 2) throw new Error('re-check-out did not rejoin the bill');
+    }
+  }
+}

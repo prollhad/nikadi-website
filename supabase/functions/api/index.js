@@ -2141,7 +2141,7 @@ var DESK_SCHEMA = {
     ['checkout', 'Check-out date', 'd'], ['nights', 'Nights', 'n'], ['rate', 'Rate per room per night (₹)', 'n'], ['total', 'Total (₹)', 'n'],
     ['advanceDue', 'Advance required, 50% (₹)', 'n'], ['advancePaid', 'Advance paid (₹)', 'n'], ['refunded', 'Refunded (₹)', 'n'], ['notes', 'Notes'],
     ['created', 'Created', 't'], ['createdBy', 'Created by'], ['confirmedBy', 'Confirmed by'], ['confirmedAt', 'Confirmed at', 't'],
-    ['closedBy', 'Closed by'], ['closedAt', 'Closed at', 't'], ['closeNote', 'Cancellation / closing note'], ['advanceSet', 'Advance agreed (₹, blank = 50%)', 'n'], ['comp', 'Free stay (whose guest)'], ['compRef', 'Free stay reference'], ['waOk', 'WhatsApp messages OK (guest agreed)'], ['rateNote', 'Rate note']] },
+    ['closedBy', 'Closed by'], ['closedAt', 'Closed at', 't'], ['closeNote', 'Cancellation / closing note'], ['advanceSet', 'Advance agreed (₹, blank = 50%)', 'n'], ['comp', 'Free stay (whose guest)'], ['compRef', 'Free stay reference'], ['waOk', 'WhatsApp messages OK (guest agreed)'], ['rateNote', 'Rate note'], ['billSolo', 'Separate bill for this room']] },
   charges: { sheet: 'Room charges', cols: [['id', 'ID'], ['at', 'Date', 't'], ['stay', 'Stay ID'], ['room', 'Room', 'n'], ['item', 'Item'], ['qty', 'Qty', 'n'],
     ['price', 'Unit price (₹)', 'n'], ['total', 'Total (₹)', 'n'], ['free', 'Free'], ['note', 'Note'], ['by', 'Added by'], ['removed', 'Removed'], ['from', 'Bedding taken from (clean store / reuse)']] },
   payments: { sheet: 'Payments', cols: [['id', 'ID'], ['at', 'Date', 't'], ['stay', 'Stay ID'], ['room', 'Room', 'n'], ['amount', 'Amount (₹)', 'n'],
@@ -2150,7 +2150,7 @@ var DESK_SCHEMA = {
     ['reason', 'Reason'], ['status', 'Status'], ['decidedBy', 'Decided by'], ['decidedAt', 'Decided at', 't'], ['decisionNote', 'Decision note'], ['payload', 'Details (system)', 's']] },
   items: { sheet: 'Items', cols: [['item', 'Item'], ['price', 'Price (₹)', 'n'], ['track', 'Track stock'], ['stock', 'In stock', 'n'], ['low', 'Warn below', 'n'], ['active', 'Active'], ['sell', 'Sold to rooms'], ['hsn', 'HSN / SAC code', 's'], ['gst', 'GST %', 'n'], ['daily', 'Free daily per room', 's']] },
   service: { sheet: 'Housekeeping log', lazy: true, cols: [['id', 'ID'], ['date', 'Date', 'd'], ['room', 'Room', 'n'], ['stay', 'Stay ID'], ['items', 'Given'], ['by', 'Done by'], ['at', 'Time', 't'], ['charges', 'Charge IDs (system)', 's'], ['undone', 'Undone']] },
-  bills: { sheet: 'Bills', cols: [['id', 'Bill link ID', 's'], ['no', 'Invoice no.'], ['at', 'Date', 't'], ['stay', 'Stay ID'], ['room', 'Room', 'n'], ['guest', 'Guest name'],
+  bills: { sheet: 'Bills', cols: [['id', 'Bill link ID', 's'], ['no', 'Invoice no.'], ['at', 'Date', 't'], ['stay', 'Stay ID'], ['room', 'Room', 'n'], ['stays', 'All stay IDs on this bill', 's'], ['rooms', 'All rooms on this bill', 's'], ['guest', 'Guest name'],
     ['phone', 'Phone', 's'], ['email', 'Email'], ['total', 'Total (₹)', 'n'], ['by', 'Made by'], ['sent', 'Emailed'], ['data', 'Bill (system)', 's'], ['sendAt', 'Email at', 't'], ['status', 'Email status'], ['pdf', 'PDF saved'], ['edited', 'Last changed'], ['wa', 'WhatsApp']] },
   expenses: { sheet: 'Expenses', lazy: true, cols: [['id', 'ID'], ['date', 'Date', 'd'], ['group', 'Group'], ['category', 'Category'], ['item', 'What was bought / paid for'], ['qty', 'Qty', 'n'],
     ['amount', 'Amount (₹)', 'n'], ['method', 'Paid by'], ['ref', 'Transaction / bill no.', 's'], ['shop', 'Shop / payee'], ['note', 'Note'], ['photos', 'Bill photos (Drive file IDs)', 's'],
@@ -2502,6 +2502,8 @@ function deskCore(db, hooks) {
       v.roomTotal = s.roomTotal; v.extras = s.extras; v.paid = s.paid; v.balance = s.balance;
       v.payments = paymentsOf(s.id).map(function (p) { return { id: p.id, at: p.at, amount: p.amount, method: p.method, note: p.note, by: p.by, ref: p.ref }; }).reverse();
       v.booking = s.booking;
+      v.billSolo = s.billSolo === 'Yes'; // one bill for all the guest's rooms, unless this room is switched to its own bill
+      v.billWith = s.comp ? [] : db.all('stays').filter(function (x) { if (x.id === s.id || x.comp || x.billSolo === 'Yes') return false; var t = { id: s.id, status: s.status, booking: s.booking, phone: s.phone, checkin: s.checkin, checkout: s.checkout }; return sameParty(x, t); }).map(function (x) { return Number(x.room); }).sort(function (a, c) { return a - c; });
       if (s.status === 'Checked out') { var ub = undoBlock(s); v.undo = ub === 'undo_too_late' ? '' : ub || 'ok'; }
       if (s.status === 'In house') { var cu = checkinUndoList(s, false); v.undoIn = checkinUndoBlock(cu) || 'ok'; v.undoInRooms = cu.list.map(function (x) { return Number(x.room); }).sort(function (a, c) { return a - c; }); }
       v.ids = idCount(db.all('guestids').filter(function (x) { return x.stay === s.id && !x.removed; }));
@@ -2531,7 +2533,28 @@ function deskCore(db, hooks) {
     var it = find('items', 'item', name), f = DESK_HSN[name] || DESK_HSN._default;
     return { hsn: (it && String(it.hsn || '').trim()) || f[0], gst: it && it.gst !== '' && it.gst != null && Number(it.gst) > 0 ? Number(it.gst) : f[1], unit: f[2], label: f[3] || name };
   }
-  function billOfStay(sid) { var a = db.all('bills').filter(function (b) { return b.stay === sid; }); return a[a.length - 1] || (db.findOld ? db.findOld('bills', sid, 'stay') : null); }
+  function billOfStay(sid) { var a = db.all('bills').filter(function (b) { return b.stay === sid || (b.stays && (',' + b.stays + ',').indexOf(',' + sid + ',') >= 0); }); return a[a.length - 1] || (db.findOld ? db.findOld('bills', sid, 'stay') : null); }
+  /* ---- One bill for a guest who takes several rooms and pays for all of them ----
+     Rooms are billed together when they came from the same booking, or were taken under the same phone number for overlapping dates.
+     The front desk can switch a room to "separate bill" while the guest is in house (billSolo). Free stays are never part of it. */
+  function sameParty(a, b) {
+    if (a.id === b.id) return true;
+    if (a.comp || b.comp || a.billSolo === 'Yes' || b.billSolo === 'Yes') return false;
+    var ok = function (x) { return x.status === 'In house' || x.status === 'Checked out'; };
+    if (!ok(a) || !ok(b)) return false;
+    if (a.booking && a.booking === b.booking) return true;
+    var pa = String(a.phone || ''), pb = String(b.phone || '');
+    return !!pa && pa === pb && String(a.checkin) < String(b.checkout) && String(b.checkin) < String(a.checkout);
+  }
+  function partyOf(s) { return db.all('stays').filter(function (x) { return sameParty(x, s); }).sort(function (a, b) { return Number(a.room) - Number(b.room); }); }
+  /* the stays that go on one invoice with s right now: s itself + the party's rooms already checked out that are not on another invoice */
+  function billStays(s, row) {
+    return partyOf(s).filter(function (x) {
+      if (x.id === s.id) return true;
+      if (x.status !== 'Checked out') return false;
+      var xr = billOfStay(x.id); return !xr || (row && xr.id === row.id);
+    });
+  }
   function prettyPhone(p) { p = String(p || ''); return p.length === 10 ? '+91 ' + p.slice(0, 5) + ' ' + p.slice(5) : p ? '+' + p : p; }
   /* Everything printed on the bill, frozen at the time it is made. */
   function billData(s, me, old) {
@@ -2568,14 +2591,50 @@ function deskCore(db, hooks) {
       }
       payments.push({ date: p.at, label: p.note || 'Payment received', method: p.method, ref: p.ref, amount: amt });
     });
-    return { no: old ? old.no : '', id: old ? old.id : '', date: old ? old.date : today(), booking: s.booking || '',
+    return { stay: s.id, no: old ? old.no : '', id: old ? old.id : '', date: old ? old.date : today(), booking: s.booking || '',
       guest: { name: s.guest, title: s.title || '', address: s.address || '', phone: prettyPhone(s.phone), email: s.email || '', gstin: s.gstin || '', company: s.company || '' },
       room: { no: s.room, type: (r.type || '') + (r.beds ? ' (' + r.beds + ')' : '') }, checkin: s.checkin, checkout: s.checkout, inAt: s.inAt, outAt: s.outAt,
       nights: nights, guests: Number(s.guests || 1), tariff: tariff, discounts: discounts, items: items, payments: payments, refunds: refunds,
       member: old ? old.member : null, staff: s.outBy || (me && me.name) || '' };
   }
+  /* Several rooms on one invoice: every room on its own line, extras marked with their room, payments together. */
+  function groupBillData(list, lead, me, old) {
+    if (list.length < 2) return billData(list[0], me, old);
+    var parts = list.map(function (x) { return billData(x, me, null); }), L = billData(lead, me, old), d = L;
+    var pick = function (k) { var v = L.guest[k]; for (var i = 0; !v && i < parts.length; i++) v = parts[i].guest[k]; return v || ''; };
+    ['address', 'phone', 'email', 'gstin', 'company'].forEach(function (k) { d.guest[k] = pick(k); });
+    d.rooms = parts.map(function (p) { return { stay: p.stay, no: p.room.no, type: p.room.type, checkin: p.checkin, checkout: p.checkout, inAt: p.inAt, outAt: p.outAt, nights: p.nights, guests: p.guests, tariff: p.tariff }; });
+    var types = []; d.rooms.forEach(function (x) { if (types.indexOf(x.type) < 0) types.push(x.type); });
+    d.room = { no: d.rooms.map(function (x) { return x.no; }).join(', '), type: types.join(' / ') };
+    var mn = function (k) { return d.rooms.map(function (x) { return String(x[k] || ''); }).filter(Boolean).sort()[0] || ''; }, mx = function (k) { return d.rooms.map(function (x) { return String(x[k] || ''); }).sort().pop() || ''; };
+    d.checkin = mn('checkin'); d.checkout = mx('checkout'); d.inAt = mn('inAt'); d.outAt = mx('outAt');
+    d.guests = d.rooms.reduce(function (a, x) { return a + Number(x.guests || 0); }, 0);
+    var nts = d.rooms.reduce(function (a, x) { return a + Number(x.nights || 0); }, 0), gross = d.rooms.reduce(function (a, x) { return a + x.tariff * x.nights; }, 0);
+    d.nights = Math.max.apply(null, d.rooms.map(function (x) { return Number(x.nights || 0); })); d.tariff = nts ? Math.round(gross / nts) : 0; // per-room figures are in d.rooms
+    d.discounts = []; d.items = []; d.payments = []; d.refunds = [];
+    var adv = {}, advOrder = [];
+    list.forEach(function (x, i) {
+      var p = parts[i], where = 'Room ' + x.room;
+      p.discounts.forEach(function (y) { y.note = where + (y.note ? ' · ' + y.note : ''); d.discounts.push(y); });
+      p.items.forEach(function (y) { y.where = 'In ' + where; d.items.push(y); });
+      p.refunds.forEach(function (y) { d.refunds.push(y); });
+      paymentsOf(x.id).forEach(function (pm) {
+        var amt = Number(pm.amount || 0); if (amt < 0) return;
+        if (pm.method === FROM_ADV) { if (!adv[x.booking]) { adv[x.booking] = 0; advOrder.push(x.booking); } adv[x.booking] += amt; return; }
+        d.payments.push({ date: pm.at, label: (pm.note || 'Payment received') + ' · ' + where, method: pm.method, ref: pm.ref, amount: amt });
+      });
+    });
+    var advs = [];
+    advOrder.forEach(function (bk) { // the booking's advance: shown once for all the rooms
+      var orig = bookingPays(bk).filter(function (y) { return Number(y.amount) > 0; }), sum = orig.reduce(function (a, y) { return a + Number(y.amount); }, 0);
+      if (orig.length && sum === adv[bk]) orig.forEach(function (y) { advs.push({ date: y.at, label: 'Advance · booking ' + bk, method: y.method, ref: y.ref, amount: Number(y.amount) }); });
+      else advs.push({ date: (orig[0] || {}).at || d.inAt, label: 'Advance (share for these rooms) · booking ' + bk, method: orig[0] ? orig[0].method : 'Advance', ref: orig[0] ? orig[0].ref : '', amount: adv[bk] });
+    });
+    d.payments = advs.concat(d.payments).sort(function (a, b) { return String(a.date) < String(b.date) ? -1 : String(a.date) > String(b.date) ? 1 : 0; });
+    return d;
+  }
   function billTotal(d) {
-    var t = d.tariff * d.nights;
+    var t = d.rooms && d.rooms.length ? d.rooms.reduce(function (a, x) { return a + x.tariff * x.nights; }, 0) : d.tariff * d.nights;
     d.discounts.forEach(function (x) { t -= x.amount; });
     d.items.forEach(function (x) { t += x.qty * x.rate; });
     return t;
@@ -2586,23 +2645,36 @@ function deskCore(db, hooks) {
     return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()) + ' ' + pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes());
   }
   function saveBill(s, me, member, edited) {
-    var row = billOfStay(s.id), old = row ? JSON.parse(row.data) : null;
-    var d = billData(s, me, old);
-    if (member) d.member = member;
+    var row = billOfStay(s.id), joined = false;
+    if (!row) { // another room of the same guest already has the invoice: this room goes on it
+      partyOf(s).some(function (x) { var xr = x.id !== s.id && x.status === 'Checked out' ? billOfStay(x.id) : null; if (xr) { row = xr; joined = true; } return !!xr; });
+    }
+    var old = row ? JSON.parse(row.data) : null;
+    var list = billStays(s, row), lead = list.filter(function (x) { return row && x.id === row.stay; })[0] || list[0];
+    if (list.length > 1) ['email', 'gstin', 'company', 'address'].forEach(function (k) { if (!lead[k] && s[k]) { var o = {}; o[k] = s[k]; db.set('stays', lead, o); } }); // billing details given at any room's check-out
+    var d = groupBillData(list, lead, me, old);
+    if (member) { // points for every room add up on the one bill
+      if (joined && old && old.member) { member.earned = member.earned == null ? old.member.earned : Number(member.earned || 0) + Number(old.member.earned || 0); if (member.saved || old.member.saved) member.saved = Number(member.saved || 0) + Number(old.member.saved || 0); }
+      d.member = member;
+    }
+    var ids = list.map(function (x) { return x.id; }).join(','), rooms = list.length > 1 ? list.map(function (x) { return x.room; }).join(', ') : '';
     if (!row) {
       d.no = newBillNo(); d.id = newBillId();
-      row = db.add('bills', { id: d.id, no: d.no, at: stamp(), stay: s.id, room: s.room, guest: s.guest, phone: s.phone, email: s.email || '', total: billTotal(d), by: me.name, sent: '', data: JSON.stringify(d),
-        sendAt: plusHours(s.outAt || stamp(), DESK_BILL_DELAY_HOURS), status: s.email ? 'Scheduled' : 'No email', pdf: '', edited: '', wa: !s.phone ? 'No phone' : s.waOk === 'Yes' ? 'Waiting' : 'No WhatsApp consent' });
-      db.set('stays', s, { bill: d.no });
+      row = db.add('bills', { id: d.id, no: d.no, at: stamp(), stay: lead.id, stays: list.length > 1 ? ids : '', rooms: rooms, room: lead.room, guest: lead.guest, phone: lead.phone, email: lead.email || '', total: billTotal(d), by: me.name, sent: '', data: JSON.stringify(d),
+        sendAt: plusHours(s.outAt || stamp(), DESK_BILL_DELAY_HOURS), status: lead.email ? 'Scheduled' : 'No email', pdf: '', edited: '', wa: !lead.phone ? 'No phone' : lead.waOk === 'Yes' ? 'Waiting' : 'No WhatsApp consent' });
     } else {
-      var p = { guest: s.guest, email: s.email || '', total: billTotal(d), data: JSON.stringify(d) };
+      var p = { stay: lead.id, stays: list.length > 1 ? ids : '', rooms: rooms, room: lead.room, guest: lead.guest, email: lead.email || '', total: billTotal(d), data: JSON.stringify(d) };
       if (edited) p.edited = stamp() + ' · ' + me.name;
-      if (row.status === 'No email' && s.email) { p.status = 'Scheduled'; if (row.sendAt < stamp()) p.sendAt = stamp(); }
-      if (row.status === 'Scheduled' && !s.email) p.status = 'No email';
+      if (row.status === 'No email' && lead.email) { p.status = 'Scheduled'; if (row.sendAt < stamp()) p.sendAt = stamp(); }
+      if (row.status === 'Scheduled' && !lead.email) p.status = 'No email';
+      if (joined) { // one more room on the invoice: the earlier PDF is out of date, and the bill goes out again with every room on it
+        pdfClear(row.id); p.pdf = ''; p.edited = stamp() + ' · ' + me.name + ' · Room ' + s.room + ' added';
+        if (!/^(Stopped|On hold)/.test(String(row.status || ''))) { p.status = lead.email ? 'Scheduled' : 'No email'; p.sendAt = plusHours(stamp(), DESK_BILL_DELAY_HOURS); if (row.wa === 'Sent' || row.wa === 'Waiting') p.wa = lead.waOk === 'Yes' ? 'Waiting' : row.wa; }
+      }
       db.set('bills', row, p);
     }
+    list.forEach(function (x) { if (x.bill !== d.no) db.set('stays', x, { bill: d.no }); archiveMark(x.id); });
     d.url = DESK_BILL_URL + d.id;
-    archiveMark(s.id);
     return { row: row, data: d };
   }
   /* The PDF is made by the staff app (it looks exactly like the bill) and kept here until it is emailed. */
@@ -4108,16 +4180,29 @@ function deskCore(db, hooks) {
     var row = billOfStay(s.id);
     if (row) {
       pdfClear(row.id);
-      db.set('bills', row, { status: 'On hold · check-out reversed', wa: row.wa === 'Waiting' ? 'On hold' : row.wa, pdf: '', edited: stamp() + ' · ' + me.name + ' · check-out reversed' });
+      var rest = String(row.stays || '').split(',').filter(function (x) { return x && x !== s.id; }).map(function (x) { return find('stays', 'id', x); }).filter(function (x) { return x && x.status === 'Checked out'; });
+      if (rest.length) { // other rooms of the guest stay on the invoice; this room comes back on it at its real check-out
+        db.set('bills', row, { stay: rest[0].id, stays: rest.map(function (x) { return x.id; }).join(','), pdf: '' }); db.set('stays', s, { bill: '' });
+        saveBill(rest[0], me, null, true);
+      } else db.set('bills', row, { status: 'On hold · check-out reversed', wa: row.wa === 'Waiting' ? 'On hold' : row.wa, pdf: '', edited: stamp() + ' · ' + me.name + ' · check-out reversed' });
     }
     archiveMark(s.id);
     return { stay: stayView(s, me) };
   };
 
+  /* a bill for several rooms belongs to its first room: changes and sending always go through that one */
+  function billLead(s) { var row = billOfStay(s.id), l = row && row.stays && row.stay !== s.id ? find('stays', 'id', row.stay) : null; return l && l.status === 'Checked out' ? l : s; }
+  /* Reception: this room gets its own bill (someone else pays for it), or goes back on the guest's one bill. Only while the guest is in house. */
+  api.billSolo = function (req) {
+    var me = auth(req); needMgr(me);
+    var s = stay(req.id); if (s.status !== 'In house') fail('not_in_house');
+    db.set('stays', s, { billSolo: req.solo ? 'Yes' : '' });
+    return { stay: stayView(s, me) };
+  };
   /* Bills. Front desk can see, download, WhatsApp and email them; only a Manager or the Owner can change them. */
   api.bill = function (req) {
     var me = auth(req); needMgr(me);
-    var s = checkedOut(req), keys = ['name', 'title', 'address', 'email', 'company', 'gstin'], change = {};
+    var s = billLead(checkedOut(req)), keys = ['name', 'title', 'address', 'email', 'company', 'gstin'], change = {};
     keys.forEach(function (k) { if (req[k] != null) change[k] = req[k]; });
     if (Object.keys(change).length) needApprover(me);
     var edited = billFields(s, change);
@@ -4127,7 +4212,7 @@ function deskCore(db, hooks) {
   /* The staff app uploads the PDF once at check-out; after that only a Manager or the Owner can replace it (after a change). */
   api.billPdf = function (req) {
     var me = auth(req); needMgr(me);
-    var s = checkedOut(req), b = saveBill(s, me, null);
+    var s = billLead(checkedOut(req)), b = saveBill(s, me, null);
     if (b.row.pdf && !canApprove(me)) fail('not_allowed');
     if (b.row.status === 'Sent' && !canApprove(me)) fail('not_allowed');
     pdfStore(b, req.pdf);
@@ -4136,7 +4221,7 @@ function deskCore(db, hooks) {
   /* Manager / Owner: email now, stop the automatic email, or switch it back on. */
   api.billSchedule = function (req) {
     var me = auth(req); needApprover(me);
-    var s = checkedOut(req), b = saveBill(s, me, null), what = String(req.what || '');
+    var s = billLead(checkedOut(req)), b = saveBill(s, me, null), what = String(req.what || '');
     if (what === 'stop') db.set('bills', b.row, { status: 'Stopped by ' + me.name, wa: b.row.wa === 'Waiting' ? 'Stopped' : b.row.wa });
     else if (what === 'resume') { if (!s.email && !s.phone) fail('invalid_email'); db.set('bills', b.row, { status: s.email ? 'Scheduled' : 'No email', wa: b.row.wa === 'Stopped' ? 'Waiting' : b.row.wa, sendAt: b.row.sendAt > stamp() ? b.row.sendAt : stamp() }); }
     else if (what === 'now') sendBill(b, String(s.email || ''), req.pdf || pdfOf(b.row.id));
@@ -4145,7 +4230,7 @@ function deskCore(db, hooks) {
   };
   api.billSend = function (req) {
     var me = auth(req); needMgr(me);
-    var s = checkedOut(req);
+    var s = billLead(checkedOut(req));
     if (req.email != null && String(req.email).trim() !== String(s.email || '')) { needApprover(me); billFields(s, { email: req.email }); }
     var b = saveBill(s, me, null);
     sendBill(b, String(s.email || ''), req.pdf || pdfOf(b.row.id));
@@ -4156,7 +4241,7 @@ function deskCore(db, hooks) {
     var me = auth(req); needMgr(me);
     if (!waReady()) fail('wa_not_connected');
     if (!waAutoOn()) fail('wa_paused'); // sent by hand from this phone instead (the app opens WhatsApp with the text and the bill link)
-    var s = checkedOut(req), b = saveBill(s, me, null);
+    var s = billLead(checkedOut(req)), b = saveBill(s, me, null);
     var ph = phoneOk(req.phone || s.phone || ''); if (!ph) fail('phone_required');
     if (s.waOk !== 'Yes') { if (!req.agreed) fail('wa_no_consent'); db.set('stays', s, { waOk: 'Yes' }); } // reception asked the guest just now
     if (waOptedOut(ph)) fail('wa_opted_out');
@@ -4315,7 +4400,7 @@ function deskCore(db, hooks) {
   /* Recent bills for the front desk list. */
   api.bills = function (req) {
     var me = auth(req); needMgr(me);
-    return { bills: db.all('bills').slice(-60).reverse().map(function (b) { return { no: b.no, at: b.at, stay: b.stay, room: b.room, guest: b.guest, total: b.total, sent: b.sent, status: b.status || '', sendAt: b.sendAt || '', url: DESK_BILL_URL + b.id }; }) };
+    return { bills: db.all('bills').slice(-60).reverse().map(function (b) { return { no: b.no, at: b.at, stay: b.stay, room: b.room, rooms: b.rooms || '', guest: b.guest, total: b.total, sent: b.sent, status: b.status || '', sendAt: b.sendAt || '', url: DESK_BILL_URL + b.id }; }) };
   };
   /* Public: the QR code / link on a bill. Only the secret bill id opens it. */
   /* ================= Owner's own bills (Owner only) =================
@@ -5954,7 +6039,8 @@ function deskCore(db, hooks) {
        payments:[{date, label, method, ref, amount}], refunds:[{date, method, ref, amount}],
        member:{level, earned, balance, saved}, staff } */
   function compute(d) {
-    var roomGross = r2(d.tariff * d.nights);
+    var many = d.rooms && d.rooms.length > 1; // one bill for several rooms: every room has its own nights and price
+    var roomGross = many ? r2(d.rooms.reduce(function (s, x) { return s + x.tariff * x.nights; }, 0)) : r2(d.tariff * d.nights);
     var disc = r2((d.discounts || []).reduce(function (s, x) { return s + Number(x.amount || 0); }, 0));
     var lines = [{ hsn: ROOM_HSN, gst: ROOM_GST, net: r2(roomGross - disc) }];
     (d.items || []).forEach(function (x) { lines.push({ hsn: x.hsn || '', gst: x.gst == null ? ROOM_GST : Number(x.gst), net: r2(x.qty * x.rate) }); });
@@ -5985,14 +6071,19 @@ function deskCore(db, hooks) {
     var qr = d.url && root.NikadiQR ? root.NikadiQR.svg(d.url, { cls: 'qr-svg' }) : '';
     var settled = Math.abs(c.due) < 0.5;
 
-    var rows = '<tr><td class="c">' + (++sl) + '</td><td class="mono">' + ROOM_HSN + '</td><td><b>Room accommodation</b><small>Room ' + esc(d.room.no) + ' · ' + esc(d.room.type) +
-      ' · ' + day(d.checkin) + ' to ' + day(d.checkout) + ' · ' + d.guests + (d.guests > 1 ? ' guests' : ' guest') + '</small></td>' +
-      '<td class="c">' + d.nights + ' Night' + (d.nights > 1 ? 's' : '') + '</td><td class="r">' + num(d.tariff) + '</td><td class="c">' + ROOM_GST + '%</td><td class="r">' + num(c.roomGross) + '</td></tr>';
+    var many = d.rooms && d.rooms.length > 1;
+    var roomRow = function (x, gross) {
+      return '<tr><td class="c">' + (++sl) + '</td><td class="mono">' + ROOM_HSN + '</td><td><b>Room accommodation' + (many ? ' · Room ' + esc(x.no) : '') + '</b><small>' + (many ? '' : 'Room ' + esc(x.no) + ' · ') + esc(x.type) +
+        ' · ' + day(x.checkin) + ' to ' + day(x.checkout) + ' · ' + x.guests + (x.guests > 1 ? ' guests' : ' guest') + '</small></td>' +
+        '<td class="c">' + x.nights + ' Night' + (x.nights > 1 ? 's' : '') + '</td><td class="r">' + num(x.tariff) + '</td><td class="c">' + ROOM_GST + '%</td><td class="r">' + num(gross) + '</td></tr>';
+    };
+    var rows = many ? d.rooms.map(function (x) { return roomRow(x, r2(x.tariff * x.nights)); }).join('')
+      : roomRow({ no: d.room.no, type: d.room.type, checkin: d.checkin, checkout: d.checkout, guests: d.guests, nights: d.nights, tariff: d.tariff }, c.roomGross);
     (d.discounts || []).forEach(function (x) {
       rows += '<tr class="disc"><td></td><td class="mono">' + ROOM_HSN + '</td><td><b>Less: ' + esc(x.label) + '</b>' + (x.note ? '<small>' + esc(x.note) + '</small>' : '') + '</td><td></td><td></td><td class="c">' + ROOM_GST + '%</td><td class="r">' + num(-x.amount) + '</td></tr>';
     });
     (d.items || []).forEach(function (x) {
-      rows += '<tr' + (x.fine ? ' class="fine"' : '') + '><td class="c">' + (++sl) + '</td><td class="mono">' + esc(x.hsn || '—') + '</td><td><b>' + esc(x.label) + '</b>' + (x.note ? '<small>' + esc(x.note) + '</small>' : '') + '</td>' +
+      rows += '<tr' + (x.fine ? ' class="fine"' : '') + '><td class="c">' + (++sl) + '</td><td class="mono">' + esc(x.hsn || '—') + '</td><td><b>' + esc(x.label) + '</b>' + (x.note ? '<small>' + esc(x.note) + '</small>' : '') + (x.where ? '<small>' + esc(x.where) + '</small>' : '') + '</td>' +
         '<td class="c">' + x.qty + ' ' + esc(x.unit || 'Nos') + '</td><td class="r">' + num(x.rate) + '</td><td class="c">' + (x.gst == null ? ROOM_GST : x.gst) + '%</td><td class="r">' + num(x.qty * x.rate) + '</td></tr>';
     });
 
@@ -6020,7 +6111,7 @@ function deskCore(db, hooks) {
         '<div class="brand"><img class="logo" src="' + esc(opt.logo || HOTEL.logo) + '" alt="' + HOTEL.name + '" width="150"></div>' +
         (qr ? '<div class="qr">' + qr + '<span>Scan to view this bill online</span></div>' : '<div></div>') +
         '<div class="doc"><h1>TAX INVOICE</h1><div class="orig">Original for Recipient</div><table class="kv">' +
-          kv('Invoice No.', '<b class="mono">' + esc(d.no) + '</b>') + kv('Invoice Date', day(d.date)) + kv('Room No.', esc(d.room.no)) +
+          kv('Invoice No.', '<b class="mono">' + esc(d.no) + '</b>') + kv('Invoice Date', day(d.date)) + kv(many ? 'Room Nos.' : 'Room No.', esc(d.room.no)) + (many ? kv('Rooms', d.rooms.length) : '') +
           kv('Arrival', dayTime(d.inAt && String(d.inAt).slice(0, 10) === d.checkin ? d.inAt : d.checkin)) + kv('Departure', dayTime(d.outAt || d.checkout)) + kv('Guests (Pax)', d.guests) +
           kv('Booking Ref.', d.booking ? '<span class="mono">' + esc(d.booking) + '</span>' : '') +
         '</table></div>' +
@@ -6202,7 +6293,7 @@ function deskCore(db, hooks) {
       p('Your bill is attached to this email as a PDF.') +
       '<tr><td style="padding:4px 30px 18px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #dfe6e8;border-bottom:1px solid #dfe6e8">' +
         row('Tax invoice', '<span style="font-family:Menlo,Consolas,monospace">' + esc(d.no) + '</span>') +
-        row('Stay', 'Room ' + esc(d.room.no) + ' · ' + day(d.checkin) + ' – ' + day(d.checkout)) +
+        row('Stay', (d.rooms && d.rooms.length > 1 ? 'Rooms ' : 'Room ') + esc(d.room.no) + ' · ' + day(d.checkin) + ' – ' + day(d.checkout)) +
         (c.disc ? row('You saved', inr(c.disc)) : '') +
         row('Total (incl. GST)', inr(c.total), true) +
         row(paid ? 'Payment' : c.due > 0 ? 'Balance due' : 'To be refunded to you', paid ? 'Paid in full ✓' : inr(Math.abs(c.due)), true) +

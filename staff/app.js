@@ -841,8 +841,15 @@
       }).join('') : '<div class="bl"><span class="d">Nothing added yet</span></div>') + '</div>' +
         (inHouse ? '<button class="btn btn-gold big-cta" id="b-add" type="button">Add item to this room</button>' : '');
     }
+    /* one bill for a guest with several rooms */
+    var others = (s.billWith || []), allRooms = others.concat([Number(s.room)]).sort(function (a, c) { return a - c; });
+    if (mgr() && inHouse && !s.comp && (others.length || s.billSolo)) {
+      h += s.billSolo ? '<div class="note"><b>Separate bill for this room</b>Room ' + s.room + ' gets its own bill.<button class="btn btn-line" id="b-solo" type="button" data-solo="0">Put it on the guest\'s one bill</button></div>'
+        : '<div class="note gold"><b>One bill for rooms ' + allRooms.join(', ') + '</b>The same guest is paying, so all these rooms go on one bill, each room and its extras shown separately.<button class="btn btn-line" id="b-solo" type="button" data-solo="1">Someone else pays for room ' + s.room + ': separate bill</button></div>';
+    } else if (mgr() && !inHouse && !s.comp && others.length) h += '<div class="note gold"><b>One bill for rooms ' + allRooms.join(', ') + '</b>This room is on one bill with the guest\'s other rooms.</div>';
     body.innerHTML = h;
     var b;
+    if ((b = $('#b-solo', body))) b.onclick = function () { var x = this; busy(x, true); api('deskBillSolo', { id: s.id, solo: x.dataset.solo === '1' }).then(function () { toast(x.dataset.solo === '1' ? 'Room ' + s.room + ' will get its own bill' : 'Room ' + s.room + ' is on the one bill again'); loadStay(body, s.id); }, function (e) { busy(x, false); toast(errText(e)); }); };
     if ((b = $('#hk-done', body))) b.onclick = function () { openHkCheck(s.room, 'stay', function (check) { return api('deskServiceDone', { room: s.room, check: check }).then(function () { vibrate(); toast('Housekeeping done · Room ' + s.room); loadStay(body, s.id); refresh(); }); }); };
     if ((b = $('#hk-undo', body))) b.onclick = function () { var x = this; busy(x, true); api('deskServiceUndo', { room: s.room }).then(function () { toast('Undone'); loadStay(body, s.id); refresh(); }, function (e) { busy(x, false); toast(errText(e)); }); };
     if ((b = $('#b-add', body))) b.onclick = function () { openAdd(s.room); };
@@ -1693,6 +1700,7 @@
     var body = openSheet('Check out · Room ' + s.room, 'out');
     var n = Math.max(1, nights(s.checkin, S.st.today));
     body.innerHTML = '<div class="note"><b>' + esc(s.guest) + '</b>In since ' + esc(dShort(s.checkin)) + ' · planned check-out ' + esc(dShort(s.checkout)) + '</div>' +
+      (!s.billSolo && s.billWith && s.billWith.length ? '<div class="note gold"><b>One bill for rooms ' + s.billWith.concat([Number(s.room)]).sort(function (a, c) { return a - c; }).join(', ') + '</b>The same guest is paying. Check out each room; they all go on one bill with one invoice number, each room and its extras shown separately.</div>' : '') +
       '<div class="field"><span>Nights to charge</span>' + stepper('f-n', n, 1, 365) + '</div>' +
       '<div class="bill" id="sum"></div>' +
       '<div class="field"><span>Greet the guest as</span>' + titleSeg('b-title', s.title || '') + '</div>' +
@@ -3157,7 +3165,7 @@
     var L = BILLS.list;
     v.innerHTML = '<div class="hrow"><div><p class="kicker">Front desk · last ' + L.length + '</p><h1>Bills</h1></div><button class="btn btn-quiet" type="button" id="brf">Refresh</button></div>' + ownBox() +
       (L.length ? '<div class="list">' + L.map(function (b, i) {
-        return '<button type="button" class="bl bl-btn" data-i="' + i + '"><span class="t"><b>' + esc(b.guest) + '</b><small>' + esc(b.no) + ' · Room ' + esc(b.room) + ' · ' + esc(dShort(b.at)) + (b.status === 'Scheduled' ? ' · emails ' + whenText(b.sendAt) : b.status === 'Sent' ? ' · emailed' : b.status ? ' · ' + b.status.toLowerCase() : '') + '</small></span><span class="a">' + inr(b.total) + '</span></button>';
+        return '<button type="button" class="bl bl-btn" data-i="' + i + '"><span class="t"><b>' + esc(b.guest) + '</b><small>' + esc(b.no) + (b.rooms ? ' · Rooms ' + esc(b.rooms) : ' · Room ' + esc(b.room)) + ' · ' + esc(dShort(b.at)) + (b.status === 'Scheduled' ? ' · emails ' + whenText(b.sendAt) : b.status === 'Sent' ? ' · emailed' : b.status ? ' · ' + b.status.toLowerCase() : '') + '</small></span><span class="a">' + inr(b.total) + '</span></button>';
       }).join('') + '</div>' : '<p class="small">No bills yet. A bill is made automatically when a guest checks out (from 13 Nov 2026 onwards). Open it here to view, send or edit it.</p>');
     $('#brf', v).onclick = function () { BILLS.list = null; OWN.list = null; render(); };
     wireOwnBox(v);
