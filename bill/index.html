@@ -25,7 +25,7 @@
 </div>
 <script>var NIKADI_API_URL = "https://ebwdrqdsexjterbxyeoa.supabase.co/functions/v1/api";</script>
 <script src="../staff/qr.js"></script>
-<script src="../staff/bill.js?v=104"></script>
+<script src="../staff/bill.js?v=105"></script>
 <script src="../staff/billpdf.js?v=104"></script>
 <script>
 (function () {
@@ -57,7 +57,7 @@
     var html = NikadiBill.noShowHTML(d, { toolbar: true, logo: '../img/brand/logo.png' });
     window.nikadiPdf = function (btn) {
       var t = btn.textContent; btn.textContent = 'Making PDF…'; btn.disabled = true;
-      NikadiBillPdf.make(d, { base: '../staff/', title: 'Booking statement', name: 'Nikadi-Booking-statement-' + d.no + '.pdf', html: function (o) { return NikadiBill.noShowHTML(d, o); } })
+      NikadiBillPdf.make(d, { base: '../staff/', title: 'Cancellation invoice', name: 'Nikadi-Cancellation-invoice-' + d.no + '.pdf', html: function (o) { return NikadiBill.noShowHTML(d, o); } })
         .then(function (r) { btn.textContent = t; btn.disabled = false; NikadiBillPdf.download(r); }, function () { btn.textContent = t; btn.disabled = false; window.print(); });
     };
     var go = function () { document.open(); document.write(html); document.close(); };
@@ -65,7 +65,7 @@
   }
   if (sk) {
     if (!/^[A-Z0-9]{20,40}$/.test(sk)) return fail('Statement not found', 'This link is incomplete. Please use the link we sent you.');
-    document.querySelector('#msg h1').textContent = 'Opening your statement…';
+    document.querySelector('#msg h1').textContent = 'Opening your document…';
     return void fetch(NIKADI_API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'deskStatementView', id: sk }), redirect: 'follow' })
       .then(function (r) { return r.json(); })
       .then(function (j) { if (j && j.ok && j.statement) showStatement(j.statement); else fail('Statement not found', 'We could not find a statement for this link. Please check the latest link we sent you.'); },

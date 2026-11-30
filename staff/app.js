@@ -2474,12 +2474,16 @@
         '<button class="btn btn-danger" id="k-cancel" type="button">Cancel booking</button>' + (b.checkin <= t ? '<button class="btn btn-danger" id="k-ns" type="button">Guest did not come</button>' : '') + '</div>';
     }
     if (b.status === 'Checked in' && b.undoIn && mgr()) h += undoInBox(b.undoIn, b.undoInRooms, true);
-    if (b.status === 'Cancelled' && b.phone) h += '<div class="btns"><button class="btn btn-line" id="k-wcan" type="button">WhatsApp: cancellation message</button></div>';
+    if (b.status === 'Cancelled') {
+      var ckept = Math.max(0, b.advancePaid - b.refunded);
+      if (b.stmt) h += '<div class="bstat ' + (ckept > 0 ? 'k-bad' : 'k-ok') + '"><span><b>Cancellation invoice ready.</b> ' + (b.refunded > 0 ? inr(b.refunded) + ' refunded to the guest. ' : '') + (ckept > 0 ? inr(ckept) + ' of the advance is kept (cancellation policy' + (b.festNoRefund ? ', festival months: non-refundable advance' : '') + '). ' : 'Nothing is kept. ') + 'A refund given later is added to it automatically.</span></div>';
+      h += '<div class="btns">' + (b.phone ? '<button class="btn btn-' + (b.stmt ? 'gold' : 'line') + '" id="k-wcan" type="button">WhatsApp: cancellation message' + (b.stmt ? ' + invoice' : '') + '</button>' : '') + (b.stmt ? '<button class="btn btn-line" id="k-nspdf" type="button">View the cancellation invoice</button>' : '') + '</div>';
+    }
     if (b.status === 'No-show') {
       var kept = Math.max(0, b.advancePaid - b.refunded);
       h += '<div class="bstat k-bad"><span><b>Guest did not come.</b> ' + (kept > 0 ? 'The advance of ' + inr(kept) + ' is with us and is not refundable (cancellation policy). ' : 'No advance is held. ') + 'The balance of ' + inr(Math.max(0, b.total - b.advancePaid)) + ' is no longer due.</span></div>' +
-        '<div class="btns">' + (b.phone ? '<button class="btn btn-gold" id="k-wns" type="button">WhatsApp: no-show message + statement</button>' : '') + '<button class="btn btn-line" id="k-nspdf" type="button">View the statement</button></div>' +
-        '<p class="small">The WhatsApp message carries a link to the booking statement, so nothing has to be downloaded: the guest taps the link to see it or save it as a PDF.</p>';
+        '<div class="btns">' + (b.phone ? '<button class="btn btn-gold" id="k-wns" type="button">WhatsApp: no-show message + invoice</button>' : '') + '<button class="btn btn-line" id="k-nspdf" type="button">View the cancellation invoice</button></div>' +
+        '<p class="small">The WhatsApp message carries a link to the cancellation invoice and advance receipt, so nothing has to be downloaded: the guest taps the link to see it or save it as a PDF.</p>';
     }
     if ((b.status === 'Cancelled' || b.status === 'No-show') && b.advancePaid - b.refunded > 0) h += '<div class="btns"><button class="btn btn-quiet" id="k-ref" type="button">Refund money (' + inr(b.advancePaid - b.refunded) + ' kept)</button></div>';
     if (b.payments.length) h += '<p class="small">Tap a payment to correct a mistake.' + (rcp() ? ' Changes go to the manager for approval.' : '') + '</p>';
@@ -2490,7 +2494,7 @@
     var q = function (sel) { return $(sel, body); };
     if (q('#k-conf')) q('#k-conf').onclick = function () { openConfirm(b, body); };
     if (q('#k-wadv')) q('#k-wadv').onclick = function () { WK.open = b.id; openWaSend('enq'); };
-    if (q('#k-wcan')) q('#k-wcan').onclick = function () { WK.open = b.id; openWaSend('enq'); };
+    if (q('#k-wcan')) q('#k-wcan').onclick = function () { if (b.stmt) nsLink(this, function () { WK.open = b.id; openWaSend('enq'); }); else { WK.open = b.id; openWaSend('enq'); } };
     /* the statement is online (like a bill): make sure this booking has its link, then open the ready message, which carries it */
     function nsLink(x, then) { if (b.stmtUrl) return then(b.stmtUrl); busy(x, true); api('deskNoShowLink', { id: b.id }).then(function (r) { busy(x, false); b.stmtUrl = r.url; WK.data = null; then(r.url); }, function (e) { busy(x, false); toast(errText(e)); }); }
     if (q('#k-wns')) q('#k-wns').onclick = function () { nsLink(this, function () { WK.open = b.id; openWaSend('enq'); }); };

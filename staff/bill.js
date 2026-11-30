@@ -258,7 +258,10 @@
     '@media print{' + PRINT + '@page{size:A4;margin:9mm 10mm}}'
   ].join('');
 
-  /* ---- Booking statement for a no-show ----
+  /* ---- Cancellation invoice: a cancelled booking or a no-show that had an advance ----
+     Built live from the booking, so a refund paid later appears on it by itself. d.status 'Cancelled' | 'No-show', d.fest (festival-months
+     no-refund rule), d.daysBefore (days between cancelling and check-in), d.freeDays. Four cases: refunded in full, part refund,
+     non-refundable (with the reason and where the policy is published), no-show.
      One page for the guest: what the booking was, the advance we received, the balance that would have been paid at check-in,
      and that the advance is kept under the cancellation policy. It is a statement and a receipt for the advance, not a tax invoice.
      d: { no, date, closed, guest:{name,phone,email}, checkin, checkout, nights, rooms:[..], roomType, guests, rate, total,
@@ -266,18 +269,42 @@
   function noShowHTML(d, opt) {
     opt = opt || {};
     var g = d.guest || {}, paid = Number(d.paid || 0), back = Number(d.refunded || 0), kept = Math.max(0, paid - back), total = Number(d.total || 0), bal = Math.max(0, total - paid);
-    var nr = (d.rooms || []).length || 1; if (!d.roomType || /^any$/i.test(d.roomType)) d.roomType = 'Room';
+    var nr = (d.rooms || []).length || Number(d.roomsNeeded) || 1; if (!d.roomType || /^any$/i.test(d.roomType)) d.roomType = 'Room';
+    var ns = d.status !== 'Cancelled', n = Number(d.daysBefore), free = Number(d.freeDays || 3), site = HOTEL.web;
+    var refs = (d.payments || []).filter(function (p) { return Number(p.amount) < 0; });
     var pays = (d.payments || []).map(function (p) {
-      return '<tr><td>' + day(p.date) + '</td><td>' + (Number(p.amount) < 0 ? 'Refund to guest' : 'Advance received') + '</td><td>' + esc(p.method || '') + '</td><td class="mono">' + esc(p.ref || '—') + '</td><td class="r">' + num(Number(p.amount)) + '</td></tr>';
+      return '<tr><td>' + day(p.date) + '</td><td>' + (Number(p.amount) < 0 ? '<b>Refund paid to guest</b>' : 'Advance received') + '</td><td>' + esc(p.method || '') + '</td><td class="mono">' + esc(p.ref || '—') + '</td><td class="r">' + num(Number(p.amount)) + '</td></tr>';
     }).join('');
+    var when = d.closed ? ' on <b>' + day(d.closed) + '</b>' : '';
+    var late = n <= 0 ? 'on the day of arrival' : n + (n === 1 ? ' day' : ' days') + ' before the check-in date';
+    var refLine = refs.map(function (p) { return inr(-Number(p.amount)) + ' on ' + day(p.date) + ' by ' + esc(p.method || '') + (p.ref ? ' (reference ' + esc(p.ref) + ')' : ''); }).join('; ');
+    var why = '<p><b>Why the advance is kept:</b> from the moment an advance is paid we block the room' + (nr > 1 ? 's' : '') + ' in your name and turn away other guests for those dates.' +
+      (d.fest ? ' In the festival months rooms are booked two to three months ahead, so a room released late usually stays empty.' : ' A room released at short notice usually stays empty.') + '</p>';
+    var where = '<p><b>Where this policy is published:</b> on our website ' + site + ' (Cancellation policy, and Terms &amp; house rules), on the booking form, and in the booking and confirmation messages sent to you before the advance was paid.</p>';
+    var box;
+    if (ns) box = '<div class="ns"><div class="big">No-show · advance not refundable</div><p>The guest did not arrive on the booked check-in date' + (d.closed ? ' and the booking was closed' + when : '') + '. ' +
+        'As per the cancellation policy of ' + HOTEL.name + ', the advance of <b>' + inr(kept) + '</b> is <b>not refundable</b> for a no-show and cannot be moved to another date. ' +
+        'The balance of ' + inr(bal) + ' that would have been paid at check-in is no longer payable.</p>' + (back > 0 ? '<p>Refund paid to the guest: ' + refLine + '.</p>' : '') + why + where + '</div>';
+    else if (kept <= 0 && back > 0) box = '<div class="ns ok"><div class="big">Advance refunded in full</div><p>The booking was cancelled' + when + (isNaN(n) ? '' : ', ' + late) + '. ' +
+        (d.fest || isNaN(n) || n < free ? '' : 'As per our cancellation policy, a booking cancelled ' + free + ' days or more before check-in gets the full advance back. ') +
+        'The full advance of <b>' + inr(back) + '</b> has been <b>refunded</b>: ' + refLine + '.</p><p>A refund can take a few working days to reach your account. Nothing more is payable on this booking.</p></div>';
+    else if (kept > 0 && back > 0) box = '<div class="ns part"><div class="big">Part refund</div><p>The booking was cancelled' + when + (isNaN(n) ? '' : ', ' + late) + '. ' +
+        'Refund paid to the guest: ' + refLine + '. The remaining advance of <b>' + inr(kept) + '</b> is <b>not refundable</b> under our cancellation policy and cannot be moved to another date.</p>' + why + where + '</div>';
+    else if (kept > 0) box = '<div class="ns"><div class="big">Non-refundable advance</div><p>The booking was cancelled' + when + (isNaN(n) ? '' : ', ' + late) + '. ' +
+        (d.fest ? 'The booked dates, ' + day(d.checkin) + ' to ' + day(d.checkout) + ', are in our <b>festival months (24 December to 31 March)</b>. For these dates the advance is <b>non-refundable</b> from the moment it is paid, whenever the booking is cancelled.'
+          : 'Under our cancellation policy the full advance is refunded only when a booking is cancelled <b>' + free + ' days or more</b> before check-in. A booking cancelled later than that, on the day of arrival, or a no-show is <b>not refunded</b>.') +
+        ' The advance of <b>' + inr(kept) + '</b> is therefore kept and cannot be moved to another date. The balance of ' + inr(bal) + ' that would have been paid at check-in is no longer payable.</p>' + why + where + '</div>';
+    else box = '<div class="ns ok"><div class="big">Booking cancelled</div><p>The booking was cancelled' + when + '. No advance is held and nothing is payable.</p></div>';
+    var name = 'Cancellation invoice';
     return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-      '<meta name="robots" content="noindex,nofollow"><title>Booking statement ' + esc(d.no) + ' · ' + HOTEL.name + '</title>' +
-      '<style>' + CSS + (opt.pdf ? PRINT : '') + '.top{grid-template-columns:1fr 1.25fr!important}.ns{margin-top:16px;border:1.5px solid #c0262d;background:#fdf0f0;padding:12px 14px;color:#3d474b;line-height:1.55;-webkit-print-color-adjust:exact;print-color-adjust:exact}.ns b{color:#c0262d}.ns .big{font-size:14px;font-weight:800;color:#c0262d;letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px}.srow.kept{font-weight:800;color:#c0262d}</style></head><body' + (opt.pdf ? ' class="pdf"' : '') + '>' +
-      (opt.toolbar ? '<div class="toolbar"><span>Booking statement ' + esc(d.no) + '</span><span class="tb-btns"><button type="button" onclick="if(window.nikadiPdf){window.nikadiPdf(this)}else{window.print()}">Download PDF</button><button type="button" class="tb-print" onclick="window.print()">Print</button></span></div>' : '') + '<div class="sheet">' +
+      '<meta name="robots" content="noindex,nofollow"><title>' + name + ' ' + esc(d.no) + ' · ' + HOTEL.name + '</title>' +
+      '<style>' + CSS + (opt.pdf ? PRINT : '') + '.top{grid-template-columns:1fr 1.25fr!important}.ns{margin-top:16px;border:1.5px solid #c0262d;background:#fdf0f0;padding:12px 14px;color:#3d474b;line-height:1.55;-webkit-print-color-adjust:exact;print-color-adjust:exact}.ns p{margin:0 0 6px}.ns p:last-child{margin:0}.ns b{color:#c0262d}.ns .big{font-size:14px;font-weight:800;color:#c0262d;letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px}' +
+        '.ns.ok{border-color:#1b7a43;background:#eef8f1}.ns.ok b,.ns.ok .big{color:#1b7a43}.ns.part{border-color:#a8690a;background:#fdf6e7}.ns.part .big{color:#a8690a}.srow.kept{font-weight:800;color:#c0262d}.srow.back{font-weight:800;color:#1b7a43}</style></head><body' + (opt.pdf ? ' class="pdf"' : '') + '>' +
+      (opt.toolbar ? '<div class="toolbar"><span>' + name + ' ' + esc(d.no) + '</span><span class="tb-btns"><button type="button" onclick="if(window.nikadiPdf){window.nikadiPdf(this)}else{window.print()}">Download PDF</button><button type="button" class="tb-print" onclick="window.print()">Print</button></span></div>' : '') + '<div class="sheet">' +
       '<img class="wm" src="' + esc(opt.logo || HOTEL.logo) + '" alt="" aria-hidden="true">' +
       '<header class="top"><div class="brand"><img class="logo" src="' + esc(opt.logo || HOTEL.logo) + '" alt="' + HOTEL.name + '" width="150"></div>' +
-        '<div class="doc"><h1>BOOKING STATEMENT</h1><div class="orig">No-show · advance receipt</div><table class="kv">' +
-          kv('Booking No.', '<b class="mono">' + esc(d.no) + '</b>') + kv('Statement Date', day(d.date)) + kv('Booked Arrival', day(d.checkin)) + kv('Booked Departure', day(d.checkout)) +
+        '<div class="doc"><h1>CANCELLATION INVOICE</h1><div class="orig">' + (ns ? 'No-show' : 'Booking cancelled') + ' · advance receipt</div><table class="kv">' +
+          kv('Booking No.', '<b class="mono">' + esc(d.no) + '</b>') + kv('Document Date', day(d.date)) + (d.closed ? kv(ns ? 'Closed On' : 'Cancelled On', day(d.closed)) : '') + kv('Booked Arrival', day(d.checkin)) + kv('Booked Departure', day(d.checkout)) +
           kv('Rooms', esc(nr + ' × ' + (d.roomType || 'room') + ((d.rooms || []).length ? ' (No. ' + d.rooms.join(', ') + ')' : ''))) + kv('Guests (Pax)', d.guests) +
         '</table></div></header>' +
       '<section class="parties"><div class="party"><div class="lbl">Booked by</div><div class="who">' + esc(g.name || '') + '</div>' +
@@ -286,24 +313,20 @@
           HOTEL.address.map(function (l) { return '<div>' + l + '</div>'; }).join('') + '<div>' + HOTEL.phone + ' · ' + HOTEL.email + '</div>' +
           '<table class="kv sm">' + kv('GSTIN', '<span class="mono">' + HOTEL.gstin + '</span>') + '</table></div></section>' +
       '<div class="tbl-wrap"><table class="lines"><thead><tr><th>Booking</th><th class="c">Nights</th><th class="c">Rooms</th><th class="r">Rate per night (₹)</th><th class="r">Amount (₹)</th></tr></thead><tbody>' +
-        '<tr><td><b>Room accommodation, as booked</b><small>' + esc(d.roomType || '') + ' · ' + day(d.checkin) + ' to ' + day(d.checkout) + '</small></td><td class="c">' + d.nights + '</td><td class="c">' + nr + '</td><td class="r">' + num(Number(d.rate || 0)) + '</td><td class="r">' + num(total) + '</td></tr>' +
+        '<tr><td><b>Room accommodation, as booked</b><small>' + esc(d.roomType || '') + ' · ' + day(d.checkin) + ' to ' + day(d.checkout) + ' · ' + (ns ? 'guest did not arrive' : 'cancelled, not used') + '</small></td><td class="c">' + d.nights + '</td><td class="c">' + nr + '</td><td class="r">' + num(Number(d.rate || 0)) + '</td><td class="r">' + num(total) + '</td></tr>' +
         '</tbody><tfoot><tr><td colspan="4">Booking total (inclusive of GST)</td><td class="r">' + num(total) + '</td></tr></tfoot></table></div>' +
       '<div class="split"><div>' +
-        (pays ? '<div class="lbl">Payments on this booking</div><table class="ptab"><thead><tr><th>Date</th><th>Details</th><th>Method</th><th>Reference</th><th class="r">Amount (₹)</th></tr></thead><tbody>' + pays + '</tbody></table>' : '') +
-        '<div class="ns"><div class="big">No-show</div>The guest did not arrive on the booked check-in date' + (d.closed ? ' and the booking was closed on <b>' + day(d.closed) + '</b>' : '') + '. ' +
-          'As per the cancellation policy of ' + HOTEL.name + ', the advance of <b>' + inr(kept) + '</b> is <b>not refundable</b>. ' +
-          'The balance of ' + inr(bal) + ' that would have been paid at check-in is no longer payable.' +
-          (d.policy ? '<div style="margin-top:6px;font-size:11px">Policy: ' + esc(d.policy) + '</div>' : '') + '</div>' +
+        (pays ? '<div class="lbl">Advance receipt' + (refs.length ? ' and refund' : '') + '</div><table class="ptab"><thead><tr><th>Date</th><th>Details</th><th>Method</th><th>Reference</th><th class="r">Amount (₹)</th></tr></thead><tbody>' + pays + '</tbody></table>' : '') + box +
       '</div><div class="totals">' +
         '<div class="srow"><span>Booking total</span><span>' + inr(total) + '</span></div>' +
         '<div class="srow"><span>Advance received</span><span>' + inr(paid) + '</span></div>' +
-        (back > 0 ? '<div class="srow"><span>Refunded to guest</span><span>' + inr(-back) + '</span></div>' : '') +
+        '<div class="srow' + (back > 0 ? ' back' : '') + '"><span>Refunded to guest</span><span>' + inr(back > 0 ? -back : 0) + '</span></div>' +
         '<div class="srow tot"><span>Balance at check-in</span><span>' + inr(bal) + '</span></div>' +
         '<div class="srow"><span>Balance now payable</span><span>' + inr(0) + '</span></div>' +
-        '<div class="srow bal kept"><span>Advance kept (not refundable)</span><span>' + inr(kept) + '</span></div>' +
-        '<div class="words">Advance kept: Rupees ' + words(Math.round(kept)) + ' only</div>' +
+        '<div class="srow bal' + (kept > 0 ? ' kept' : '') + '"><span>' + (kept > 0 ? 'Advance kept (not refundable)' : 'Advance kept') + '</span><span>' + inr(kept) + '</span></div>' +
+        '<div class="words">' + (kept > 0 ? 'Advance kept: Rupees ' + words(Math.round(kept)) + ' only' : back > 0 ? 'Refunded: Rupees ' + words(Math.round(back)) + ' only' : '') + '</div>' +
       '</div></div>' +
-      '<div class="decl"><p>This is a statement of the booking and a receipt for the advance received. It is not a tax invoice. For any question, please call or WhatsApp ' + HOTEL.phone + '.</p></div>' +
+      '<div class="decl"><p>This document records the ' + (ns ? 'no-show' : 'cancellation') + ' of the booking and is the receipt for the advance received' + (back > 0 ? ' and the refund paid' : '') + '. It is not a tax invoice for a stay. Full cancellation policy: ' + site + '. For any question, please call or WhatsApp ' + HOTEL.phone + '.</p></div>' +
       '<div class="foot">' + HOTEL.name + ' · a unit of ' + HOTEL.company + ' · ' + HOTEL.address.join(', ') + '<br>' + HOTEL.phone + ' · ' + HOTEL.email + ' · ' + HOTEL.web +
         '<div class="thanks">We hope to welcome you in Sri Dham Mayapur another time.</div></div>' +
       '</div></body></html>';

@@ -309,7 +309,8 @@ function deskCore(db, hooks) {
       v.phone = b.phone; v.email = b.email; v.rate = b.rate; v.rateNote = b.rateNote || ''; v.rateAuto = bookingAuto(b); v.total = b.total; v.advanceDue = b.advanceDue; v.advanceSet = Number(b.advanceSet) > 0; v.advancePaid = b.advancePaid; v.refunded = b.refunded; v.notes = b.notes;
       v.payments = bookingPays(b.id).map(function (p) { return { id: p.id, at: p.at, amount: p.amount, method: p.method, ref: p.ref, note: p.note, by: p.by }; }).reverse();
       if (b.status === 'Checked in') { var bu = checkinUndoList(b, true); v.undoIn = checkinUndoBlock(bu) || 'ok'; v.undoInRooms = bu.list.map(function (x) { return Number(x.room); }).sort(function (a, c) { return a - c; }); }
-      if (b.status === 'No-show' && stmtKey(b)) v.stmtUrl = DESK_STMT_URL + stmtKey(b);
+      if (stmtFor(b) && stmtKey(b)) v.stmtUrl = DESK_STMT_URL + stmtKey(b);
+      v.stmt = stmtFor(b);
       v.refundable = policyRefundOf(b); v.fest = deskFestDate(b.checkin, b.checkout); v.festNoRefund = festNoRefund(b); v.festOld = v.fest && !v.festNoRefund && b.status === 'Confirmed';
     }
     return v;
@@ -920,10 +921,13 @@ function deskCore(db, hooks) {
     var k = ''; while (k.length < 22) k += Math.random().toString(36).slice(2); k = k.slice(0, 22).toUpperCase();
     m[b.id] = k; cfgSet('stmtKeys', JSON.stringify(m)); return k;
   }
+  /* a cancellation invoice exists for a no-show, and for a cancelled booking that had an advance */
+  function stmtFor(b) { return b.status === 'No-show' || (b.status === 'Cancelled' && Number(b.advancePaid || 0) > 0); }
   function stmtData(b) {
     return { no: b.id, date: today(), closed: String(b.closedAt || '').slice(0, 10), guest: { name: b.guest, phone: b.phone ? '+91 ' + String(waPhone(b.phone)).slice(-10) : '', email: b.email || '' },
       checkin: b.checkin, checkout: b.checkout, nights: Number(b.nights), rooms: roomList(b.rooms), roomType: b.roomType, guests: Number(b.guests), rate: Number(b.rate || 0), total: Number(b.total || 0),
-      paid: Number(b.advancePaid || 0), refunded: Number(b.refunded || 0), policy: DESK_POLICY.text,
+      paid: Number(b.advancePaid || 0), refunded: Number(b.refunded || 0), policy: DESK_POLICY.text, status: b.status, roomsNeeded: Number(b.roomsNeeded || 0), fest: festNoRefund(b), freeDays: DESK_POLICY.freeCancelDays,
+      daysBefore: b.closedAt ? Math.round(dayNum(b.checkin) - dayNum(String(b.closedAt).slice(0, 10))) : '',
       payments: bookingPays(b.id).map(function (p) { return { date: String(p.at).slice(0, 10), method: p.method, ref: p.ref, amount: Number(p.amount) }; }) };
   }
   /* WhatsApp text for a no-show: what was booked, what was paid, what was still due, and that the advance is kept under the policy */
@@ -932,7 +936,7 @@ function deskCore(db, hooks) {
     return sal + ', Hare Krishna! We kept ' + (n > 1 ? n + ' rooms' : 'your room') + ' ready at Nikadi Guest House for your booking ' + b.id + ' (' + dd(b.checkin) + ' to ' + dd(b.checkout) + '), but you did not arrive on the check-in day, so the booking has been closed as a no-show.\n\n' +
       'Booking statement\nBooking total: ' + rupees(total) + '\nAdvance received: ' + rupees(paid) + (back > 0 ? '\nRefunded to you: ' + rupees(back) : '') + '\nBalance that was due at check-in: ' + rupees(bal) + ' (no longer payable)\n\n' +
       (kept > 0 ? 'As per our cancellation policy, shared when you booked, the advance of ' + rupees(kept) + ' is not refundable for a no-show and cannot be moved to another date.\n' : '') +
-      (stmtKey(b) ? '📄 See or download your booking statement: ' + DESK_STMT_URL + stmtKey(b) + '\n' : '') + 'We hope to welcome you in Sri Dham Mayapur another time: for a new booking, just message us here.\nNikadi Guest House · +91 75011 01137';
+      (stmtKey(b) ? '📄 See or download your cancellation invoice and advance receipt: ' + DESK_STMT_URL + stmtKey(b) + '\n' : '') + 'We hope to welcome you in Sri Dham Mayapur another time: for a new booking, just message us here.\nNikadi Guest House · +91 75011 01137';
   }
   function quoteOf(type, ci, co, rooms) { var tot = 0, d = ci; for (var i = 0; i < nightsBetween(ci, co) && i < 60; i++) { tot += rateNow(type, d); d = addDays(d, 1); } return tot * Math.max(1, rooms || 1); }
   /* the guest's agreement to WhatsApp messages (owner's rule: no booking without it): YES / CANCEL links and the website page */
@@ -1036,10 +1040,12 @@ function deskCore(db, hooks) {
     db.all('bookings').forEach(function (b) {
       if (b.status !== 'Cancelled' || !b.phone || waOptedOut(b.phone) || String(b.closedAt || '').slice(0, 10) < addDays(t, -7)) return;
       var sal = salute(b.guest), paid = Number(b.advancePaid || 0), back = Number(b.refunded || 0), kept = Math.max(0, paid - back);
+      var sUrl = paid > 0 && !light ? DESK_STMT_URL + stmtKey(b, true) : '';
       var msgs = light ? [] : (paid > 0 ? [] : [{ kind: 'nopay', label: 'Cancelled: no advance or reply', text: noPayText(b, sal) }]).concat([
         { kind: 'cancelled', label: paid > 0 ? 'Booking cancelled' : 'Cancelled at the guest\'s request', text: sal + ', Hare Krishna! As requested, your booking ' + b.id + ' at Nikadi Guest House for ' + dd(b.checkin) + ' to ' + dd(b.checkout) + ' has been cancelled.' +
           (back > 0 ? '\nWe have refunded ' + rupees(back) + ' to you. It can take a few working days to reach your account.' : '') +
-          (kept > 0 ? (festNoRefund(b) ? '\nAs per our cancellation policy for the festival months (stays from 24 December to 31 March), shared when you booked, the advance of ' + rupees(kept) + ' is non-refundable and cannot be moved to another date.' : '\nAs per our cancellation policy, ' + rupees(kept) + ' of the advance is not refundable.') : '') +
+          (kept > 0 ? (festNoRefund(b) ? '\nAs per our cancellation policy for the festival months (stays from 24 December to 31 March), shared when you booked, the advance of ' + rupees(kept) + ' is non-refundable and cannot be moved to another date.' : '\nAs per our cancellation policy, shared when you booked and published on our website, ' + rupees(kept) + ' of the advance is not refundable.') : '') +
+          (sUrl ? '\n📄 Your cancellation invoice with the advance receipt' + (back > 0 ? ' and refund details' : '') + ': ' + sUrl : '') +
           '\nWe hope to welcome you in Sri Dham Mayapur another time. For a new booking, just message us here.' },
         { kind: 'cancelagain', label: 'Book again another time', text: sal + ', Hare Krishna! Whenever you plan your next visit to Sri Dham Mayapur, message us here and we will give you our best rate. Nikadi Guest House, opposite ISKCON Gate No. 4 · +91 75011 01137' }
 
@@ -2462,7 +2468,7 @@ function deskCore(db, hooks) {
   api.noShowLink = function (req) {
     var me = auth(req); needMgr(me);
     var b = find('bookings', 'id', req.id) || fail('no_booking');
-    if (b.status !== 'No-show') fail('booking_closed');
+    if (!stmtFor(b)) fail('booking_closed');
     return { url: DESK_STMT_URL + stmtKey(b, true), booking: bookingView(b, me) };
   };
   /* Public: the guest opens the statement link. Only the secret key opens it, and only while the booking is a no-show. */
@@ -2471,7 +2477,7 @@ function deskCore(db, hooks) {
     if (!/^[A-Z0-9]{20,40}$/.test(key)) fail('no_bill');
     var m = stmtKeys(), bid = Object.keys(m).filter(function (k) { return m[k] === key; })[0];
     var b = bid ? find('bookings', 'id', bid) : null;
-    if (!b || b.status !== 'No-show') fail('no_bill');
+    if (!b || !stmtFor(b)) fail('no_bill');
     return { statement: stmtData(b) };
   };
   api.billView = function (req) {
@@ -3807,6 +3813,7 @@ function deskCore(db, hooks) {
     db.set('bookings', b, { status: 'Cancelled', closedBy: who(me, req), closedAt: stamp(),
       closeNote: text((reason ? reason + ' · ' : '') + (b.status === 'Confirmed' ? daysBefore(b) + ' days before check-in · refunded ₹' + refund + (kept > 0 ? ' · ₹' + kept + ' kept (policy)' : '') : 'Not confirmed'), 300) });
     recomputeBooking(b);
+    if (stmtFor(b)) stmtKey(b, true); // the cancellation invoice + advance receipt link
     return { booking: bookingView(b, me) };
   };
 

@@ -537,6 +537,22 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
   const after = (await call('deskBooking', { token: tok, id: fest.id })).booking;
   console.log('festival cancel', x.ok || x.error, after.status, after.refunded, after.advancePaid);
   if (!x.ok || after.status !== 'Cancelled' || Number(after.refunded || 0) !== 0) throw new Error('festival cancel refunded money');
+  { // cancellation invoice: festival (kept), normal dates (refunded), and a refund given later shows on it
+    const view = async u => (await call('deskStatementView', { id: String(u).split('?s=')[1] })).statement;
+    const d1 = after.stmtUrl ? await view(after.stmtUrl) : null;
+    const x2 = await call('deskBookingCancel', { token: tok, id: normal.id, reason: 'test', method: 'UPI', ref: 'RF123' });
+    const a2 = (await call('deskBooking', { token: tok, id: normal.id })).booking, d2 = a2.stmtUrl ? await view(a2.stmtUrl) : null;
+    console.log('cancel invoice fest', !!d1, d1 && d1.status, d1 && d1.fest, d1 && d1.paid, d1 && d1.refunded, '| normal', x2.ok || x2.error, d2 && d2.refunded, d2 && d2.daysBefore, d2 && d2.payments.length);
+    if (!d1 || d1.status !== 'Cancelled' || !d1.fest || d1.paid !== 1500 || d1.refunded !== 0 || !d2 || d2.refunded !== 1500 || d2.fest || d2.payments.length !== 2 || !(d2.daysBefore >= 3)) throw new Error('cancellation invoice data broken');
+    const rf = await call('deskBookingRefund', { token: tok, id: fest.id, amount: 500, method: 'UPI', ref: 'RF500', reason: 'goodwill' });
+    const d3 = await view(after.stmtUrl);
+    console.log('cancel invoice later refund', rf.ok || rf.error, d3.refunded, d3.payments.length);
+    if (!rf.ok || d3.refunded !== 500 || d3.payments.length !== 2) throw new Error('later refund not on the cancellation invoice');
+    const kit = await call('deskWaKit', { token: tok });
+    const row = kit.ok && JSON.stringify(kit).match(/cancellation invoice with the advance receipt[^"]{0,120}/g);
+    console.log('cancel invoice in ready messages', kit.ok || kit.error, row && row.length, row && row[0].slice(0, 110));
+    if (!kit.ok || !row || !/\?s=[A-Z0-9]{20}/.test(row.join(' '))) throw new Error('cancellation message has no invoice link');
+  }
 }
 { // one bill for a guest with several rooms
   const s = await call('deskState', { token: tok });
