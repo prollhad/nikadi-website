@@ -491,7 +491,7 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
   const r1 = await call('deskBookingRequest', { guest: 'Member Online', phone: '9123456789', guests: 16, roomsNeeded: 8, roomType: 'Deluxe Twin', checkin: ci, checkout: co, waOk: true });
   const b1 = (await call('deskBooking', { token: tok, id: r1.id })).booking;
   console.log('member online', b1.roomType, b1.rate, b1.rateNote, b1.total);
-  if (b1.roomType !== '6 Deluxe Twin + 2 Deluxe Double' || b1.rate !== Math.round(q.std * 0.95) || !/Silver member rate \(5% off\)/.test(b1.rateNote) || b1.total !== b1.rate * 8 * 2) throw new Error('member online booking price broken');
+  if (b1.roomType !== '6 Deluxe Twin + 2 Deluxe Double' || !/Silver member rate \(5% off\)/.test(b1.rateNote) || b1.total !== 2 * (6 * Math.round(q1.std * 0.95) + 2 * Math.round(q2.std * 0.95)) || !b1.split || b1.split.length !== 2) throw new Error('member online booking price broken');
   // a guest books online first, joins the membership afterwards: the open booking moves to the member price
   const r2 = await call('deskBookingRequest', { guest: 'Joins Later', phone: '9123400001', guests: 2, roomsNeeded: 1, roomType: 'Deluxe Double (King bed)', checkin: ci, checkout: co, waOk: true });
   const before = (await call('deskBooking', { token: tok, id: r2.id })).booking;
@@ -620,4 +620,45 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
     const b2 = await call('deskBill', { token: tok, id: ins[1].id });
     if (!b2.ok || b2.bill.no !== o1.bill.no) throw new Error('second room does not open the one bill');
   }
+}
+
+{ // a rate for each room type in one booking
+  const s = await call('deskState', { token: tok });
+  const add = (ymd, n) => new Date(Date.parse(ymd + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+  const y = +s.today.slice(0, 4) + 1, ci = y + '-07-07', co = y + '-07-09'; // Tue→Thu, no weekend price
+  const q = await call('deskQuote', { token: tok, checkin: ci, checkout: co, roomType: '1 Deluxe Twin + 2 Deluxe Double', roomsNeeded: 3, phone: '9811100088' });
+  if (!q.ok || !q.byType || !(q.byType['Deluxe Twin'] > 0)) throw new Error('quote has no price per type ' + JSON.stringify(q).slice(0, 200));
+  // 1) usual prices: the total is counted per type, not from a rounded average
+  const a = await call('deskBookingCreate', { token: tok, guest: 'Mix Usual', phone: '9811100088', guests: 6, roomsNeeded: 3, roomType: '1 Deluxe Twin + 2 Deluxe Double', checkin: ci, checkout: co, waOk: true, source: 'Phone' });
+  if (!a.ok) throw new Error('mix create ' + a.error);
+  const expA = 2 * (q.byType['Deluxe Twin'] + 2 * q.byType['Deluxe Double']);
+  console.log('per-type usual:', JSON.stringify(a.booking.split), a.booking.total, 'expected', expA, 'auto', a.booking.rateAuto);
+  if (a.booking.total !== expA || !a.booking.split || a.booking.split.length !== 2 || !a.booking.rateAuto) throw new Error('usual per-type total wrong');
+  // 2) rates typed by the desk for each type
+  const b = await call('deskBookingCreate', { token: tok, guest: 'Mix Typed', phone: '9811100089', guests: 5, roomsNeeded: 3, roomType: '2 Deluxe Twin + 1 Deluxe Double', checkin: ci, checkout: co, rate: '', rates: { 'Deluxe Twin': 2800, 'Deluxe Double': 3300 }, waOk: true, source: 'Phone' });
+  if (!b.ok) throw new Error('mix typed create ' + b.error);
+  const expB = 2 * (2 * 2800 + 3300);
+  console.log('per-type typed:', JSON.stringify(b.booking.split), b.booking.total, 'expected', expB, 'advance', b.booking.advanceDue, 'rate', b.booking.rate, 'auto', b.booking.rateAuto);
+  if (b.booking.total !== expB || b.booking.advanceDue !== expB / 2 || b.booking.rateAuto) throw new Error('typed per-type total wrong');
+  // the advance message carries the breakdown
+  const kit = await call('deskWaKit', { token: tok });
+  const txt = JSON.stringify(kit).match(/1 × Deluxe Double[^"]{0,300}/);
+  console.log('per-type message:', txt && txt[0].replace(/\\n/g, ' | ').slice(0, 220));
+  if (!txt || !/2,800/.test(txt[0]) || !/3,300/.test(txt[0])) throw new Error('advance message has no breakdown');
+  // 3) edit: change one type's rate, keep the other
+  const e = await call('deskBookingUpdate', { token: tok, id: b.booking.id, rates: { 'Deluxe Twin': 2800, 'Deluxe Double': 3500 }, rate: '' });
+  if (!e.ok || e.booking.total !== 2 * (2 * 2800 + 3500)) throw new Error('per-type edit wrong ' + (e.error || e.booking.total));
+  // an edit that sends nothing about rates keeps them
+  const e2 = await call('deskBookingUpdate', { token: tok, id: b.booking.id, notes: 'late arrival' });
+  if (!e2.ok || e2.booking.total !== 2 * (2 * 2800 + 3500)) throw new Error('rates lost on a plain edit ' + (e2.error || e2.booking.total));
+  // 4) confirm with real rooms, then check in: each room gets its type's rate
+  const rooms = s.rooms.map(r => ({ no: r.room, k: /large/i.test(r.type) ? 'Large Twin' : /twin/i.test(r.type) ? 'Deluxe Twin' : 'Deluxe Double' }));
+  const tw = rooms.filter(r => r.k === 'Deluxe Twin').slice(0, 2).map(r => r.no), dbl = rooms.filter(r => r.k === 'Deluxe Double').slice(0, 1).map(r => r.no);
+  const c = await call('deskBookingConfirm', { token: tok, id: b.booking.id, rooms: tw.concat(dbl), rate: '', amount: e.booking.advanceDue, method: 'Cash' });
+  console.log('per-type confirm:', c.ok || c.error, c.ok && c.booking.total, c.ok && JSON.stringify(c.booking.split));
+  if (!c.ok || c.booking.total !== 2 * (2 * 2800 + 3500)) throw new Error('per-type confirm wrong');
+  // 5) one rate typed for all rooms still works and clears the per-type rates
+  const f = await call('deskBookingUpdate', { token: tok, id: a.booking.id, rate: 3000 });
+  console.log('flat rate on a mix:', f.ok || f.error, f.ok && f.booking.total, f.ok && f.booking.split);
+  if (!f.ok || f.booking.total !== 2 * 3 * 3000 || f.booking.split) throw new Error('flat rate on a mix wrong');
 }

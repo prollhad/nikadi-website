@@ -925,3 +925,5 @@ button,a,[role=button],.btn,.idc-slot{touch-action:manipulation;-webkit-user-sel
 .mixnote select{margin:8px 0 6px}.mixnote .mixsum,.mixnote .small,.mixnote .err{display:block;margin-top:4px}.mem-auto b{color:#8fe0a8}
 /* festival months: non-refundable advance warning */
 .fest-note{border-width:2px}.fest-note b{letter-spacing:.04em;font-size:1.02em}
+
+.trows{margin:8px 0 4px}.trow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0}.trow>span{flex:1;min-width:0}.trow>span small{opacity:.7;margin-left:4px}.trow .input{width:110px;flex:none;text-align:right}.trow .b-cnt{width:70px}#b-split{margin:-2px 0 10px}#b-trates{margin-bottom:8px}

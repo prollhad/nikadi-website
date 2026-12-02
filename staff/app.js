@@ -2444,7 +2444,7 @@
     var p = S.st.policy;
     return 'Hare Krishna ' + b.guest.split(' ')[0] + '! Your booking at Nikadi Guest House, Mayapur is CONFIRMED.\n\n' +
       'Booking: ' + b.id + '\nRoom' + (b.rooms.length > 1 ? 's' : '') + ': ' + b.rooms.join(', ') + '\nCheck-in: ' + dLong(b.checkin) + ', from 11:00 AM\nCheck-out: ' + dLong(b.checkout) + ', by 9:00 AM\n' +
-      'Guests: ' + b.guests + (b.comp ? '\nYou are our guest: no charge for the room.\n\n' : '\nTotal: ' + nkInr(b.total) + '\nAdvance received: ' + nkInr(b.advancePaid) + '\nBalance at check-in: ' + nkInr(Math.max(0, b.total - b.advancePaid)) + '\n\n' +
+      'Guests: ' + b.guests + (b.comp ? '\nYou are our guest: no charge for the room.\n\n' : '\n' + (b.split && b.split.length > 1 ? b.split.map(function (x) { return x.n + ' × ' + x.type + ': ' + nkInr(x.rate) + ' per room per night'; }).join('\n') : 'Rate: ' + nkInr(Math.round(b.rate)) + ' per room per night' + (b.rooms.length > 1 ? ' × ' + b.rooms.length + ' rooms' : '')) + '\nTotal' + (b.nights > 1 ? ' for ' + b.nights + ' nights' : '') + ': ' + nkInr(b.total) + '\nAdvance received: ' + nkInr(b.advancePaid) + '\nBalance at check-in: ' + nkInr(Math.max(0, b.total - b.advancePaid)) + '\n\n' +
       'Cancellation policy: ' + p.text + '\n\n') +
       'Reception is on the first floor: enter at the left corner of the building, by the picture of Sri Chaitanya Mahaprabhu, and take the stairs up. We are opposite ISKCON Gate No. 4.\n\nNikadi Guest House · +91 75011 01137';
   }
@@ -2458,7 +2458,9 @@
       (b.notes ? '<div class="note"><b>Notes</b>' + esc(b.notes) + '</div>' : '') +
       (b.comp ? '<div class="note comp-note"><b>Free stay · ' + esc(b.comp) + '</b>' + (b.compRef ? esc(b.compRef) : 'No charge') + ' · no advance, nothing to pay</div><div hidden>' : '') +
       '<div class="bill"><h3>Money</h3>' +
-      '<div class="bl sum"><span class="t">' + b.nights + (b.nights > 1 ? ' nights' : ' night') + ' × ' + Math.max(b.rooms.length, b.roomsNeeded) + (Math.max(b.rooms.length, b.roomsNeeded) > 1 ? ' rooms' : ' room') + ' × ' + inr(b.rate) + '</span><span class="d">Rate per room per night' + (b.rateNote ? ' · ' + esc(b.rateNote) : '') + '</span><span class="a">' + inr(b.total) + '</span></div>' +
+      (b.split && b.split.length > 1 ? b.split.map(function (x) { return '<div class="bl"><span class="t">' + x.n + ' × ' + esc(x.type) + '</span><span class="d">' + inr(x.rate) + ' per room per night</span><span class="a">' + inr(x.n * x.rate * b.nights) + '</span></div>'; }).join('') +
+        '<div class="bl sum"><span class="t">' + b.nights + (b.nights > 1 ? ' nights' : ' night') + ' × ' + Math.max(b.rooms.length, b.roomsNeeded) + ' rooms</span><span class="d">Each room type at its own rate' + (b.rateNote ? ' · ' + esc(b.rateNote) : '') + '</span><span class="a">' + inr(b.total) + '</span></div>' : 
+      '<div class="bl sum"><span class="t">' + b.nights + (b.nights > 1 ? ' nights' : ' night') + ' × ' + Math.max(b.rooms.length, b.roomsNeeded) + (Math.max(b.rooms.length, b.roomsNeeded) > 1 ? ' rooms' : ' room') + ' × ' + inr(b.rate) + '</span><span class="d">Rate per room per night' + (b.rateNote ? ' · ' + esc(b.rateNote) : '') + '</span><span class="a">' + inr(b.total) + '</span></div>') +
       '<div class="bl' + (open && mgr() ? ' tap' : '') + '" id="k-adv"><span class="t">' + (b.advanceSet ? 'Advance agreed' : 'Advance needed (50%)') + '</span><span class="d">' + (open && mgr() ? 'Tap to change the advance for this guest' : '') + '</span><span class="a">' + inr(b.advanceDue) + '</span></div>' +
       b.payments.map(function (p) { return '<div class="bl tap ' + (p.amount < 0 ? 'refund' : 'paid') + '" data-pay="' + esc(p.id) + '"><span class="t">' + (p.amount < 0 ? 'Refunded · ' : 'Received · ') + esc(p.method) + '</span><span class="d">' + esc(tShort(p.at)) + ' · ' + esc(p.by) + (p.ref ? ' · Ref ' + esc(p.ref) : '') + '</span><span class="a">' + (p.amount < 0 ? '+ ' + inr(-p.amount) : '− ' + inr(p.amount)) + '</span></div>'; }).join('') +
       (b.status === 'Pending' ? '<div class="bl due"><span class="t">Not confirmed yet</span><span class="a">' + inr(b.advanceDue) + ' to receive</span></div>'
@@ -2533,12 +2535,12 @@
       '<div class="grid2">' + field('Guests', '<input class="input" id="b-guests" inputmode="numeric" value="' + (pre.guests || 2) + '">', true) +
       (pre.status === 'Confirmed' ? '<div></div>' : field('Rooms needed', '<input class="input" id="b-rooms" inputmode="numeric" value="' + (pre.roomsNeeded || 1) + '">')) + '</div>' +
       '<p class="small" id="b-hint"></p>' +
-      (pre.status === 'Confirmed' ? '<div class="field"><span>Room numbers</span><div class="pick" id="b-pick"></div></div>' : field('Room preference', '<select class="input" id="b-type">' + types.map(function (x) { return '<option' + (x === (pre.roomType || 'Any') ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>') + '<div id="b-mix"></div>') +
+      (pre.status === 'Confirmed' ? '<div class="field"><span>Room numbers</span><div class="pick" id="b-pick"></div></div>' : field('Room preference', '<select class="input" id="b-type">' + types.map(function (x) { return '<option' + (x === (pre.roomType || 'Any') ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>') + '<div id="b-mix"></div><div id="b-split"></div>') +
       '<div class="field"><span>Stay</span>' + seg('bstype', ['Paying guest', 'Free stay'], pre.comp ? 'Free stay' : 'Paying guest') + '</div>' +
       '<div id="b-freew"' + (pre.comp ? '' : ' hidden') + '><div class="field"><span>Whose guest <i>*</i></span>' + seg('bcomp', S.st.compHosts || [], pre.comp || '') + '</div>' +
       field('Reference', '<input class="input" id="b-cref" maxlength="120" value="' + esc(pre.compRef || '') + '" placeholder="e.g. Sent by Prahlad for the festival, temple guest…">') +
       '<p class="small">No charge and no advance: confirming just reserves the room in their name. At check-in it becomes a free stay; water, kits and other items are still counted from stock.</p></div>' +
-      '<div id="b-paidw"' + (pre.comp ? ' hidden' : '') + '>' + field('Rate per room per night (₹)', '<input class="input" id="b-rate" inputmode="numeric" value="' + (pre.rate || (pre.roomPick && roomOf(pre.roomPick) ? roomOf(pre.roomPick).rate : 5000)) + '">', true) + '<div id="b-rnote">' + (pre.rateNote ? '<p class="small">' + esc(pre.rateNote) + '</p>' : '') + '</div></div>' +
+      '<div id="b-paidw"' + (pre.comp ? ' hidden' : '') + '><div id="b-ratew">' + field('Rate per room per night (₹)', '<input class="input" id="b-rate" inputmode="numeric" value="' + (Math.round(pre.rate || 0) || (pre.roomPick && roomOf(pre.roomPick) ? roomOf(pre.roomPick).rate : 5000)) + '">', true) + '</div><div id="b-trates"></div><div id="b-rnote">' + (pre.rateNote ? '<p class="small">' + esc(pre.rateNote) + '</p>' : '') + '</div></div>' +
       (isNew ? '<div class="field"><span>Booked by</span>' + seg('src', ['Phone', 'WhatsApp', 'Walk-in', 'Website', 'Other'], 'Phone') + '</div>' : '') +
       field('Notes', '<textarea class="input" id="b-notes" rows="2" maxlength="400" placeholder="Arrival time, requests, negotiation…">' + esc(pre.notes || '') + '</textarea>') +
       (rcp() && pre.status === 'Confirmed' ? '<p class="small">Changing the rate of a confirmed booking needs a manager\'s approval.</p>' + field('Reason for a rate change', '<input class="input" id="b-why" maxlength="200">') : '') +
@@ -2550,17 +2552,76 @@
     /* More rooms than one type has (we have only 2 Deluxe Twin and 2 Large Twin): say so and let them choose the type for the other rooms. */
     var CAPS = typeCaps(), preMix = mixParse(pre.roomType), mixSig = '', type2 = preMix.length > 1 ? preMix[1][1] : '';
     if (preMix.length && $('#b-type', body)) $('#b-type', body).value = RATE_KEY[preMix[0][1]];
-    function roomsN() { var g = Number($('#b-guests', body).value.replace(/\D/g, '')) || 0; return $('#b-rooms', body) ? Math.max(Number($('#b-rooms', body).value.replace(/\D/g, '')) || 1, Math.ceil(g / 3)) : picked.length || 1; }
+    function roomsN() { var g = Number($('#b-guests', body).value.replace(/\D/g, '')) || 0; if (split && !$('#b-pick', body)) return Math.max(1, ROOM_TYPES.reduce(function (a, k) { return a + (cnt[k] || 0); }, 0)); return $('#b-rooms', body) ? Math.max(Number($('#b-rooms', body).value.replace(/\D/g, '')) || 1, Math.ceil(g / 3)) : picked.length || 1; }
     function mixNow() { // → [[count, type], …] or null when one type is enough
+      if (split) { var cm = curMix(); return cm && cm.length > 1 ? cm : null; }
       var sel = $('#b-type', body), k = sel ? typeKey(sel.value) : '', rn = roomsN(); if (!k || rn <= CAPS[k]) return null;
       var others = ROOM_TYPES.filter(function (x) { return x !== k; }), k2 = others.indexOf(type2) >= 0 ? type2 : others[0], k3 = others.filter(function (x) { return x !== k2; })[0];
       var a = CAPS[k], b2 = Math.min(rn - a, CAPS[k2]), c = Math.min(rn - a - b2, CAPS[k3]);
       return [[a, k], [b2, k2], [c, k3]].filter(function (x) { return x[0] > 0; });
     }
     function mixText(m) { return m.map(function (x) { return x[0] + ' ' + x[1]; }).join(' + '); }
+    /* ---- Different room types in one booking: how many of each, and a rate for each type ----
+       cnt = rooms of each type (pending bookings: typed here; confirmed: from the room numbers picked), tr = rate per room per night for each type.
+       A rate fills itself with that type's usual / member price until the desk types its own. */
+    var split = preMix.length > 1, cnt = {}, tr = {}, autoT = {}, splitNote = '', rateSig = null, lastQ = null;
+    ROOM_TYPES.forEach(function (k) { cnt[k] = 0; tr[k] = pre.rates && pre.rates[k] ? pre.rates[k] : 0; autoT[k] = !(pre.rates && pre.rates[k]) || !!pre.rateAuto; });
+    preMix.forEach(function (x) { cnt[x[1]] = x[0]; });
+    function isPick() { return !!$('#b-pick', body); }
+    function curMix() { // [[count, type], …] of this booking when the types are known one by one, else null
+      if (isPick()) { var c = {}; picked.forEach(function (n) { var ro = roomOf(n), k = typeKey(ro && ro.type) || 'Deluxe Double'; c[k] = (c[k] || 0) + 1; }); return ROOM_TYPES.filter(function (k) { return c[k]; }).map(function (k) { return [c[k], k]; }); }
+      return split ? ROOM_TYPES.filter(function (k) { return cnt[k] > 0; }).map(function (k) { return [cnt[k], k]; }) : null;
+    }
+    function multi() { var m = curMix(); return m && m.length > 1 && !bFree() ? m : null; }
+    function hideField(sel, on) { var el = $(sel, body), f = el && el.closest('.field'); if (f) f.hidden = on; }
+    function drawSplit() {
+      var box = $('#b-split', body); if (!box) return;
+      hideField('#b-type', split); hideField('#b-rooms', split);
+      if (!split) { box.innerHTML = '<button class="btn btn-quiet" type="button" id="b-splitgo">Rooms of different types in this booking</button>'; $('#b-splitgo', body).onclick = function () { enterSplit(null); }; return; }
+      box.innerHTML = '<div class="note mixnote">' + (splitNote ? '<b>' + esc(splitNote) + '</b>' : '<b>Rooms in this booking</b>') + 'How many rooms of each type:' +
+        '<div class="trows">' + ROOM_TYPES.map(function (k) { return '<label class="trow"><span>' + esc(k) + ' <small>we have ' + CAPS[k] + '</small></span><input class="input b-cnt" data-k="' + esc(k) + '" inputmode="numeric" maxlength="2" value="' + (cnt[k] || 0) + '"></label>'; }).join('') + '</div>' +
+        '<span class="err" id="b-cnterr"></span><button class="btn btn-quiet" type="button" id="b-splitoff">Back to one room type</button></div>';
+      $$('.b-cnt', box).forEach(function (el) { el.addEventListener('input', function () {
+        var k = el.dataset.k, v = Number(el.value.replace(/\D/g, '')) || 0;
+        $('#b-cnterr', body).textContent = v > CAPS[k] ? 'We have only ' + CAPS[k] + ' ' + k + ' rooms.' : '';
+        cnt[k] = Math.min(v, CAPS[k]); if (v > CAPS[k]) el.value = CAPS[k];
+        calc(); requote();
+      }); });
+      $('#b-splitoff', body).onclick = function () {
+        var m = curMix() || [], top = m.slice().sort(function (a, b2) { return b2[0] - a[0]; })[0];
+        split = false; splitNote = ''; rateSig = null;
+        if (top && $('#b-type', body)) { $('#b-type', body).value = RATE_KEY[top[1]] || top[1]; if (tr[top[1]] > 0) { $('#b-rate', body).value = tr[top[1]]; autoRate = autoT[top[1]]; } }
+        if ($('#b-rooms', body)) $('#b-rooms', body).value = Math.min(Math.max(1, m.reduce(function (a, x) { return a + x[0]; }, 0)), top ? CAPS[top[1]] : 11);
+        drawSplit(); calc(); requote();
+      };
+    }
+    function enterSplit(m, note) {
+      if (!m) { var sel = $('#b-type', body), k0 = sel ? typeKey(sel.value) || 'Deluxe Double' : 'Deluxe Double', n0 = Math.max(1, Number(($('#b-rooms', body) || {}).value) || 1);
+        ROOM_TYPES.forEach(function (k) { cnt[k] = 0; }); cnt[k0] = Math.min(n0, CAPS[k0]);
+        var r0 = Number($('#b-rate', body).value.replace(/\D/g, '')) || 0; if (r0 > 0 && !autoRate) { tr[k0] = r0; autoT[k0] = false; }
+      } else { ROOM_TYPES.forEach(function (k) { cnt[k] = 0; }); m.forEach(function (x) { cnt[x[1]] = x[0]; }); }
+      split = true; splitNote = note || ''; rateSig = null; drawSplit(); calc(); requote();
+    }
+    function drawRates() { // one rate box for each room type in the booking
+      var box = $('#b-trates', body), m = multi(), sig = m ? mixText(m) : '';
+      $('#b-ratew', body).hidden = !!m;
+      if (sig === rateSig) return; rateSig = sig;
+      if (!m) { box.innerHTML = ''; return; }
+      box.innerHTML = '<p class="label">Rate for each room type (₹ per room per night)</p>' + m.map(function (x) {
+        return '<label class="trow"><span>' + x[0] + ' × ' + esc(x[1]) + '</span><input class="input b-tr" data-k="' + esc(x[1]) + '" inputmode="numeric" value="' + (tr[x[1]] || '') + '"></label>'; }).join('') +
+        '<p class="small">Each type has its own rate. The total, the advance and the guest\'s message use these exact rates.</p>';
+      $$('.b-tr', box).forEach(function (el) { el.addEventListener('input', function () { tr[el.dataset.k] = Number(el.value.replace(/\D/g, '')) || 0; autoT[el.dataset.k] = false; calc(); }); });
+      if (lastQ) fillRates(lastQ);
+    }
+    function fillRates(q) {
+      if (!q || !q.byType) return; lastQ = q;
+      ROOM_TYPES.forEach(function (k) { if (autoT[k] || !(tr[k] > 0)) { tr[k] = q.byType[k]; var el = $('.b-tr[data-k="' + k + '"]', body); if (el && document.activeElement !== el) el.value = tr[k]; } });
+    }
     function drawMix() {
       var box = $('#b-mix', body); if (!box) return;
+      if (split) { box.innerHTML = ''; mixSig = ''; return; }
       var m = mixNow(), sig = m ? mixText(m) : '';
+      if (m) { box.innerHTML = ''; enterSplit(m, 'We have only ' + CAPS[m[0][1]] + ' ' + m[0][1] + ' rooms. Tell the guest, and choose the other rooms:'); return; }
       if (sig === mixSig) return; mixSig = sig;
       if (!m) { box.innerHTML = ''; return; }
       var k = m[0][1], rn = roomsN(), extra = rn - CAPS[k], others = ROOM_TYPES.filter(function (x) { return x !== k; }), k2 = m[1] ? m[1][1] : others[0], total = m.reduce(function (a, x) { return a + x[0]; }, 0);
@@ -2577,9 +2638,11 @@
       clearTimeout(quoteT); quoteT = setTimeout(function () {
         var cin = $('#b-in', body).value, cout = $('#b-out', body).value; if (!(nights(cin, cout) > 0) || bFree()) return;
         var m = mixNow(), d = { checkin: cin, checkout: cout, phone: nkPhoneOk(nkPhoneVal('b-phone', body)) || '' };
-        if ($('#b-pick', body)) { if (!picked.length) return; d.rooms = picked; } else { d.roomType = m ? mixText(m) : $('#b-type', body).value; d.roomsNeeded = roomsN(); }
+        if ($('#b-pick', body)) { if (!picked.length) return; d.rooms = picked; } else { var sm = split ? curMix() : null; d.roomType = m ? mixText(m) : sm && sm.length ? (RATE_KEY[sm[0][1]] || sm[0][1]) : $('#b-type', body).value; d.roomsNeeded = roomsN(); }
         api('deskQuote', d).then(function (q) {
           var rt = $('#b-rate', body); if (!rt) return;
+          fillRates(q);
+          if (multi()) { calc(); $('#b-rnote', body).innerHTML = q.member ? '<p class="mem-l mem-auto">' + esc(q.member.tier) + ' member: ' + q.member.discount + '% off is already in the rates that fill by themselves.</p>' : ''; return; }
           if (autoRate) { var was = Number(rt.value.replace(/\D/g, '')) || 0; rt.value = q.rate; calc(); if (q.member && was !== q.rate) toast(q.member.tier + ' member price applied: ' + inr(q.rate) + ' a room a night'); }
           $('#b-rnote', body).innerHTML = memLine(q, autoRate) || (m ? '<p class="small">Average of ' + esc(mixText(m)) + '</p>' : '');
         }, function () {});
@@ -2589,9 +2652,10 @@
       var n = nights($('#b-in', body).value, $('#b-out', body).value), g = Number($('#b-guests', body).value.replace(/\D/g, '')) || 0;
       var rn = roomsN(); drawMix();
       var bf = $('#b-fest', body); if (bf) bf.innerHTML = festStay($('#b-in', body).value, $('#b-out', body).value) && !bFree() ? FEST_TELL : '';
-      var rate = Number($('#b-rate', body).value.replace(/\D/g, '')) || 0, tot = n * rn * rate;
+      drawRates();
+      var mm = multi(), rate = Number($('#b-rate', body).value.replace(/\D/g, '')) || 0, tot = mm ? n * mm.reduce(function (a, x) { return a + x[0] * (tr[x[1]] || 0); }, 0) : n * rn * rate;
       $('#b-hint', body).textContent = g > 3 ? g + ' guests need at least ' + Math.ceil(g / 3) + ' rooms (maximum 3 per room).' : '';
-      $('#b-calc', body).innerHTML = n > 0 && bFree() ? n + (n > 1 ? ' nights' : ' night') + ' × ' + rn + (rn > 1 ? ' rooms' : ' room') + ' · <b>free stay</b>, no advance' : n > 0 ? n + (n > 1 ? ' nights' : ' night') + ' × ' + rn + (rn > 1 ? ' rooms' : ' room') + ' × ' + inr(rate) + ' = <b>' + inr(tot) + '</b><br>Advance to confirm (50%): <b>' + inr(Math.ceil(tot / 2)) + '</b>' : 'Check-out must be after check-in';
+      $('#b-calc', body).innerHTML = n > 0 && bFree() ? n + (n > 1 ? ' nights' : ' night') + ' × ' + rn + (rn > 1 ? ' rooms' : ' room') + ' · <b>free stay</b>, no advance' : n > 0 && mm ? mm.map(function (x) { return x[0] + ' × ' + esc(x[1]) + ' × ' + inr(tr[x[1]] || 0); }).join('<br>+ ') + '<br>× ' + n + (n > 1 ? ' nights' : ' night') + ' = <b>' + inr(tot) + '</b><br>Advance to confirm (50%): <b>' + inr(Math.ceil(tot / 2)) + '</b>' : n > 0 ? n + (n > 1 ? ' nights' : ' night') + ' × ' + rn + (rn > 1 ? ' rooms' : ' room') + ' × ' + inr(rate) + ' = <b>' + inr(tot) + '</b><br>Advance to confirm (50%): <b>' + inr(Math.ceil(tot / 2)) + '</b>' : 'Check-out must be after check-in';
     }
     function drawPick() {
       var pk = $('#b-pick', body); if (!pk) return;
@@ -2609,7 +2673,7 @@
     $('#b-rate', body).addEventListener('input', function () { autoRate = false; });
     ['#b-in', '#b-out', '#b-guests', '#b-rooms', '#b-type', '#b-phone', '#b-phone-cc'].forEach(function (x) { var el = $(x, body); if (el) { el.addEventListener('change', requote); if (x !== '#b-type') el.addEventListener('input', requote); } });
     if ($('#b-type', body)) $('#b-type', body).addEventListener('change', function () { mixSig = ''; calc(); });
-    calc(); drawPick(); if (isNew) requote();
+    drawSplit(); calc(); drawPick(); if (isNew || split || isPick()) requote();
     $('#go', body).onclick = function () {
       var d = { guest: $('#b-guest', body).value, phone: nkPhoneVal('b-phone', body), email: $('#b-email', body).value, checkin: $('#b-in', body).value, checkout: $('#b-out', body).value,
         guests: $('#b-guests', body).value.replace(/\D/g, ''), rate: $('#b-rate', body).value.replace(/\D/g, ''), notes: $('#b-notes', body).value,
@@ -2621,7 +2685,13 @@
       if (wok3 != null) d.waOk = wok3;
       if (bFree()) delete d.rate;
       if ($('#b-rooms', body)) d.roomsNeeded = $('#b-rooms', body).value.replace(/\D/g, '');
-      if ($('#b-type', body)) { var mx = mixNow(); d.roomType = mx ? mixText(mx) : $('#b-type', body).value; }
+      if ($('#b-type', body)) { var mx = mixNow(), sm2 = split ? curMix() : null; d.roomType = mx ? mixText(mx) : sm2 && sm2.length ? (RATE_KEY[sm2[0][1]] || sm2[0][1]) : $('#b-type', body).value; if (split) d.roomsNeeded = roomsN(); }
+      var mm2 = multi();
+      if (mm2) {
+        var bad = mm2.filter(function (x) { return !(tr[x[1]] > 0); })[0];
+        if (bad) { $('#err', body).textContent = 'Enter the rate for ' + bad[1] + '.'; vibrate(); return; }
+        d.rates = {}; mm2.forEach(function (x) { d.rates[x[1]] = tr[x[1]]; }); d.rate = '';
+      }
       if (pre.status === 'Confirmed') d.rooms = picked;
       if ($('#b-why', body)) d.reason = $('#b-why', body).value;
       if (isNew) { d.source = segVal(body, 'src'); if (pre.roomPick) d.notes = (d.notes ? d.notes + ' · ' : '') + 'Asked for room ' + pre.roomPick; }
@@ -2655,7 +2725,7 @@
     body.innerHTML = '<div class="note"><b>' + esc(b.guest) + ' · ' + esc(dShort(b.checkin)) + ' to ' + esc(dShort(b.checkout)) + '</b>' + b.guests + ' guests · ' + want + (want > 1 ? ' rooms' : ' room') + ' · ' + esc(b.roomType) + '</div>' +
       '<div class="field"><span class="label">1 · Choose ' + want + (want > 1 ? ' rooms' : ' room') + ' (free on these dates)</span><div class="pick" id="c-pick"><span class="small">Checking free rooms…</span></div></div>' +
       (b.comp ? '<div class="note comp-note"><b>Free stay · ' + esc(b.comp) + '</b>' + (b.compRef ? esc(b.compRef) : 'No charge') + ' · no advance needed</div><div hidden>' : '') +
-      field('Rate per room per night (₹)', '<input class="input" id="c-rate" inputmode="numeric" value="' + b.rate + '">') + '<p class="small" id="c-rnote">' + esc(b.rateNote || '') + '</p>' +
+      '<div id="c-ratew">' + field('Rate per room per night (₹)', '<input class="input" id="c-rate" inputmode="numeric" value="' + Math.round(b.rate) + '">') + '</div><div id="c-split"></div><p class="small" id="c-rnote">' + esc(b.rateNote || '') + '</p>' +
       '<div class="calc" id="c-calc"></div>' +
       '<p class="label">2 · Money received</p>' +
       field('Amount received (₹)', '<input class="input" id="c-amt" inputmode="numeric" value="' + b.advanceDue + '">', true) +
@@ -2665,8 +2735,22 @@
       '<p class="small">Saved with your name (' + esc(S.me.name) + ') and the time. The rooms are then blocked on the calendar.</p>';
     wireSegs(body);
     var picked = [];
-    function total() { return b.nights * Math.max(picked.length, 1) * (Number($('#c-rate', body).value.replace(/\D/g, '')) || 0); }
-    function calc() { var tt = total(); $('#c-calc', body).innerHTML = 'Total ' + inr(tt) + ' · advance needed (50%) <b>' + inr(Math.ceil(tt / 2)) + '</b>'; $('#c-warn', body).innerHTML = ''; $('#go', body).dataset.sure = ''; }
+    /* rooms of different types: each type at its own rate (the booking's own rates, or the usual / member price of each type) */
+    var cq = null, cFlat = false;
+    function cSplit() {
+      if (b.comp || cFlat || !cq || !cq.byType || !(cq.rates || cq.auto)) return null;
+      var c = {}; picked.forEach(function (n) { var ro = roomOf(n), k = typeKey(ro && ro.type) || 'Deluxe Double'; c[k] = (c[k] || 0) + 1; });
+      var ks = ROOM_TYPES.filter(function (k) { return c[k]; }); if (ks.length < 2) return null;
+      return ks.map(function (k) { return { n: c[k], type: k, rate: (cq.rates && cq.rates[k]) || cq.byType[k] }; });
+    }
+    function total() { var sp = cSplit(); return sp ? b.nights * sp.reduce(function (a, x) { return a + x.n * x.rate; }, 0) : b.nights * Math.max(picked.length, 1) * (Number($('#c-rate', body).value.replace(/\D/g, '')) || 0); }
+    function drawCSplit() {
+      var sp = cSplit(), box = $('#c-split', body); $('#c-ratew', body).hidden = !!sp;
+      box.innerHTML = sp ? '<div class="note"><b>Each room type at its own rate</b>' + sp.map(function (x) { return x.n + ' × ' + esc(x.type) + ' · ' + inr(x.rate) + ' per room per night'; }).join('<br>') +
+        '<br><button class="btn btn-quiet" type="button" id="c-flat">Use one rate for all rooms instead</button><span class="small"> To change a type\'s rate, use Edit on the booking.</span></div>' : '';
+      if (sp) $('#c-flat', body).onclick = function () { cFlat = true; cAuto = false; calc(); };
+    }
+    function calc() { drawCSplit(); var tt = total(); $('#c-calc', body).innerHTML = 'Total ' + inr(tt) + ' · advance needed (50%) <b>' + inr(Math.ceil(tt / 2)) + '</b>'; $('#c-warn', body).innerHTML = ''; $('#go', body).dataset.sure = ''; }
     /* the rate follows the rooms picked (twin and double cost differently), until someone types a rate by hand */
     var cAuto = !b.comp, cAmt = !b.advanceSet, cT = 0;
     $('#c-rate', body).addEventListener('input', function () { cAuto = false; calc(); });
@@ -2675,7 +2759,7 @@
       clearTimeout(cT); if (!cAuto || !picked.length) return;
       cT = setTimeout(function () { var ask = picked.slice(); api('deskQuote', { id: b.id, rooms: ask }).then(function (q) {
         if (!cAuto || !$('#c-rate', body) || ask.join() !== picked.join()) return;
-        $('#c-rate', body).value = q.rate; $('#c-rnote', body).textContent = q.note || ''; calc();
+        cq = q; $('#c-rate', body).value = Math.round(q.rate); $('#c-rnote', body).textContent = q.note || ''; calc();
         if (cAmt) $('#c-amt', body).value = Math.ceil(total() / 2);
       }, function () {}); }, 250);
     }
@@ -2699,7 +2783,7 @@
         $('#c-warn', body).innerHTML = '<div class="conf">' + inr(amt) + ' is less than the 50% advance (' + inr(need) + '). Tap the button again to confirm: the advance for this booking will be set to ' + inr(amt) + '.</div>';
         return;
       }
-      submit(btn, $('#err', body), 'deskBookingConfirm', { id: b.id, rooms: picked, rate: b.comp ? '' : $('#c-rate', body).value.replace(/\D/g, ''), amount: $('#c-amt', body).value.replace(/\D/g, ''), method: segVal(body, 'method'), ref: $('#c-ref', body).value },
+      submit(btn, $('#err', body), 'deskBookingConfirm', { id: b.id, rooms: picked, rate: b.comp || cSplit() ? '' : $('#c-rate', body).value.replace(/\D/g, ''), amount: $('#c-amt', body).value.replace(/\D/g, ''), method: segVal(body, 'method'), ref: $('#c-ref', body).value },
         function (r) { vibrate(); toast((b.comp ? 'Reserved for ' + b.guest : 'Confirmed') + ' · room ' + r.booking.rooms.join(', ') + ' blocked'); X.cal = null; X.bookings = null; closeSheet(); drawBooking(parentBody, r.booking); refresh(); });
     };
   }
