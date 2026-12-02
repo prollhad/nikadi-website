@@ -80,7 +80,8 @@ jobs:
       - name: Go back to the previous version if the server does not answer
         if: steps.gate.outputs.go == 'yes' && steps.check.outcome == 'failure'
         run: |
-          git show HEAD~1:supabase/functions/api/index.js > supabase/functions/api/index.js
+          old=$(find /tmp/before -name 'index.*' -size +300k | head -n 1)
+          if [ -n "$old" ]; then cp "$old" supabase/functions/api/index.js; else git show HEAD~1:supabase/functions/api/index.js > supabase/functions/api/index.js; fi
           supabase functions deploy api --project-ref "$PROJECT_REF" --no-verify-jwt --use-api
           echo "::error::The new server version did not answer. The previous version was put back."
           exit 1
