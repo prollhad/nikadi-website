@@ -2564,7 +2564,7 @@
     /* ---- Different room types in one booking: how many of each, and a rate for each type ----
        cnt = rooms of each type (pending bookings: typed here; confirmed: from the room numbers picked), tr = rate per room per night for each type.
        A rate fills itself with that type's usual / member price until the desk types its own. */
-    var split = preMix.length > 1, cnt = {}, tr = {}, autoT = {}, splitNote = '', rateSig = null, lastQ = null;
+    var split = preMix.length > 1 && !!S.st.typeRates, cnt = {}, tr = {}, autoT = {}, splitNote = '', rateSig = null, lastQ = null;
     ROOM_TYPES.forEach(function (k) { cnt[k] = 0; tr[k] = pre.rates && pre.rates[k] ? pre.rates[k] : 0; autoT[k] = !(pre.rates && pre.rates[k]) || !!pre.rateAuto; });
     preMix.forEach(function (x) { cnt[x[1]] = x[0]; });
     function isPick() { return !!$('#b-pick', body); }
@@ -2572,11 +2572,12 @@
       if (isPick()) { var c = {}; picked.forEach(function (n) { var ro = roomOf(n), k = typeKey(ro && ro.type) || 'Deluxe Double'; c[k] = (c[k] || 0) + 1; }); return ROOM_TYPES.filter(function (k) { return c[k]; }).map(function (k) { return [c[k], k]; }); }
       return split ? ROOM_TYPES.filter(function (k) { return cnt[k] > 0; }).map(function (k) { return [cnt[k], k]; }) : null;
     }
-    function multi() { var m = curMix(); return m && m.length > 1 && !bFree() ? m : null; }
+    function multi() { var m = S.st.typeRates ? curMix() : null; return m && m.length > 1 && !bFree() ? m : null; }
     function hideField(sel, on) { var el = $(sel, body), f = el && el.closest('.field'); if (f) f.hidden = on; }
     function drawSplit() {
       var box = $('#b-split', body); if (!box) return;
       hideField('#b-type', split); hideField('#b-rooms', split);
+      if (!split && !S.st.typeRates) { box.innerHTML = ''; return; }
       if (!split) { box.innerHTML = '<button class="btn btn-quiet" type="button" id="b-splitgo">Rooms of different types in this booking</button>'; $('#b-splitgo', body).onclick = function () { enterSplit(null); }; return; }
       box.innerHTML = '<div class="note mixnote">' + (splitNote ? '<b>' + esc(splitNote) + '</b>' : '<b>Rooms in this booking</b>') + 'How many rooms of each type:' +
         '<div class="trows">' + ROOM_TYPES.map(function (k) { return '<label class="trow"><span>' + esc(k) + ' <small>we have ' + CAPS[k] + '</small></span><input class="input b-cnt" data-k="' + esc(k) + '" inputmode="numeric" maxlength="2" value="' + (cnt[k] || 0) + '"></label>'; }).join('') + '</div>' +
@@ -2621,7 +2622,7 @@
       var box = $('#b-mix', body); if (!box) return;
       if (split) { box.innerHTML = ''; mixSig = ''; return; }
       var m = mixNow(), sig = m ? mixText(m) : '';
-      if (m) { box.innerHTML = ''; enterSplit(m, 'We have only ' + CAPS[m[0][1]] + ' ' + m[0][1] + ' rooms. Tell the guest, and choose the other rooms:'); return; }
+      if (m && S.st.typeRates) { box.innerHTML = ''; enterSplit(m, 'We have only ' + CAPS[m[0][1]] + ' ' + m[0][1] + ' rooms. Tell the guest, and choose the other rooms:'); return; }
       if (sig === mixSig) return; mixSig = sig;
       if (!m) { box.innerHTML = ''; return; }
       var k = m[0][1], rn = roomsN(), extra = rn - CAPS[k], others = ROOM_TYPES.filter(function (x) { return x !== k; }), k2 = m[1] ? m[1][1] : others[0], total = m.reduce(function (a, x) { return a + x[0]; }, 0);
