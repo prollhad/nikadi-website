@@ -934,3 +934,4 @@ button,a,[role=button],.btn,.idc-slot{touch-action:manipulation;-webkit-user-sel
 .rr-b:disabled{opacity:.3}.rr-b:active:not(:disabled){background:rgba(199,166,98,.3)}.rr-n{min-width:34px;text-align:center;font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
 .rr-rate{grid-area:rate;display:flex;align-items:center;gap:8px}.rr-rate[hidden]{display:none}.rr-rate>span{font-size:18px;opacity:.75}.rr-rate .input{flex:1;font-size:20px;font-weight:600;min-height:50px}
 .rr-rate::after{content:"per room per night";font-size:12px;opacity:.6;white-space:nowrap}.rr-note{color:#f0c36d}
+@media (min-width:700px){.rr-row{grid-template-columns:minmax(0,1fr) auto 190px;grid-template-areas:"name ctl rate";padding:8px 12px;margin:6px 0;min-height:60px}.rr-b{width:40px;height:40px;font-size:22px}.rr-rate .input{min-height:42px;font-size:17px}.rr-rate::after{content:"a night"}.rr-rate[hidden]{display:block;visibility:hidden}}
