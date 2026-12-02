@@ -1,0 +1,5 @@
+# Used only by the "Deploy server" GitHub Action (.github/workflows/deploy-server.yml).
+# The live server is the Edge Function `api` of the Supabase project "nikadi".
+[functions.api]
+verify_jwt = false
+entrypoint = './functions/api/index.js' # one self-contained file, built by tools/build-edge.py
