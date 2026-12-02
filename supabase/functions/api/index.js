@@ -5006,6 +5006,7 @@ function deskCore(db, hooks) {
     } else if (!comp && kinds.length === 1 && rIn && money(rIn[kinds[0]]) > 0 && !typed) { // one type only: its rate is simply the booking's rate
       var one = money(rIn[kinds[0]]);
       if (one !== q.rate && one !== q.std) { p.rate = one; p.rateNote = b && one === Number(b.rate) ? (b.rateNote || '') : ''; inputAuto = false; }
+      else { p.rate = q.rate; p.rateNote = q.note; inputAuto = true; } // typed back to the usual price
     }
     if (comp) { p.rate = 0; p.rateNote = ''; p.rates = ''; }
     p.notes = text(req.notes != null ? req.notes : b && b.notes, 400);

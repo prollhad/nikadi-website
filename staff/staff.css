@@ -927,3 +927,10 @@ button,a,[role=button],.btn,.idc-slot{touch-action:manipulation;-webkit-user-sel
 .fest-note{border-width:2px}.fest-note b{letter-spacing:.04em;font-size:1.02em}
 
 .trows{margin:8px 0 4px}.trow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0}.trow>span{flex:1;min-width:0}.trow>span small{opacity:.7;margin-left:4px}.trow .input{width:110px;flex:none;text-align:right}.trow .b-cnt{width:70px}#b-split{margin:-2px 0 10px}#b-trates{margin-bottom:8px}
+
+.rr{margin:2px 0 14px}.rr-row{display:grid;grid-template-columns:1fr auto;grid-template-areas:"name ctl" "rate rate";gap:8px 10px;align-items:center;padding:12px;margin:8px 0;border:1px solid rgba(255,255,255,.12);border-radius:14px;background:rgba(255,255,255,.02)}
+.rr-row.on{border-color:rgba(199,166,98,.75);background:rgba(199,166,98,.07)}.rr-name{grid-area:name;min-width:0}.rr-name b{display:block;font-weight:600}.rr-name small{opacity:.65}
+.rr-ctl{grid-area:ctl;display:flex;align-items:center;gap:6px}.rr-b{width:48px;height:48px;border-radius:12px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.05);color:inherit;font-size:26px;line-height:1;cursor:pointer;touch-action:manipulation}
+.rr-b:disabled{opacity:.3}.rr-b:active:not(:disabled){background:rgba(199,166,98,.3)}.rr-n{min-width:34px;text-align:center;font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.rr-rate{grid-area:rate;display:flex;align-items:center;gap:8px}.rr-rate[hidden]{display:none}.rr-rate>span{font-size:18px;opacity:.75}.rr-rate .input{flex:1;font-size:20px;font-weight:600;min-height:50px}
+.rr-rate::after{content:"per room per night";font-size:12px;opacity:.6;white-space:nowrap}.rr-note{color:#f0c36d}

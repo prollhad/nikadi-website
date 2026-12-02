@@ -686,3 +686,16 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
   console.log('agreed advance 5000:', ad.ok || ad.error, /Advance to pay now: ₹5,000/.test(adv2.text), /Balance at check-in: ₹16,500/.test(adv2.text));
   if (!ad.ok || !/Advance to pay now: ₹5,000/.test(adv2.text) || !/Balance at check-in: ₹16,500/.test(adv2.text)) throw new Error('agreed advance not used');
 }
+
+{ // one room type sent the new way (rates for one type): negotiated rate, then back to the usual price
+  const s = await call('deskState', { token: tok });
+  const y = +s.today.slice(0, 4) + 1, ci = y + '-09-07', co = y + '-09-09';
+  const a = await call('deskBookingCreate', { token: tok, guest: 'One Type', phone: '9811100091', guests: 4, roomsNeeded: 2, roomType: 'Deluxe Twin', checkin: ci, checkout: co, rate: '', rates: { 'Deluxe Twin': 2600 }, waOk: true, source: 'Phone' });
+  if (!a.ok || a.booking.total !== 2 * 2 * 2600 || a.booking.rate !== 2600 || a.booking.rateAuto) throw new Error('one-type rates wrong ' + (a.error || a.booking.total));
+  const q = await call('deskQuote', { token: tok, checkin: ci, checkout: co, roomType: 'Deluxe Twin', roomsNeeded: 2, phone: '9811100091' });
+  const e = await call('deskBookingUpdate', { token: tok, id: a.booking.id, rate: '', rates: { 'Deluxe Twin': q.rate } });
+  console.log('one type rates:', a.booking.total, '→ usual', e.ok && e.booking.rate, e.ok && e.booking.total, e.ok && e.booking.rateAuto);
+  if (!e.ok || e.booking.rate !== q.rate || e.booking.total !== 4 * q.rate || !e.booking.rateAuto) throw new Error('back to usual price failed');
+  const st = (await call('deskState', { token: tok })).typeRates;
+  if (st !== true) throw new Error('state has no typeRates flag');
+}
