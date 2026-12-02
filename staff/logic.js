@@ -990,7 +990,19 @@ function deskCore(db, hooks) {
         lines.push('🛏️ ' + info[0] + ' (' + info[1] + '): ' + rupees(tot) + ' total · ' + rupees(Math.round(tot / nights / rooms)) + ' a night' + (t.free <= 2 ? ' · only ' + t.free + ' left' : ''));
         if (!best || k === want) best = { type: k, total: tot };
       });
-      if (lines.length) add('rooms', 'Available rooms & price', n + ', Hare Krishna! Rooms available for ' + when + ':\n' + lines.join('\n') + '\nAll rooms are air-conditioned, with private bathroom, geyser, Wi-Fi and TV. Prices include GST. Check-in from 11:00 AM, check-out by 9:00 AM.\nA 50% advance confirms the booking. ' + deskCancelLine(o.ci, o.co) + '\nShall we hold a room for you?');
+      /* this guest already has a booking with us: every amount comes from THAT booking (the rate we agreed), never from the usual price list */
+      var bk = o.booking && !o.booking.comp && Number(o.booking.total) > 0 ? o.booking : null;
+      if (bk) {
+        var bT = Number(bk.total), bDue = Number(bk.advanceDue) > 0 ? Number(bk.advanceDue) : Math.ceil(bT / 2), bLeft = Math.max(0, bDue - Number(bk.advancePaid || 0)), half = bDue === Math.ceil(bT / 2);
+        var bRooms = roomList(bk.rooms), bWhat = fitTypes(bookingTypes(bk)).text || (rooms + ' × ' + (DESK_TYPE_INFO[roomTypeKey(bk.roomType) || (bRooms.length ? roomTypes(bRooms)[0] : '')] || ['room'])[0]);
+        var bHow = splitLines(bk) || ('Rate: ' + rupees(bk.rate) + ' per room per night' + (rooms > 1 ? ' × ' + rooms + ' rooms' : ''));
+        add('advance', 'Ask for ' + (half ? '50% ' : '') + 'advance (agreed price)', n + ', Hare Krishna! To hold your booking ' + bk.id + ' (' + bWhat + ') for ' + when + ':\n' + bHow + '\nTotal for ' + nights + ' night' + (nights > 1 ? 's' : '') + ': ' + rupees(bT) + '\n' +
+          (half ? '50% advance' : 'Advance') + ' to pay now: ' + rupees(bLeft) + (Number(bk.advancePaid) > 0 ? ' (already received ' + rupees(bk.advancePaid) + ')' : '') + '\nBalance at check-in: ' + rupees(Math.max(0, bT - Math.max(bDue, Number(bk.advancePaid || 0)))) + '\n💳 UPI ID: ' + DESK_UPI + '\nPaid to: ' + DESK_PAY_WHO + '\nPayment QR (tap or long-press to pay): ' + DESK_PAY_LINK + '\n' + DESK_BANK + '\nPlease send the payment screenshot in this chat and we will confirm your booking right away.\n' + deskCancelLine(o.ci, o.co));
+        add('paid', 'Advance received', n + ', Hare Krishna! Thank you, we have received your advance of ' + rupees(Number(bk.advancePaid) > 0 ? bk.advancePaid : bDue) + ' for booking ' + bk.id + ' (total ' + rupees(bT) + '). We are confirming your booking now and will send the confirmation with all the details in a moment.' + (deskFestDate(o.ci, o.co) ? '\nA gentle reminder: your dates are in our festival months (24 December to 31 March), so this advance is *non-refundable* and cannot be moved to another date.' : ''));
+        best = null; lines = null;
+      }
+      if (bk) { /* no price list for a guest who already has an agreed price */ }
+      else if (lines.length) add('rooms', 'Available rooms & price', n + ', Hare Krishna! Rooms available for ' + when + ':\n' + lines.join('\n') + '\nAll rooms are air-conditioned, with private bathroom, geyser, Wi-Fi and TV. Prices include GST. Check-in from 11:00 AM, check-out by 9:00 AM.\nA 50% advance confirms the booking. ' + deskCancelLine(o.ci, o.co) + '\nShall we hold a room for you?');
       else add('full', 'Sorry, we are full', n + ', Hare Krishna! Sorry, we are fully booked for ' + when + '. If your dates can change a little, tell us and we will check again. Thank you!');
       if (best) {
         var adv = Math.round(best.total / 2);
@@ -1063,7 +1075,7 @@ function deskCore(db, hooks) {
     folders.enq = [];
     db.all('bookings').forEach(function (b) {
       if (b.status !== 'Pending' || !b.phone || waOptedOut(b.phone) || b.checkout < t) return;
-      var msgs = light ? [{ kind: 'advance' }] : enqMsgs({ first: salute(b.guest), ci: b.checkin, co: b.checkout, rooms: Number(b.roomsNeeded || 1), type: b.roomType }).filter(function (m) { return m.kind !== 'hello'; });
+      var msgs = light ? [{ kind: 'advance' }] : enqMsgs({ first: salute(b.guest), ci: b.checkin, co: b.checkout, rooms: Number(b.roomsNeeded || 1), type: b.roomType, booking: b }).filter(function (m) { return m.kind !== 'hello'; });
       if (!light) msgs.unshift({ kind: 'advpending', label: 'Advance pending: confirm booking', text: advPendingText(b, salute(b.guest)) });
       if (!light) msgs.push({ kind: 'nopay', label: 'No advance received: booking released', text: noPayText(b, salute(b.guest)) });
       msgs.forEach(function (m) { if (m.text) m.text = waSafe(m.text); m.sent = sent[b.id + '|' + m.kind] || ''; });
@@ -3045,7 +3057,9 @@ function deskCore(db, hooks) {
     if (ci && !isYmd(ci)) fail('bad_dates');
     if (co && (dayNum(co) <= dayNum(ci) || dayNum(co) - dayNum(ci) > 60)) fail('bad_dates');
     var ph = req.phone ? phoneOk(req.phone) : '';
-    return { phone: ph, msgs: enqMsgs({ first: req.name ? salute(req.name) : '', ci: co ? ci : '', co: co, rooms: Number(req.rooms) || 1, type: req.type }).map(function (m) { m.text = waSafe(m.text); return m; }) };
+    /* the chat is with a guest who has a pending booking for these dates: use that booking's agreed price */
+    var pb = co ? db.all('bookings').filter(function (x) { return x.status === 'Pending' && x.phone && phoneNorm(x.phone) && phoneNorm(x.phone) === phoneNorm(ph) && x.checkin === ci && x.checkout === co; })[0] : null;
+    return { phone: ph, msgs: enqMsgs({ first: req.name ? salute(req.name) : '', ci: co ? ci : '', co: co, rooms: pb ? Number(pb.roomsNeeded || 1) : Number(req.rooms) || 1, type: pb ? pb.roomType : req.type, booking: pb }).map(function (m) { m.text = waSafe(m.text); return m; }) };
   };
   /* "Done" on a guest (or a whole folder): the guest no longer counts as waiting, even if only some messages were sent. Undo brings them back. */
   api.waKitDone = function (req) {

@@ -662,3 +662,27 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
   console.log('flat rate on a mix:', f.ok || f.error, f.ok && f.booking.total, f.ok && f.booking.split);
   if (!f.ok || f.booking.total !== 2 * 3 * 3000 || f.booking.split) throw new Error('flat rate on a mix wrong');
 }
+{ // advance messages for a booking use the agreed price, not the price list
+  const s = await call('deskState', { token: tok });
+  const y = +s.today.slice(0, 4) + 1, ci = y + '-08-03', co = y + '-08-08'; // 5 nights
+  const a = await call('deskBookingCreate', { token: tok, guest: 'Agreed Price', phone: '9811100090', guests: 2, roomsNeeded: 1, roomType: 'Deluxe Double (King)', checkin: ci, checkout: co, rate: 4300, waOk: true, source: 'Phone' });
+  if (!a.ok || a.booking.total !== 21500 || a.booking.advanceDue !== 10750) throw new Error('agreed price booking ' + (a.error || a.booking.total));
+  const kit = await call('deskWaKit', { token: tok });
+  const row = kit.enq.filter(x => x.booking === a.booking.id)[0];
+  if (!row) throw new Error('no ready messages for the booking: ' + Object.keys(kit).join());
+  const kinds = row.msgs.map(m => m.kind).join();
+  const adv = row.msgs.filter(m => m.kind === 'advance')[0], pend = row.msgs.filter(m => m.kind === 'advpending')[0], paid = row.msgs.filter(m => m.kind === 'paid')[0];
+  console.log('agreed price kinds:', kinds);
+  console.log('agreed price advance:', adv.text.replace(/\n/g, ' | ').slice(0, 330));
+  const all = row.msgs.map(m => m.text).join('\n');
+  if (/rooms/.test(',' + kinds + ',') && row.msgs.some(m => m.kind === 'rooms')) throw new Error('price list message still shown for a booking');
+  if (!/21,500/.test(adv.text) || !/10,750/.test(adv.text) || !/4,300/.test(adv.text) || !/21,500/.test(pend.text) || !/10,750/.test(pend.text) || !/4,300/.test(pend.text) || !/10,750/.test(paid.text)) throw new Error('advance messages do not use the agreed price');
+  const usual = (await call('deskQuote', { token: tok, checkin: ci, checkout: co, roomType: 'Deluxe Double (King)', roomsNeeded: 1 })).std;
+  if (usual !== 4300 && new RegExp(String(usual * 5).replace(/(\d)(?=(\d{3})+$)/, '$1,')).test(all)) throw new Error('usual price total leaked into the messages');
+  // an agreed smaller advance is used as it is
+  const ad = await call('deskBookingAdvance', { token: tok, id: a.booking.id, amount: 5000 });
+  const kit2 = await call('deskWaKit', { token: tok });
+  const row2 = kit2.enq.filter(x => x.booking === a.booking.id)[0], adv2 = row2.msgs.filter(m => m.kind === 'advance')[0];
+  console.log('agreed advance 5000:', ad.ok || ad.error, /Advance to pay now: ₹5,000/.test(adv2.text), /Balance at check-in: ₹16,500/.test(adv2.text));
+  if (!ad.ok || !/Advance to pay now: ₹5,000/.test(adv2.text) || !/Balance at check-in: ₹16,500/.test(adv2.text)) throw new Error('agreed advance not used');
+}
