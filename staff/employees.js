@@ -453,72 +453,22 @@
     });
   }
   /* ---------- ID cards for a PVC card print shop (owner, 3 Dec 2026) ----------
-     Printer's rules: artwork 61 × 91 mm (3 mm bleed on every side), finished card 55 × 85 mm, text 7 pt or larger, CMYK, front and back as
-     separate files. The card is drawn in design units: 1012 units = 55 mm, so 1 unit = 0.05435 mm and 7 pt (2.47 mm) = 46 units. Every word
-     on these cards is 46 units or more. Everything that matters sits at least 3 mm (55 units) inside the cut; colours run on into the bleed.
-     Files: one PDF per side, CMYK, 1200 dpi (2882 × 4299 px), lossless (Flate): four times what PVC card printers print, so nothing blurs. */
-  var PW_MM = 55, PH_MM = 85, BL_MM = 3, U = PW_MM / 1012, PCH = Math.round(PH_MM / U), BLU = BL_MM / U, T7 = 46, DPI = 1200;
-  function pSheet(dpi) {
-    var k = (dpi || DPI) / 25.4 * U, c = document.createElement('canvas');
-    c.width = Math.round((PW_MM + BL_MM * 2) / 25.4 * (dpi || DPI)); c.height = Math.round((PH_MM + BL_MM * 2) / 25.4 * (dpi || DPI));
-    var x = c.getContext('2d'); x.scale(k, k); x.translate(BLU, BLU); x.imageSmoothingQuality = 'high'; return { c: c, x: x };
+     The ORIGINAL card design, unchanged (owner: keep the original design and style). Only fitted to the printer's sizes:
+     finished card 55 × 85 mm, artwork 61 × 91 mm (3 mm bleed on every side), CMYK, front and back as separate files.
+     The card (drawn for 54 × 85.6 mm) is scaled to the 85 mm height; the 0.7 mm left over on each side and the 3 mm bleed are filled by
+     carrying the card's own edge colours outwards, so nothing in the design moves or changes. 1200 dpi, lossless. */
+  var PW_MM = 55, PH_MM = 85, BL_MM = 3, DPI = 1200;
+  function pad(c, l, t, r, b) { /* carry the edge pixels outwards by l / t / r / b pixels */
+    var o = document.createElement('canvas'); o.width = c.width + l + r; o.height = c.height + t + b; var x = o.getContext('2d'), W = c.width, H = c.height;
+    if (t) x.drawImage(c, 0, 0, W, 1, l, 0, W, t); if (b) x.drawImage(c, 0, H - 1, W, 1, l, H + t, W, b);
+    if (l) x.drawImage(c, 0, 0, 1, H, 0, t, l, H); if (r) x.drawImage(c, W - 1, 0, 1, H, W + l, t, r, H);
+    [[0, 0, 0, 0, l, t], [W - 1, 0, W + l, 0, r, t], [0, H - 1, 0, H + t, l, b], [W - 1, H - 1, W + l, H + t, r, b]].forEach(function (q) { if (q[4] && q[5]) x.drawImage(c, q[0], q[1], 1, 1, q[2], q[3], q[4], q[5]); });
+    x.drawImage(c, l, t); return o;
   }
-  function fitP(x, t, max, size, font) { var s = size; x.font = font.replace('#', s); while (x.measureText(t).width > max && s > T7) { s -= 1; x.font = font.replace('#', s); } return s; }
-  function capsW(x, t, sp) { var w = 0; for (var i = 0; i < t.length; i++) w += x.measureText(t[i]).width + sp; return w - sp; }
-  function capsFit(x, t, cx, y, size, weight, color, sp, max) { var s = size; x.font = weight + ' ' + s + 'px Jost'; while (capsW(x, t, sp) > max && sp > 1) { sp -= 1; } while (capsW(x, t, sp) > max && s > T7) { s -= 1; x.font = weight + ' ' + s + 'px Jost'; } x.fillStyle = color; x.textAlign = 'left'; spaced(x, t, cx, y, sp); }
-  function pBorder(x) { x.strokeStyle = goldGrad(x, 0, CW); x.lineWidth = 3; rr(x, 40, 40, CW - 80, PCH - 80, 30); x.stroke(); }
-  function frontP(e, ph, logo, dpi) {
-    var S = pSheet(dpi), x = S.x, W = CW, H = PCH, M = 70;
-    var g = x.createRadialGradient(W / 2, H * .38, 80, W / 2, H * .45, H * .8); g.addColorStop(0, NAVY2); g.addColorStop(1, NAVY); x.fillStyle = g; x.fillRect(-BLU, -BLU, W + BLU * 2, H + BLU * 2);
-    guilloche(x, 230, 60, .10); guilloche(x, H - 300, 46, .07); pBorder(x);
-    if (logo) { var lw = 230, lh = lw * logo.height / logo.width; x.drawImage(logo, (W - lw) / 2, 92, lw, lh); }
-    capsFit(x, 'GUEST HOUSE', W / 2, 322, T7, 500, GOLD_HI, 12, W - 2 * M);
-    rule(x, 360, 300);
-    var PWd = 352, PHd = 440, px = (W - PWd) / 2, py = 396;
-    x.fillStyle = goldGrad(x, px - 13, px + PWd + 13); rr(x, px - 13, py - 13, PWd + 26, PHd + 26, 24); x.fill();
-    x.fillStyle = NAVY; rr(x, px - 7, py - 7, PWd + 14, PHd + 14, 19); x.fill();
-    x.fillStyle = goldGrad(x, px - 3, px + PWd + 3); rr(x, px - 3, py - 3, PWd + 6, PHd + 6, 17); x.fill();
-    x.save(); rr(x, px, py, PWd, PHd, 14); x.clip();
-    if (ph) { var kk = Math.max(PWd / ph.width, PHd / ph.height), w = ph.width * kk, h = ph.height * kk; x.drawImage(ph, px + (PWd - w) / 2, py + (PHd - h) / 2, w, h); }
-    else { x.fillStyle = '#1d2a52'; x.fillRect(px, py, PWd, PHd); x.fillStyle = GOLD; x.font = '600 160px "Cormorant Garamond", Georgia, serif'; x.textAlign = 'center'; x.fillText(initials(e.name), W / 2, py + PHd * .64); }
-    x.restore();
-    var y = py + PHd + 112; x.textAlign = 'center'; x.fillStyle = '#ffffff'; fitP(x, e.name, W - 2 * M, 84, '600 #px "Cormorant Garamond", Georgia, serif'); x.fillText(e.name, W / 2, y);
-    capsFit(x, String((e.director ? 'Director' : e.job) || 'Staff').toUpperCase(), W / 2, y + 66, 50, 500, GOLD_HI, 6, W - 2 * M);
-    rule(x, y + 108, 420);
-    capsFit(x, 'EMPLOYEE ID', W / 2, y + 178, T7, 400, 'rgba(255,255,255,.62)', 6, W - 2 * M);
-    x.textAlign = 'center'; x.fillStyle = '#fff'; fitP(x, e.id, W - 2 * M, 60, '500 #px Jost'); x.fillText(e.id, W / 2, y + 242);
-    var facts = [e.joined ? 'JOINED ' + dLong(e.joined).replace(/^\d+ /, '').toUpperCase() : '', e.blood ? 'BLOOD ' + e.blood : ''].filter(Boolean).join('   ·   ');
-    if (facts) capsFit(x, facts, W / 2, y + 312, T7, 500, GOLD_HI, 3, W - 2 * M);
-    capsFit(x, 'A UNIT OF NIKADI PROJECTS PVT. LTD.', W / 2, H - 92, T7, 400, 'rgba(230,201,138,.85)', 2, W - 2 * M);
-    return S.c;
-  }
-  function backP(e, sign, qr, dpi) {
-    var S = pSheet(dpi), x = S.x, W = CW, H = PCH, M = 78;
-    x.fillStyle = IVORY; x.fillRect(-BLU, -BLU, W + BLU * 2, H + BLU * 2);
-    guilloche(x, H / 2, 110, .2);
-    x.fillStyle = NAVY; x.fillRect(-BLU, -BLU, W + BLU * 2, 228 + BLU); x.fillStyle = goldGrad(x, 0, W); x.fillRect(-BLU, 228, W + BLU * 2, 4);
-    x.textAlign = 'center'; x.fillStyle = '#fff'; fitP(x, 'Nikadi Guest House', W - 2 * M, 70, '600 #px "Cormorant Garamond", Georgia, serif'); x.fillText('Nikadi Guest House', W / 2, 122);
-    capsFit(x, 'EMPLOYEE IDENTITY CARD', W / 2, 188, T7, 400, GOLD_HI, 6, W - 2 * M);
-    var rows = [['NAME', e.name], ['EMPLOYEE ID', e.id], ['DATE OF BIRTH', e.dob ? dLong(e.dob) : ''], ['EMERGENCY CONTACT', e.emName ? e.emName + (e.emRel ? ' (' + e.emRel + ')' : '') : ''], ['EMERGENCY PHONE', e.emPhone ? '+91 ' + String(e.emPhone).replace(/(\d{5})(\d{5})/, '$1 $2') : '']];
-    var y = 300;
-    rows.forEach(function (r) {
-      x.textAlign = 'left'; x.font = '400 ' + T7 + 'px Jost'; x.fillStyle = MUTED; spacedL(x, r[0], M, y, 3);
-      x.fillStyle = INK; fitP(x, r[1] || '—', W - 2 * M, 52, '500 #px Jost'); x.textAlign = 'left'; x.fillText(r[1] || '—', M, y + 56);
-      x.fillStyle = 'rgba(26,32,54,.12)'; x.fillRect(M, y + 76, W - 2 * M, 1.5); y += 118;
-    });
-    var qy = y + 6, qs = 210;
-    if (qr) { x.fillStyle = '#fff'; rr(x, M - 10, qy - 10, qs + 20, qs + 20, 12); x.fill(); x.strokeStyle = 'rgba(201,163,90,.6)'; x.lineWidth = 2; x.stroke(); x.drawImage(qr, M, qy, qs, qs); }
-    if (sign) { var sw = 320, sh = sw * sign.height / sign.width; x.drawImage(sign, W - M - sw, qy + 120 - sh, sw, sh); }
-    x.fillStyle = 'rgba(26,32,54,.45)'; x.fillRect(W - M - 340, qy + 132, 340, 1.5);
-    x.textAlign = 'right'; x.fillStyle = INK; x.font = '500 ' + T7 + 'px Jost'; x.fillText('Authorised Signatory', W - M, qy + 180);
-    x.fillStyle = MUTED; x.font = '400 ' + T7 + 'px Jost'; x.fillText('Director', W - M, qy + 228);
-    var ny = qy + qs + 100; x.textAlign = 'center'; x.fillStyle = INK;
-    ['Property of Nikadi Projects Pvt. Ltd.', 'If found, please return to our reception.'].forEach(function (l, i) { fitP(x, l, W - 2 * M, 50, 'italic 500 #px "Cormorant Garamond", Georgia, serif'); x.fillText(l, W / 2, ny + i * 52); });
-    var fy = H - 236; x.fillStyle = NAVY; x.fillRect(-BLU, fy, W + BLU * 2, H - fy + BLU); x.fillStyle = goldGrad(x, 0, W); x.fillRect(-BLU, fy, W + BLU * 2, 4);
-    x.fillStyle = '#fff'; x.textAlign = 'center';
-    ['Opp. ISKCON Gate No. 4, Sri Dham Mayapur', 'Nadia, West Bengal 741313'].forEach(function (l, i) { fitP(x, l, W - 2 * M, T7, '500 #px Jost'); x.fillText(l, W / 2, fy + 72 + i * 54); });
-    capsFit(x, '+91 75011 01137 · NIKADIGUESTHOUSE.COM', W / 2, fy + 178, T7, 500, GOLD_HI, 1, W - 2 * M);
-    return S.c;
+  function forPrint(draw) {
+    var mm = DPI / 25.4, k = PH_MM * mm / CH, c = draw(k), side = Math.round(PW_MM * mm) - c.width, bl = Math.round(BL_MM * mm);
+    var sl = Math.floor(side / 2), sr = side - sl;
+    return pad(c, bl + sl, bl, bl + sr, bl);
   }
   /* RGB canvas → CMYK PDF page (DeviceCMYK image, Flate, with TrimBox / BleedBox so the shop sees the cut line). Simple GCR conversion. */
   function toCMYK(c) {
@@ -580,16 +530,16 @@
           return Promise.all([photo(ph ? ph.id : '').then(img), qrShort(e)]).then(function (b) {
             var base = (e.id + ' ' + e.name).replace(/[^\w .-]+/g, '').trim();
             if (onStep) onStep(i + 1, people.length, e.name);
-            return cmykPdf(frontP(e, b[0], a[0]), 'ID card front · ' + e.name).then(function (p) { files.push({ name: base + ' - FRONT.pdf', data: p }); return cmykPdf(backP(e, a[1], b[1]), 'ID card back · ' + e.name); })
+            return cmykPdf(forPrint(function (k) { return front(e, b[0], a[0], k); }), 'ID card front · ' + e.name).then(function (p) { files.push({ name: base + ' - FRONT.pdf', data: p }); return cmykPdf(forPrint(function (k) { return back(e, a[1], b[1], k); }), 'ID card back · ' + e.name); })
               .then(function (p) { files.push({ name: base + ' - BACK.pdf', data: p }); });
           });
         });
       });
       return chain;
     }).then(function () {
-      files.push({ name: 'READ ME - print specification.txt', data: new TextEncoder().encode('Nikadi Guest House - employee ID cards\r\n\r\nArtwork size: 61 x 91 mm (includes 3 mm bleed on every side)\r\nFinished card: 55 x 85 mm, portrait\r\nColour: CMYK, 600 dpi, lossless\r\nText: 7 pt or larger\r\nOne PDF per side: "- FRONT" and "- BACK" for each employee.\r\nThe cut line is set as the TrimBox in each PDF.\r\n') });
+      files.push({ name: 'READ ME - print specification.txt', data: new TextEncoder().encode('Nikadi Guest House - employee ID cards\r\n\r\nArtwork size: 61 x 91 mm (includes 3 mm bleed on every side)\r\nFinished card: 55 x 85 mm, portrait\r\nColour: CMYK, 1200 dpi, lossless\r\nOne PDF per side: "- FRONT" and "- BACK" for each employee.\r\nThe cut line is set as the TrimBox in each PDF.\r\n') });
       return zip(files);
     });
   }
-  window.NikadiEmp = { mount: mount, reset: function () { LIST = null; }, printAll: function (onStep) { return (LIST ? Promise.resolve(LIST) : load()).then(function (L) { return printAll(L.list, onStep); }); }, _draw: { front: front, back: back, frontP: frontP, backP: backP, cmykPdf: cmykPdf, qr: qrImage, qrShort: qrShort, img: img, fonts: fonts, zip: zip } };
+  window.NikadiEmp = { mount: mount, reset: function () { LIST = null; }, printAll: function (onStep) { return (LIST ? Promise.resolve(LIST) : load()).then(function (L) { return printAll(L.list, onStep); }); }, _draw: { front: front, back: back, forPrint: forPrint, cmykPdf: cmykPdf, qr: qrImage, qrShort: qrShort, img: img, fonts: fonts, zip: zip } };
 })();
