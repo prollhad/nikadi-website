@@ -413,11 +413,10 @@
     guilloche(x, 250, 70, .10); guilloche(x, CH - 330, 50, .07);
     x.strokeStyle = goldGrad(x, 0, CW); x.lineWidth = 3; rr(x, 26, 26, CW - 52, CH - 52, 30); x.stroke();
     x.globalAlpha = .35; x.lineWidth = 1; rr(x, 38, 38, CW - 76, CH - 76, 24); x.stroke(); x.globalAlpha = 1;
-    if (logo) { var lw = 220, lh = lw * logo.height / logo.width; x.drawImage(logo, (CW - lw) / 2, 112, lw, lh); }
-    caps7(x, 'GUEST HOUSE', CW / 2, 336, 500, GOLD_HI, 10, MX);
-    caps7(x, 'SRI DHAM MAYAPUR', CW / 2, 392, 400, 'rgba(255,255,255,.62)', 6, MX);
-    rule(x, 424, 300);
-    var PW = 392, PH = 490, px = (CW - PW) / 2, py = 462;
+    if (logo) { var lw = 250, lh = lw * logo.height / logo.width; x.drawImage(logo, (CW - lw) / 2, 110, lw, lh); }
+    caps7(x, 'GUEST HOUSE', CW / 2, 354, 400, GOLD_HI, 12, MX);
+    rule(x, 404, 300);
+    var PW = 380, PH = 475, px = (CW - PW) / 2, py = 448;
     x.fillStyle = goldGrad(x, px - 14, px + PW + 14); rr(x, px - 14, py - 14, PW + 28, PH + 28, 26); x.fill();
     x.fillStyle = NAVY; rr(x, px - 8, py - 8, PW + 16, PH + 16, 21); x.fill();
     x.fillStyle = goldGrad(x, px - 4, px + PW + 4); rr(x, px - 4, py - 4, PW + 8, PH + 8, 19); x.fill();
@@ -425,15 +424,14 @@
     if (ph) { var kk = Math.max(PW / ph.width, PH / ph.height), w = ph.width * kk, h = ph.height * kk; x.drawImage(ph, px + (PW - w) / 2, py + (PH - h) / 2, w, h); }
     else { x.fillStyle = '#1d2a52'; x.fillRect(px, py, PW, PH); x.fillStyle = GOLD; x.font = '600 170px "Cormorant Garamond", Georgia, serif'; x.textAlign = 'center'; x.fillText(initials(e.name), CW / 2, py + PH * .64); }
     x.restore();
-    var y = py + PH + 112; x.textAlign = 'center'; x.fillStyle = '#ffffff'; fit7(x, e.name, MX, 82, '600 #px "Cormorant Garamond", Georgia, serif'); x.fillText(e.name, CW / 2, y);
-    caps7(x, String((e.director ? 'Director' : e.job) || 'Staff').toUpperCase(), CW / 2, y + 62, 500, GOLD_HI, 6, MX);
-    rule(x, y + 106, 420);
-    /* the three facts in columns, as before; the first column is wider so the ID fits at 7 pt */
-    var ws = [400, 236, 226], cols = [['EMPLOYEE ID', e.id], ['JOINED', e.joined ? dLong(e.joined).replace(/^\d+ /, '') : '—'], ['BLOOD', e.blood || '—']], by = y + 176, X0 = (CW - (ws[0] + ws[1] + ws[2])) / 2, cx0 = X0;
-    cols.forEach(function (cc, i) { var cx = cx0 + ws[i] / 2; caps7(x, cc[0], cx, by, 400, 'rgba(255,255,255,.62)', 4, ws[i] - 20); x.textAlign = 'center'; x.fillStyle = '#fff'; fit7(x, cc[1], ws[i] - 20, 50, '500 #px Jost'); x.fillText(cc[1], cx, by + 58); cx0 += ws[i]; });
+    var y = py + PH + 110; x.textAlign = 'center'; x.fillStyle = '#ffffff'; fit7(x, e.name, MX, 80, '600 #px "Cormorant Garamond", Georgia, serif'); x.fillText(e.name, CW / 2, y);
+    caps7(x, String((e.director ? 'Director' : e.job) || 'Staff').toUpperCase(), CW / 2, y + 60, 400, GOLD_HI, 6, MX);
+    rule(x, y + 102, 380);
+    /* the three facts in columns, as in the original; the first column is wider so the ID fits */
+    var ws = [392, 240, 220], cols = [['EMPLOYEE ID', e.id], ['JOINED', e.joined ? dLong(e.joined).replace(/^\d+ /, '') : '—'], ['BLOOD', e.blood || '—']], by = y + 170, X0 = (CW - (ws[0] + ws[1] + ws[2])) / 2, cx0 = X0;
+    cols.forEach(function (cc, i) { var cx = cx0 + ws[i] / 2; caps7(x, cc[0], cx, by, 300, 'rgba(230,201,138,.75)', 3, ws[i] - 24); x.textAlign = 'center'; x.fillStyle = '#fff'; fit7(x, cc[1], ws[i] - 24, 56, '500 #px Jost'); x.fillText(cc[1], cx, by + 64); cx0 += ws[i]; });
     x.fillStyle = 'rgba(201,163,90,.35)'; x.fillRect(X0 + ws[0], by - 34, 1, 104); x.fillRect(X0 + ws[0] + ws[1], by - 34, 1, 104);
-    caps7(x, 'A UNIT OF', CW / 2, CH - 150, 400, 'rgba(230,201,138,.85)', 4, MX);
-    caps7(x, 'NIKADI PROJECTS PRIVATE LIMITED', CW / 2, CH - 94, 400, 'rgba(230,201,138,.85)', 3, MX);
+    caps7(x, 'A UNIT OF NIKADI PROJECTS PVT. LTD.', CW / 2, CH - 90, 300, 'rgba(230,201,138,.75)', 2, CW - 120);
     return c;
   }
   function back7(e, sign, qr, k) {
@@ -441,28 +439,32 @@
     x.fillStyle = IVORY; x.fillRect(0, 0, CW, CH);
     guilloche(x, CH / 2, 120, .22);
     x.fillStyle = NAVY; x.fillRect(0, 0, CW, 210); x.fillStyle = goldGrad(x, 0, CW); x.fillRect(0, 210, CW, 4);
-    x.textAlign = 'center'; x.fillStyle = '#fff'; x.font = '600 58px "Cormorant Garamond", Georgia, serif'; x.fillText('Nikadi Guest House', CW / 2, 104);
-    caps7(x, 'EMPLOYEE IDENTITY CARD', CW / 2, 168, 400, GOLD_HI, 5, MX);
+    x.textAlign = 'center'; x.fillStyle = '#fff'; x.font = '600 62px "Cormorant Garamond", Georgia, serif'; x.fillText('Nikadi Guest House', CW / 2, 106);
+    caps7(x, 'EMPLOYEE IDENTITY CARD', CW / 2, 166, 300, GOLD_HI, 5, MX);
     x.strokeStyle = goldGrad(x, 0, CW); x.lineWidth = 3; rr(x, 26, 26, CW - 52, CH - 52, 30); x.stroke();
-    /* the same five rows, label on the left and the value on the right, now on two lines so both fit at 7 pt */
-    var bx = 110, bw = CW - 220, y = 282;
-    function line(kk, v, yy) { x.textAlign = 'left'; x.font = '400 ' + P7 + 'px Jost'; x.fillStyle = MUTED; spacedL(x, kk, bx, yy, 3); x.textAlign = 'right'; x.fillStyle = INK; fit7(x, v || '—', bw, 50, '500 #px Jost'); x.fillText(v || '—', bx + bw, yy + 52); x.fillStyle = 'rgba(26,32,54,.1)'; x.fillRect(bx, yy + 74, bw, 1.5); }
-    line('NAME', e.name, y); line('EMPLOYEE ID', e.id, y + 110); line('DATE OF BIRTH', dLong(e.dob), y + 220); line('IN AN EMERGENCY', e.emName ? e.emName + (e.emRel ? ' (' + e.emRel + ')' : '') : '', y + 330); line('EMERGENCY PHONE', e.emPhone ? '+91 ' + e.emPhone.replace(/(\d{5})(\d{5})/, '$1 $2') : '', y + 440);
-    var qs = 210, qx = bx, qy = 820;
+    /* the same five details: a small label with the value under it, a hairline between them */
+    var bx = 110, bw = CW - 220, y = 292;
+    function row(kk, v, v2) { x.textAlign = 'left'; x.font = '300 ' + P7 + 'px Jost'; x.fillStyle = GOLD_LO; spacedL(x, kk, bx, y, 3); x.fillStyle = INK; fit7(x, v || '—', bw, 54, '500 #px Jost'); x.fillText(v || '—', bx, y + 56);
+      var ex = 0; if (v2) { ex = 54; fit7(x, v2, bw, 54, '500 #px Jost'); x.fillText(v2, bx, y + 56 + ex); }
+      x.fillStyle = 'rgba(26,32,54,.1)'; x.fillRect(bx, y + 78 + ex, bw, 1.5); y += 112 + ex; }
+    row('NAME', e.name); row('EMPLOYEE ID', e.id); row('DATE OF BIRTH', dLong(e.dob)); row('IN AN EMERGENCY', e.emName ? e.emName + (e.emRel ? ' (' + e.emRel + ')' : '') : '', e.emPhone ? '+91 ' + e.emPhone.replace(/(\d{5})(\d{5})/, '$1 $2') : '');
+    var qs = 200, qx = bx, qy = y + 10;
     if (qr) { x.fillStyle = '#fff'; rr(x, qx - 12, qy - 12, qs + 24, qs + 24, 14); x.fill(); x.strokeStyle = 'rgba(201,163,90,.6)'; x.lineWidth = 2; x.stroke(); x.drawImage(qr, qx, qy, qs, qs);
-      x.textAlign = 'left'; x.fillStyle = MUTED; x.font = '400 ' + P7 + 'px Jost'; x.fillText('Scan to verify', qx, qy + qs + 62); }
-    if (sign) { var sw = 300, sh = sw * sign.height / sign.width; x.drawImage(sign, CW - 110 - sw, 980 - sh, sw, sh); }
-    x.fillStyle = 'rgba(26,32,54,.45)'; x.fillRect(CW - 430, 992, 320, 1.5);
-    x.textAlign = 'right'; x.fillStyle = INK; x.font = '500 ' + P7 + 'px Jost'; x.fillText('Authorised Signatory', CW - 110, 1044);
-    x.fillStyle = MUTED; x.font = '400 ' + P7 + 'px Jost'; x.fillText('Director', CW - 110, 1094);
+      x.textAlign = 'left'; x.fillStyle = MUTED; x.font = '300 ' + P7 + 'px Jost'; x.fillText('Scan to verify', qx - 4, qy + qs + 64); }
+    var sy = qy + 130;
+    if (sign) { var sw = 290, sh = sw * sign.height / sign.width; x.drawImage(sign, CW - 110 - sw, sy - 6 - sh, sw, sh); }
+    x.fillStyle = 'rgba(26,32,54,.45)'; x.fillRect(CW - 420, sy, 310, 1.5);
+    x.textAlign = 'right'; x.fillStyle = INK; x.font = '400 ' + P7 + 'px Jost'; x.fillText('Authorised Signatory', CW - 110, sy + 54);
+    x.fillStyle = MUTED; x.font = '300 ' + P7 + 'px Jost'; x.fillText('Director', CW - 110, sy + 104);
     x.textAlign = 'center'; x.fillStyle = MUTED;
-    var nf = 'italic 500 ' + P7 + 'px "Cormorant Garamond", Georgia, serif', notes = [];
-    ['This card is the property of Nikadi Projects Pvt. Ltd.', 'Wear it on duty and return it on leaving the job.', 'If found, please return it to our reception.'].forEach(function (l) { notes = notes.concat(wrap7(x, l, CW - 140, nf)); });
-    x.font = nf; notes.forEach(function (l, i) { x.fillText(l, CW / 2, 1164 + i * 44); });
-    var af = '500 ' + P7 + 'px Jost', addr = wrap7(x, 'Bhaktisiddhanta Saraswati Marg, Opp. ISKCON Gate No. 4,', MX, af).concat(wrap7(x, 'Sri Dham Mayapur, Nadia, West Bengal 741313', MX, af)), tel = wrap7(x, '+91 75011 01137  ·  nikadiguesthouse.com', MX, af);
-    var nl = addr.length + tel.length, fh = 60 + nl * 52 + 40, fy = CH - fh; x.fillStyle = NAVY; x.fillRect(0, fy, CW, fh); x.fillStyle = goldGrad(x, 0, CW); x.fillRect(0, fy, CW, 4);
-    x.textAlign = 'center'; x.font = af; x.fillStyle = '#fff'; addr.forEach(function (l, i) { x.fillText(l, CW / 2, fy + 72 + i * 52); });
-    x.fillStyle = GOLD_HI; tel.forEach(function (l, i) { x.fillText(l, CW / 2, fy + 72 + (addr.length + i) * 52 + 8); });
+    var nf = 'italic 500 ' + (P7 + 3) + 'px "Cormorant Garamond", Georgia, serif', notes = [];
+    ['Property of Nikadi Projects Pvt. Ltd.', 'If found, please return it to our reception.'].forEach(function (l) { notes = notes.concat(wrap7(x, l, CW - 150, nf)); });
+    var ny = qy + qs + 140;
+    x.font = nf; notes.forEach(function (l, i) { x.fillText(l, CW / 2, ny + i * 46); });
+    var af = '400 ' + P7 + 'px Jost', addr = wrap7(x, 'Opp. ISKCON Gate No. 4, Mayapur', MX, af).concat(wrap7(x, 'Nadia, West Bengal 741313', MX, af)), tel = wrap7(x, '+91 75011 01137  ·  nikadiguesthouse.com', MX, af);
+    var nl = addr.length + tel.length, fh = 56 + nl * 50 + 50, fy = CH - fh; x.fillStyle = NAVY; x.fillRect(0, fy, CW, fh); x.fillStyle = goldGrad(x, 0, CW); x.fillRect(0, fy, CW, 4);
+    x.textAlign = 'center'; x.font = af; x.fillStyle = 'rgba(255,255,255,.92)'; addr.forEach(function (l, i) { x.fillText(l, CW / 2, fy + 70 + i * 50); });
+    x.fillStyle = GOLD_HI; tel.forEach(function (l, i) { x.fillText(l, CW / 2, fy + 76 + (addr.length + i) * 50); });
     x.strokeStyle = goldGrad(x, 0, CW); x.lineWidth = 3; rr(x, 26, 26, CW - 52, CH - 52, 30); x.stroke();
     return c;
   }
