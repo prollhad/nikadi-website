@@ -4399,8 +4399,8 @@ function deskCore(db, hooks) {
         '<div class="srow"><span>Booking total</span><span>' + inr(total) + '</span></div>' +
         '<div class="srow"><span>Advance received</span><span>' + inr(paid) + '</span></div>' +
         '<div class="srow' + (back > 0 ? ' back' : '') + '"><span>Refunded to guest</span><span>' + inr(back > 0 ? -back : 0) + '</span></div>' +
-        '<div class="srow tot"><span>Balance at check-in</span><span>' + inr(bal) + '</span></div>' +
-        '<div class="srow"><span>Balance now payable</span><span>' + inr(0) + '</span></div>' +
+        '<div class="srow"><span>Balance that was due at check-in</span><span>' + inr(bal) + '</span></div>' +
+        '<div class="srow tot"><span>Balance now payable</span><span>' + inr(0) + '</span></div>' +
         '<div class="srow bal' + (kept > 0 ? ' kept' : '') + '"><span>' + (kept > 0 ? 'Advance kept (not refundable)' : 'Advance kept') + '</span><span>' + inr(kept) + '</span></div>' +
         '<div class="words">' + (kept > 0 ? 'Advance kept: Rupees ' + words(Math.round(kept)) + ' only' : back > 0 ? 'Refunded: Rupees ' + words(Math.round(back)) + ' only' : '') + '</div>' +
       '</div></div>' +
