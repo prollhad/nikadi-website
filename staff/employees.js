@@ -396,6 +396,76 @@
     x.strokeStyle = goldGrad(x, 0, CW); x.lineWidth = 3; rr(x, 26, 26, CW - 52, CH - 52, 30); x.stroke();
     return c;
   }
+
+  /* ---------- the ORIGINAL design with every word at 7 pt or larger (owner, 3 Dec 2026: "make it 7 pt text") ----------
+     Same layout, colours, fonts, frames and order as front() / back(); only the small text is bigger and the spacing adjusted to fit.
+     At print size (card 85 mm tall = 1604 units) 7 pt = 2.47 mm = 47 units. */
+  var P7 = 47;
+  function fit7(x, t, max, size, font) { var s = size; x.font = font.replace('#', s); while (x.measureText(t).width > max && s > P7) { s -= 1; x.font = font.replace('#', s); } return s; }
+  function capsW(x, t, sp) { var w = 0; for (var i = 0; i < t.length; i++) w += x.measureText(t[i]).width + sp; return w - sp; }
+  function caps7(x, t, cx, y, weight, color, sp, max, size) { var s = size || P7; x.font = weight + ' ' + s + 'px Jost'; while (capsW(x, t, sp) > max && sp > 1) sp -= 1; while (capsW(x, t, sp) > max && s > P7) { s -= 1; x.font = weight + ' ' + s + 'px Jost'; } x.fillStyle = color; x.textAlign = 'left'; spaced(x, t, cx, y, sp); }
+  function wrap7(x, text, max, font) { /* split into lines that fit at 7 pt */
+    x.font = font; var out = [], cur = ''; String(text).split(' ').forEach(function (w) { var t = cur ? cur + ' ' + w : w; if (cur && x.measureText(t).width > max) { out.push(cur); cur = w; } else cur = t; }); if (cur) out.push(cur); return out;
+  }
+  function front7(e, ph, logo, k) {
+    var S = sheet(k || 1), c = S.c, x = S.x, MX = CW - 150;
+    var g = x.createRadialGradient(CW / 2, CH * .38, 80, CW / 2, CH * .45, CH * .75); g.addColorStop(0, NAVY2); g.addColorStop(1, NAVY); x.fillStyle = g; x.fillRect(0, 0, CW, CH);
+    guilloche(x, 250, 70, .10); guilloche(x, CH - 330, 50, .07);
+    x.strokeStyle = goldGrad(x, 0, CW); x.lineWidth = 3; rr(x, 26, 26, CW - 52, CH - 52, 30); x.stroke();
+    x.globalAlpha = .35; x.lineWidth = 1; rr(x, 38, 38, CW - 76, CH - 76, 24); x.stroke(); x.globalAlpha = 1;
+    if (logo) { var lw = 220, lh = lw * logo.height / logo.width; x.drawImage(logo, (CW - lw) / 2, 112, lw, lh); }
+    caps7(x, 'GUEST HOUSE', CW / 2, 336, 500, GOLD_HI, 10, MX);
+    caps7(x, 'SRI DHAM MAYAPUR', CW / 2, 392, 400, 'rgba(255,255,255,.62)', 6, MX);
+    rule(x, 424, 300);
+    var PW = 392, PH = 490, px = (CW - PW) / 2, py = 462;
+    x.fillStyle = goldGrad(x, px - 14, px + PW + 14); rr(x, px - 14, py - 14, PW + 28, PH + 28, 26); x.fill();
+    x.fillStyle = NAVY; rr(x, px - 8, py - 8, PW + 16, PH + 16, 21); x.fill();
+    x.fillStyle = goldGrad(x, px - 4, px + PW + 4); rr(x, px - 4, py - 4, PW + 8, PH + 8, 19); x.fill();
+    x.save(); rr(x, px, py, PW, PH, 16); x.clip();
+    if (ph) { var kk = Math.max(PW / ph.width, PH / ph.height), w = ph.width * kk, h = ph.height * kk; x.drawImage(ph, px + (PW - w) / 2, py + (PH - h) / 2, w, h); }
+    else { x.fillStyle = '#1d2a52'; x.fillRect(px, py, PW, PH); x.fillStyle = GOLD; x.font = '600 170px "Cormorant Garamond", Georgia, serif'; x.textAlign = 'center'; x.fillText(initials(e.name), CW / 2, py + PH * .64); }
+    x.restore();
+    var y = py + PH + 112; x.textAlign = 'center'; x.fillStyle = '#ffffff'; fit7(x, e.name, MX, 82, '600 #px "Cormorant Garamond", Georgia, serif'); x.fillText(e.name, CW / 2, y);
+    caps7(x, String((e.director ? 'Director' : e.job) || 'Staff').toUpperCase(), CW / 2, y + 62, 500, GOLD_HI, 6, MX);
+    rule(x, y + 106, 420);
+    /* the three facts in columns, as before; the first column is wider so the ID fits at 7 pt */
+    var ws = [400, 236, 226], cols = [['EMPLOYEE ID', e.id], ['JOINED', e.joined ? dLong(e.joined).replace(/^\d+ /, '') : '—'], ['BLOOD', e.blood || '—']], by = y + 176, X0 = (CW - (ws[0] + ws[1] + ws[2])) / 2, cx0 = X0;
+    cols.forEach(function (cc, i) { var cx = cx0 + ws[i] / 2; caps7(x, cc[0], cx, by, 400, 'rgba(255,255,255,.62)', 4, ws[i] - 20); x.textAlign = 'center'; x.fillStyle = '#fff'; fit7(x, cc[1], ws[i] - 20, 50, '500 #px Jost'); x.fillText(cc[1], cx, by + 58); cx0 += ws[i]; });
+    x.fillStyle = 'rgba(201,163,90,.35)'; x.fillRect(X0 + ws[0], by - 34, 1, 104); x.fillRect(X0 + ws[0] + ws[1], by - 34, 1, 104);
+    caps7(x, 'A UNIT OF', CW / 2, CH - 150, 400, 'rgba(230,201,138,.85)', 4, MX);
+    caps7(x, 'NIKADI PROJECTS PRIVATE LIMITED', CW / 2, CH - 94, 400, 'rgba(230,201,138,.85)', 3, MX);
+    return c;
+  }
+  function back7(e, sign, qr, k) {
+    var S = sheet(k || 1), c = S.c, x = S.x, MX = CW - 150;
+    x.fillStyle = IVORY; x.fillRect(0, 0, CW, CH);
+    guilloche(x, CH / 2, 120, .22);
+    x.fillStyle = NAVY; x.fillRect(0, 0, CW, 210); x.fillStyle = goldGrad(x, 0, CW); x.fillRect(0, 210, CW, 4);
+    x.textAlign = 'center'; x.fillStyle = '#fff'; x.font = '600 58px "Cormorant Garamond", Georgia, serif'; x.fillText('Nikadi Guest House', CW / 2, 104);
+    caps7(x, 'EMPLOYEE IDENTITY CARD', CW / 2, 168, 400, GOLD_HI, 5, MX);
+    x.strokeStyle = goldGrad(x, 0, CW); x.lineWidth = 3; rr(x, 26, 26, CW - 52, CH - 52, 30); x.stroke();
+    /* the same five rows, label on the left and the value on the right, now on two lines so both fit at 7 pt */
+    var bx = 110, bw = CW - 220, y = 282;
+    function line(kk, v, yy) { x.textAlign = 'left'; x.font = '400 ' + P7 + 'px Jost'; x.fillStyle = MUTED; spacedL(x, kk, bx, yy, 3); x.textAlign = 'right'; x.fillStyle = INK; fit7(x, v || '—', bw, 50, '500 #px Jost'); x.fillText(v || '—', bx + bw, yy + 52); x.fillStyle = 'rgba(26,32,54,.1)'; x.fillRect(bx, yy + 74, bw, 1.5); }
+    line('NAME', e.name, y); line('EMPLOYEE ID', e.id, y + 110); line('DATE OF BIRTH', dLong(e.dob), y + 220); line('IN AN EMERGENCY', e.emName ? e.emName + (e.emRel ? ' (' + e.emRel + ')' : '') : '', y + 330); line('EMERGENCY PHONE', e.emPhone ? '+91 ' + e.emPhone.replace(/(\d{5})(\d{5})/, '$1 $2') : '', y + 440);
+    var qs = 210, qx = bx, qy = 820;
+    if (qr) { x.fillStyle = '#fff'; rr(x, qx - 12, qy - 12, qs + 24, qs + 24, 14); x.fill(); x.strokeStyle = 'rgba(201,163,90,.6)'; x.lineWidth = 2; x.stroke(); x.drawImage(qr, qx, qy, qs, qs);
+      x.textAlign = 'left'; x.fillStyle = MUTED; x.font = '400 ' + P7 + 'px Jost'; x.fillText('Scan to verify', qx, qy + qs + 62); }
+    if (sign) { var sw = 300, sh = sw * sign.height / sign.width; x.drawImage(sign, CW - 110 - sw, 980 - sh, sw, sh); }
+    x.fillStyle = 'rgba(26,32,54,.45)'; x.fillRect(CW - 430, 992, 320, 1.5);
+    x.textAlign = 'right'; x.fillStyle = INK; x.font = '500 ' + P7 + 'px Jost'; x.fillText('Authorised Signatory', CW - 110, 1044);
+    x.fillStyle = MUTED; x.font = '400 ' + P7 + 'px Jost'; x.fillText('Director', CW - 110, 1094);
+    x.textAlign = 'center'; x.fillStyle = MUTED;
+    var nf = 'italic 500 ' + P7 + 'px "Cormorant Garamond", Georgia, serif', notes = [];
+    ['This card is the property of Nikadi Projects Pvt. Ltd.', 'Wear it on duty and return it on leaving the job.', 'If found, please return it to our reception.'].forEach(function (l) { notes = notes.concat(wrap7(x, l, CW - 140, nf)); });
+    x.font = nf; notes.forEach(function (l, i) { x.fillText(l, CW / 2, 1164 + i * 44); });
+    var af = '500 ' + P7 + 'px Jost', addr = wrap7(x, 'Bhaktisiddhanta Saraswati Marg, Opp. ISKCON Gate No. 4,', MX, af).concat(wrap7(x, 'Sri Dham Mayapur, Nadia, West Bengal 741313', MX, af)), tel = wrap7(x, '+91 75011 01137  ·  nikadiguesthouse.com', MX, af);
+    var nl = addr.length + tel.length, fh = 60 + nl * 52 + 40, fy = CH - fh; x.fillStyle = NAVY; x.fillRect(0, fy, CW, fh); x.fillStyle = goldGrad(x, 0, CW); x.fillRect(0, fy, CW, 4);
+    x.textAlign = 'center'; x.font = af; x.fillStyle = '#fff'; addr.forEach(function (l, i) { x.fillText(l, CW / 2, fy + 72 + i * 52); });
+    x.fillStyle = GOLD_HI; tel.forEach(function (l, i) { x.fillText(l, CW / 2, fy + 72 + (addr.length + i) * 52 + 8); });
+    x.strokeStyle = goldGrad(x, 0, CW); x.lineWidth = 3; rr(x, 26, 26, CW - 52, CH - 52, 30); x.stroke();
+    return c;
+  }
   function spacedL(x, t, X, y, sp) { for (var i = 0; i < t.length; i++) { x.fillText(t[i], X, y); X += x.measureText(t[i]).width + sp; } }
   function qrImage(text) {
     if (!window.NikadiQR) return Promise.resolve(null);
@@ -546,5 +616,5 @@
       return zip(files);
     });
   }
-  window.NikadiEmp = { mount: mount, reset: function () { LIST = null; }, printAll: function (onStep) { return (LIST ? Promise.resolve(LIST) : load()).then(function (L) { return printAll(L.list, onStep); }); }, _draw: { front: front, back: back, forPrint: forPrint, cmykPdf: cmykPdf, qr: qrImage, qrShort: qrShort, img: img, fonts: fonts, zip: zip } };
+  window.NikadiEmp = { mount: mount, reset: function () { LIST = null; }, printAll: function (onStep) { return (LIST ? Promise.resolve(LIST) : load()).then(function (L) { return printAll(L.list, onStep); }); }, _draw: { front: front, back: back, front7: front7, back7: back7, forPrint: forPrint, cmykPdf: cmykPdf, qr: qrImage, qrShort: qrShort, img: img, fonts: fonts, zip: zip } };
 })();
