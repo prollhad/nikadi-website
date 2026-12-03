@@ -2442,11 +2442,11 @@
   }
   function waText(b) {
     var p = S.st.policy;
-    return 'Hare Krishna ' + b.guest.split(' ')[0] + '! 🙏 Thank you so much for choosing us. We are delighted to tell you that your booking at Nikadi Guest House, Mayapur is CONFIRMED.\n\n' +
+    return 'Hare Krishna ' + b.guest.split(' ')[0] + '! 🙏 Thank you for choosing us. We are delighted to confirm that your reservation at Nikadi Guest House, Mayapur is CONFIRMED.\n\n' +
       'Booking: ' + b.id + '\nRoom' + (b.rooms.length > 1 ? 's' : '') + ': ' + b.rooms.join(', ') + '\nCheck-in: ' + dLong(b.checkin) + ', from 11:00 AM\nCheck-out: ' + dLong(b.checkout) + ', by 9:00 AM\n' +
       'Guests: ' + b.guests + (b.comp ? '\nYou are our guest: no charge for the room.\n\n' : '\n' + (b.split && b.split.length > 1 ? b.split.map(function (x) { return x.n + ' × ' + x.type + ': ' + nkInr(x.rate) + ' per room per night'; }).join('\n') : 'Rate: ' + nkInr(Math.round(b.rate)) + ' per room per night' + (b.rooms.length > 1 ? ' × ' + b.rooms.length + ' rooms' : '')) + '\nTotal' + (b.nights > 1 ? ' for ' + b.nights + ' nights' : '') + ': ' + nkInr(b.total) + '\nAdvance received: ' + nkInr(b.advancePaid) + '\nBalance at check-in: ' + nkInr(Math.max(0, b.total - b.advancePaid)) + '\n\n' +
       'Cancellation policy: ' + p.text + '\n\n') +
-      'Reception is on the first floor: enter at the left corner of the building, by the picture of Sri Chaitanya Mahaprabhu, and take the stairs up. We are opposite ISKCON Gate No. 4.\n\nOur whole team is looking forward to welcoming you. If you need anything before you arrive, just message us here. Wishing you a safe journey and a blessed stay! 🙏\nTeam Nikadi · +91 75011 01137';
+      'Reception is on the first floor: enter at the left corner of the building, by the picture of Sri Chaitanya Mahaprabhu, and take the stairs up. We are opposite ISKCON Gate No. 4.\n\nOur entire team eagerly awaits your arrival. Should you require anything before then, we are only a message away. Wishing you a serene journey and a truly blessed stay. 🙏\nTeam Nikadi · +91 75011 01137';
   }
   function drawBooking(body, b) {
     var t = S.st.today, open = b.status === 'Pending' || b.status === 'Confirmed';
