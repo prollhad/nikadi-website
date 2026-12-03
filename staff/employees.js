@@ -409,7 +409,7 @@
   }
   /* typography of the approved visiting card: Marcellus for names and headings, Lora for the details, light Jost capitals for labels */
   var FM = 'Marcellus, "Cormorant Garamond", Georgia, serif', FL = 'Lora, Georgia, serif', GOLD_D = '#9a7936';
-  function fonts7() { return Promise.all(['400 60px Marcellus', '400 50px Lora', '500 50px Lora', 'italic 400 50px Lora', '300 47px Jost', '400 47px Jost'].map(function (f) { return document.fonts ? document.fonts.load(f).catch(function () {}) : 0; })); }
+  function fonts7() { return Promise.all(['400 60px Marcellus', '400 50px Lora', '500 50px Lora', 'italic 400 50px Lora', '300 47px Jost', '400 47px Jost', '400 58px Jost'].map(function (f) { return document.fonts ? document.fonts.load(f).catch(function () {}) : 0; })); }
   function capsF(x, t, cx, y, font, color, sp, max) { var size = P7, w = font.replace('#', size); x.font = w; while (capsW(x, t, sp) > max && sp > 1) sp -= 1; x.fillStyle = color; x.textAlign = 'left'; spaced(x, t, cx, y, sp); }
   function front7(e, ph, logo, k) {
     var S = sheet(k || 1), c = S.c, x = S.x, MX = CW - 150;
@@ -444,28 +444,35 @@
     x.fillStyle = NAVY; x.fillRect(0, 0, CW, 214); x.fillStyle = goldGrad(x, 0, CW); x.fillRect(0, 214, CW, 4);
     x.textAlign = 'left'; x.fillStyle = '#fff'; x.font = '400 58px ' + FM; spaced(x, 'NIKADI GUEST HOUSE', CW / 2, 112, 4);
     capsF(x, 'EMPLOYEE IDENTITY CARD', CW / 2, 172, '300 #px Jost', GOLD_HI, 6, MX);
-    x.strokeStyle = goldGrad(x, 0, CW); x.lineWidth = 3; rr(x, 26, 26, CW - 52, CH - 52, 30); x.stroke();
     var bx = 112, bw = CW - 224, y = 304;
     function row(kk, v, v2) { x.textAlign = 'left'; x.font = '400 ' + P7 + 'px Jost'; x.fillStyle = GOLD_D; spacedL(x, kk, bx, y, 4); x.fillStyle = INK; fit7(x, v || '—', bw, 54, '500 #px ' + FL); x.fillText(v || '—', bx, y + 58);
-      var ex = 0; if (v2) { ex = 56; fit7(x, v2, bw, 54, '500 #px ' + FL); x.fillText(v2, bx, y + 58 + ex); }
+      var ex = 0; if (v2) { ex = 72; fit7(x, v2, bw, 54, '500 #px ' + FL); x.fillText(v2, bx, y + 58 + ex); }
       x.fillStyle = 'rgba(154,121,54,.28)'; x.fillRect(bx, y + 86 + ex, bw, 1.5); y += 130 + ex; }
     var nameT = String(e.name).replace(/\w\S*/g, function (w) { return w[0].toUpperCase() + w.slice(1).toLowerCase(); });
     var emT = e.emName ? String(e.emName).replace(/\w\S*/g, function (w) { return w[0].toUpperCase() + w.slice(1).toLowerCase(); }) + (e.emRel ? ' (' + e.emRel + ')' : '') : '';
     row('NAME', nameT); row('EMPLOYEE ID', e.id); row('DATE OF BIRTH', dLong(e.dob)); row('IN AN EMERGENCY', emT, e.emPhone ? '+91 ' + e.emPhone.replace(/(\d{5})(\d{5})/, '$1 $2') : '');
-    var qs = 196, qx = bx, qy = y + 12;
-    if (qr) { x.fillStyle = '#fff'; rr(x, qx - 12, qy - 12, qs + 24, qs + 24, 14); x.fill(); x.strokeStyle = 'rgba(201,163,90,.6)'; x.lineWidth = 2; x.stroke(); x.drawImage(qr, qx, qy, qs, qs); }
-    x.textAlign = 'left'; x.font = '300 ' + P7 + 'px Jost'; x.fillStyle = GOLD_D; spacedL(x, 'SCAN TO VERIFY', qx - 6, qy + qs + 66, 2);
-    var sy = qy + 128;
-    if (sign) { var sw = 280, sh = sw * sign.height / sign.width; x.drawImage(sign, CW - 112 - sw, sy - 8 - sh, sw, sh); }
-    x.fillStyle = 'rgba(26,32,54,.4)'; x.fillRect(CW - 112 - 300, sy, 300, 1.5);
-    x.textAlign = 'right'; x.fillStyle = INK; x.font = 'italic 400 ' + (P7 + 3) + 'px ' + FL; x.fillText('Authorised Signatory', CW - 112, sy + 56);
-    x.font = '300 ' + P7 + 'px Jost'; x.fillStyle = GOLD_D; var dw = capsW(x, 'DIRECTOR', 3); x.textAlign = 'left'; spacedL(x, 'DIRECTOR', CW - 112 - dw, sy + 108, 3);
+    /* the QR as a round seal: white disc, QR in the middle, "SCAN TO VERIFY" running round it between two fine gold rings */
+    /* square QR tile; "SCAN TO VERIFY" runs along all four sides of the QR (owner, 3 Dec: square, not round) */
+    /* plain QR, no words, no outline, no white tile (owner, 3 Dec) */
+    var S = 300, qs = S - 40, R1 = S / 2, scx = bx + R1, scy = y + 16 + R1, RX = CW - 98;
+    if (qr) { /* no white tile: the light squares are made clear so the QR sits on the card (owner, 3 Dec) */
+      var qc = document.createElement('canvas'); qc.width = qr.width; qc.height = qr.height; var qx = qc.getContext('2d'); qx.drawImage(qr, 0, 0);
+      var qd = qx.getImageData(0, 0, qc.width, qc.height), dd = qd.data; for (var qi = 0; qi < dd.length; qi += 4) if (dd[qi] + dd[qi + 1] + dd[qi + 2] > 600) dd[qi + 3] = 0;
+      qx.putImageData(qd, 0, 0); x.imageSmoothingEnabled = false; x.drawImage(qc, scx - qs / 2, scy - qs / 2, qs, qs); x.imageSmoothingEnabled = true; }
+    x.textBaseline = 'alphabetic';
+    /* signature block on the right; "Authorised Signatory" goes on two lines if it would come close to the seal */
+    x.font = 'italic 400 ' + P7 + 'px ' + FL; var sl = ['Auth. Sign.'];  /* owner, 3 Dec: short form */
+    var sy = scy - 20 - (sl.length - 1) * 26;
+    if (sign) { var sw = 270, sh = sw * sign.height / sign.width; x.drawImage(sign, RX - sw, sy - 8 - sh, sw, sh); }
+    x.fillStyle = 'rgba(26,32,54,.4)'; x.fillRect(RX - 290, sy, 290, 1.5);
+    x.textAlign = 'right'; x.fillStyle = INK; sl.forEach(function (l, i) { x.fillText(l, RX, sy + 54 + i * 50); });
+    x.font = '300 ' + P7 + 'px Jost'; x.fillStyle = GOLD_D; var dw = capsW(x, 'DIRECTOR', 3); x.textAlign = 'left'; spacedL(x, 'DIRECTOR', RX - dw, sy + 106 + (sl.length - 1) * 50, 3);
     var nf = 'italic 400 ' + P7 + 'px ' + FL, notes = []; ['Property of Nikadi Projects Pvt. Ltd.', 'If found, please return to our reception.'].forEach(function (l) { notes = notes.concat(wrap7(x, l, CW - 140, nf)); });
-    var ny = qy + qs + 150; x.textAlign = 'center'; x.font = nf; x.fillStyle = MUTED; notes.forEach(function (l, i) { x.fillText(l, CW / 2, ny + i * 50); });
-    var af = '400 ' + P7 + 'px ' + FL, addr = wrap7(x, 'Opp. ISKCON Gate No. 4, Mayapur', MX, af).concat(wrap7(x, 'Nadia, West Bengal 741313', MX, af));
-    var fh = 56 + addr.length * 52 + 74, fy = CH - fh; x.fillStyle = NAVY; x.fillRect(0, fy, CW, fh); x.fillStyle = goldGrad(x, 0, CW); x.fillRect(0, fy, CW, 4);
-    x.textAlign = 'center'; x.font = af; x.fillStyle = 'rgba(255,255,255,.9)'; addr.forEach(function (l, i) { x.fillText(l, CW / 2, fy + 72 + i * 52); });
-    x.font = '400 ' + P7 + 'px Jost'; x.fillStyle = GOLD_HI; x.textAlign = 'center'; x.fillText('+91 75011 01137  ·  nikadiguesthouse.com', CW / 2, fy + 72 + addr.length * 52 + 14);
+    var ny = scy + R1 + 64; x.textAlign = 'center'; x.font = nf; x.fillStyle = MUTED; notes.forEach(function (l, i) { x.fillText(l, CW / 2, ny + i * 50); });
+    var vz = 58; do { x.font = '400 ' + vz + 'px Jost'; } while (x.measureText('TO CONFIRM VALIDITY, CONTACT US').width > CW - 170 && --vz > P7); x.fillStyle = '#c0182b'; x.fillText('TO CONFIRM VALIDITY, CONTACT US', CW / 2, ny + notes.length * 50 + 30);  /* owner, 3 Dec: in red */
+    /* no address on the printed card (owner, 3 Dec): only the phone and website in the navy band */
+    var fh = 150, fy = CH - fh; x.fillStyle = NAVY; x.fillRect(0, fy, CW, fh); x.fillStyle = goldGrad(x, 0, CW); x.fillRect(0, fy, CW, 4);
+    x.font = '400 ' + P7 + 'px Jost'; x.fillStyle = GOLD_HI; x.textAlign = 'center'; x.fillText('+91 75011 01137  ·  nikadiguesthouse.com', CW / 2, fy + 84);
     x.strokeStyle = goldGrad(x, 0, CW); x.lineWidth = 3; rr(x, 26, 26, CW - 52, CH - 52, 30); x.stroke();
     return c;
   }
@@ -595,11 +602,11 @@
     e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cs, true); e.setUint32(16, off, true);
     return new Blob(parts.concat(cen, [new Uint8Array(e.buffer)]), { type: 'application/zip' });
   }
-  function qrShort(e) { return qrImage('Nikadi Guest House\n' + e.id + ' · ' + e.name + '\n' + ((e.director ? 'Director' : e.job) || 'Staff') + '\nVerify: +91 75011 01137'); }
+  function qrShort(e) { return qrImage('Nikadi Guest House ' + e.id + ' Verify +917501101137'); }
   /* every working employee's card, front and back, in one zip: "<ID> <Name> - FRONT.pdf" / "- BACK.pdf" */
   function printAll(list, onStep) {
     var files = [], people = list.filter(function (e) { return e.status !== 'Left'; });
-    var assets = Promise.all([img('/img/brand/nikadi-mark/NIKADI-logo-white.png'), img('/img/brand/sign.png'), fonts()]);
+    var assets = Promise.all([img('/img/brand/nikadi-mark/NIKADI-logo-white.png'), img('/img/brand/sign.png'), fonts(), fonts7()]);
     return assets.then(function (a) {
       var chain = Promise.resolve();
       people.forEach(function (e0, i) {
@@ -608,14 +615,14 @@
           return Promise.all([photo(ph ? ph.id : '').then(img), qrShort(e)]).then(function (b) {
             var base = (e.id + ' ' + e.name).replace(/[^\w .-]+/g, '').trim();
             if (onStep) onStep(i + 1, people.length, e.name);
-            return cmykPdf(forPrint(function (k) { return front(e, b[0], a[0], k); }), 'ID card front · ' + e.name).then(function (p) { files.push({ name: base + ' - FRONT.pdf', data: p }); return cmykPdf(forPrint(function (k) { return back(e, a[1], b[1], k); }), 'ID card back · ' + e.name); })
+            return cmykPdf(forPrint(function (k) { return front7(e, b[0], a[0], k); }), 'ID card front · ' + e.name).then(function (p) { files.push({ name: base + ' - FRONT.pdf', data: p }); return cmykPdf(forPrint(function (k) { return back7(e, a[1], b[1], k); }), 'ID card back · ' + e.name); })
               .then(function (p) { files.push({ name: base + ' - BACK.pdf', data: p }); });
           });
         });
       });
       return chain;
     }).then(function () {
-      files.push({ name: 'READ ME - print specification.txt', data: new TextEncoder().encode('Nikadi Guest House - employee ID cards\r\n\r\nArtwork size: 61 x 91 mm (includes 3 mm bleed on every side)\r\nFinished card: 55 x 85 mm, portrait\r\nColour: CMYK, 1200 dpi, lossless\r\nOne PDF per side: "- FRONT" and "- BACK" for each employee.\r\nThe cut line is set as the TrimBox in each PDF.\r\n') });
+      files.push({ name: 'READ ME - print specification.txt', data: new TextEncoder().encode('Nikadi Guest House - employee ID cards\r\n\r\nArtwork size: 61 x 91 mm (includes 3 mm bleed on every side)\r\nFinished card: 55 x 85 mm, portrait\r\nColour: CMYK, 1200 dpi, lossless\r\nSmallest text: 7 pt\r\nOne PDF per side: "- FRONT" and "- BACK" for each employee.\r\nThe cut line is set as the TrimBox in each PDF.\r\n') });
       return zip(files);
     });
   }
