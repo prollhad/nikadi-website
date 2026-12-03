@@ -443,12 +443,12 @@
     caps7(x, 'EMPLOYEE IDENTITY CARD', CW / 2, 166, 300, GOLD_HI, 5, MX);
     x.strokeStyle = goldGrad(x, 0, CW); x.lineWidth = 3; rr(x, 26, 26, CW - 52, CH - 52, 30); x.stroke();
     /* the same five details: a small label with the value under it, a hairline between them */
-    var bx = 110, bw = CW - 220, y = 292;
+    var bx = 110, bw = CW - 220, y = 300;
     function row(kk, v, v2) { x.textAlign = 'left'; x.font = '300 ' + P7 + 'px Jost'; x.fillStyle = GOLD_LO; spacedL(x, kk, bx, y, 3); x.fillStyle = INK; fit7(x, v || '—', bw, 54, '500 #px Jost'); x.fillText(v || '—', bx, y + 56);
       var ex = 0; if (v2) { ex = 54; fit7(x, v2, bw, 54, '500 #px Jost'); x.fillText(v2, bx, y + 56 + ex); }
-      x.fillStyle = 'rgba(26,32,54,.1)'; x.fillRect(bx, y + 78 + ex, bw, 1.5); y += 112 + ex; }
+      x.fillStyle = 'rgba(26,32,54,.1)'; x.fillRect(bx, y + 84 + ex, bw, 1.5); y += 128 + ex; }
     row('NAME', e.name); row('EMPLOYEE ID', e.id); row('DATE OF BIRTH', dLong(e.dob)); row('IN AN EMERGENCY', e.emName ? e.emName + (e.emRel ? ' (' + e.emRel + ')' : '') : '', e.emPhone ? '+91 ' + e.emPhone.replace(/(\d{5})(\d{5})/, '$1 $2') : '');
-    var qs = 200, qx = bx, qy = y + 10;
+    var qs = 200, qx = bx, qy = y + 14;
     if (qr) { x.fillStyle = '#fff'; rr(x, qx - 12, qy - 12, qs + 24, qs + 24, 14); x.fill(); x.strokeStyle = 'rgba(201,163,90,.6)'; x.lineWidth = 2; x.stroke(); x.drawImage(qr, qx, qy, qs, qs);
       x.textAlign = 'left'; x.fillStyle = MUTED; x.font = '300 ' + P7 + 'px Jost'; x.fillText('Scan to verify', qx - 4, qy + qs + 64); }
     var sy = qy + 130;
