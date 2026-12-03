@@ -465,10 +465,15 @@
     [[0, 0, 0, 0, l, t], [W - 1, 0, W + l, 0, r, t], [0, H - 1, 0, H + t, l, b], [W - 1, H - 1, W + l, H + t, r, b]].forEach(function (q) { if (q[4] && q[5]) x.drawImage(c, q[0], q[1], 1, 1, q[2], q[3], q[4], q[5]); });
     x.drawImage(c, l, t); return o;
   }
+  function trim1(c) { /* drop the outermost pixel on every side: the drawing can leave it half-transparent at the canvas edge */
+    var o = document.createElement('canvas'); o.width = c.width - 2; o.height = c.height - 2; o.getContext('2d').drawImage(c, -1, -1); return o;
+  }
   function forPrint(draw) {
-    var mm = DPI / 25.4, k = PH_MM * mm / CH, c = draw(k), side = Math.round(PW_MM * mm) - c.width, bl = Math.round(BL_MM * mm);
-    var sl = Math.floor(side / 2), sr = side - sl;
-    return pad(c, bl + sl, bl, bl + sr, bl);
+    var mm = DPI / 25.4, k = PH_MM * mm / CH, c = trim1(draw(k)), side = Math.round(PW_MM * mm) - c.width, bl = Math.round(BL_MM * mm);
+    var sl = Math.floor(side / 2), sr = side - sl, tb = Math.round(PH_MM * mm) - c.height, st = Math.floor(tb / 2), sb = tb - st;
+    var o = pad(c, bl + sl, bl + st, bl + sr, bl + sb), x = o.getContext('2d'), d = x.getImageData(0, 0, o.width, o.height), a = d.data;
+    for (var i = 3; i < a.length; i += 4) a[i] = 255; /* fully opaque everywhere */
+    x.putImageData(d, 0, 0); return o;
   }
   /* RGB canvas → CMYK PDF page (DeviceCMYK image, Flate, with TrimBox / BleedBox so the shop sees the cut line). Simple GCR conversion. */
   function toCMYK(c) {
