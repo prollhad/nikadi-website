@@ -5215,8 +5215,9 @@ setInterval(function(){if(document.hidden)return;im[i].classList.remove('on');i=
 })();
 </script>
 <script>
-/* ---- Visit counter for the owner's admin page. Nothing personal: a random number for this browser, the pages opened and the time spent.
-        No name, no phone, no cookies. Devices signed in to the staff app are not counted. ---- */
+/* ---- Visit counter for the owner's admin page: a random number for this browser, the pages opened and the time spent. No cookies.
+        For visitors who are not signed in nothing personal is sent. When a member is signed in, their login is sent so the owner's
+        admin page keeps a history of that member's visits (owner, 4 Dec 2026). Devices signed in to the staff app are not counted. ---- */
 (function(){try{
   var API="https://ebwdrqdsexjterbxyeoa.supabase.co/functions/v1/api",LS=localStorage,SS=sessionStorage,UA=navigator.userAgent||'';
   if(!/(^|\.)nikadiguesthouse\.com$/.test(location.hostname)||navigator.webdriver||/bot|crawl|spider|headless|lighthouse|preview|monitor/i.test(UA))return;
@@ -5225,12 +5226,15 @@ setInterval(function(){if(document.hidden)return;im[i].classList.remove('on');i=
   var first=false,vid=LS.getItem('nk_vid');if(!/^[a-z0-9]{16}$/.test(vid||'')){vid=rid();first=true;LS.setItem('nk_vid',vid);}
   var now=Date.now(),sid=SS.getItem('nk_sid'),fresh=!sid||now-Number(SS.getItem('nk_sat')||0)>18e5;if(fresh){sid=rid();SS.setItem('nk_sid',sid);SS.setItem('nk_ss','0');}
   var secs=Number(SS.getItem('nk_ss'))||0,sent=-1,W=Math.min(screen.width||9999,innerWidth||9999);
-  function send(x){var b={action:'deskSiteHit',sid:sid,vid:vid,path:location.pathname,secs:Math.round(secs)};for(var k in x)b[k]=x[k];sent=secs;SS.setItem('nk_sat',String(Date.now()));
+  function dn(){var u=UA,os=/Android/.test(u)?'Android':/iPad/.test(u)?'iPad':/iPhone|iPod/.test(u)?'iPhone':/Windows/.test(u)?'Windows':/Mac OS X/.test(u)?'Mac':/CrOS/.test(u)?'Chromebook':/Linux/.test(u)?'Linux':'',
+    br=/Edg\//.test(u)?'Edge':/SamsungBrowser/.test(u)?'Samsung Internet':/OPR\//.test(u)?'Opera':/CriOS|Chrome\//.test(u)?'Chrome':/FxiOS|Firefox\//.test(u)?'Firefox':/Safari\//.test(u)?'Safari':'';return [os,br].filter(Boolean).join(' · ');}
+  function mem(){var t=LS.getItem('nk_token');return t?{member:true,mt:t}:{member:false};}
+  function send(x){var b={action:'deskSiteHit',sid:sid,vid:vid,path:location.pathname,secs:Math.round(secs)},m=mem();for(var k in m)b[k]=m[k];for(var k in x)b[k]=x[k];sent=secs;SS.setItem('nk_sat',String(Date.now()));
     var j=JSON.stringify(b);try{if(navigator.sendBeacon&&navigator.sendBeacon(API,j))return;}catch(e){}try{fetch(API,{method:'POST',body:j,keepalive:true}).catch(function(){});}catch(e){}}
   var ref='';try{if(document.referrer)ref=new URL(document.referrer).hostname;}catch(e){}
   if(fresh)send({first:first,ref:ref,dev:/iPad|Tablet/i.test(UA)||(W>=700&&W<1100&&'ontouchstart' in window)?'tablet':/Mobi|Android|iPhone/i.test(UA)||W<700?'mobile':'desktop',
-    tz:(function(){try{return Intl.DateTimeFormat().resolvedOptions().timeZone||'';}catch(e){return '';}})(),lang:navigator.language||'',member:!!LS.getItem('nk_token')});
-  else send({page:true,member:!!LS.getItem('nk_token')});
+    tz:(function(){try{return Intl.DateTimeFormat().resolvedOptions().timeZone||'';}catch(e){return '';}})(),lang:navigator.language||'',dn:dn()});
+  else send({page:true});
   /* time is counted only while the page is in front; a short note goes out now and then so "on the site now" is right */
   setInterval(function(){if(document.hidden||secs>7200)return;secs+=5;SS.setItem('nk_ss',String(secs));if(secs===15||secs===45||(secs>45&&(secs-45)%60===0))send({});},5000);
   function bye(){if(secs!==sent)send({});}

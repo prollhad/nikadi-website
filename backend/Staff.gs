@@ -184,7 +184,10 @@ var DESK_SCHEMA = {
     ['stays', 'Stays', 'n'], ['guests', 'Guests', 'n'], ['collected', 'Collected (₹)', 'n'], ['refunds', 'Refunded (₹)', 'n'], ['byMethod', 'By payment method (system)', 's'], ['items', 'Items (system)', 's']] },
   visits: { sheet: 'Website visits', lazy: true, cols: [['id', 'Visit'], ['day', 'Date', 'd'], ['at', 'Came', 't'], ['last', 'Last seen', 't'], ['vid', 'Visitor (anonymous)', 's'], ['isNew', 'First time'],
     ['pages', 'Pages seen', 'n'], ['secs', 'Seconds on the site', 'n'], ['entry', 'First page'], ['paths', 'Pages (system)', 's'], ['ref', 'Came from'], ['dev', 'Device'], ['tz', 'Time zone'], ['lang', 'Language'],
-    ['member', 'Signed-in member'], ['ev', 'Taps (system)', 's']] },
+    ['member', 'Signed-in member'], ['ev', 'Taps (system)', 's'], ['mphone', 'Member phone', 's'], ['dn', 'Device details']] },
+  /* every visit of a signed-in member, kept for good (owner, 4 Dec 2026: "it should have a history for me") */
+  memvisits: { sheet: 'Member visits', lazy: true, hidden: true, cols: [['id', 'Visit'], ['phone', 'Member phone', 's'], ['day', 'Date', 'd'], ['at', 'Came', 't'], ['last', 'Last seen', 't'],
+    ['where', 'Opened'], ['dev', 'Device'], ['dn', 'Device details'], ['pages', 'Pages seen', 'n'], ['secs', 'Seconds', 'n'], ['paths', 'Pages (system)', 's'], ['ref', 'Came from']] },
   visitdays: { sheet: 'Website visits by day (old)', lazy: true, cols: [['date', 'Date', 'd'], ['visits', 'Visits', 'n'], ['visitors', 'Visitors', 'n'], ['fresh', 'First-time visitors', 'n'], ['pages', 'Pages seen', 'n'],
     ['secs', 'Seconds on the site', 'n'], ['mobile', 'On a phone', 'n'], ['data', 'Details (system)', 's']] },
   /* employee profiles and their documents: owner only. Photos and scans live in Google Drive (Nikadi Staff Records), not in this table. */
@@ -3267,6 +3270,14 @@ function deskCore(db, hooks) {
     var t = today(), all = db.all('visits'), v = null, n = 0, i;
     for (i = all.length - 1; i >= 0 && String(all[i].day) >= t; i--) { n++; if (all[i].id === sid) { v = all[i]; break; } }
     var path = vpath(req.path), secs = Math.max(0, Math.min(4 * 3600, Math.round(Number(req.secs) || 0))), ev = VISIT_EV.indexOf(req.ev) >= 0 ? req.ev : '';
+    function who() { var mt = String(req.mt || ''); if (!/^[A-Za-z0-9_\-]{16,128}$/.test(mt) || !hooks.memberByToken) return ''; try { return String(hooks.memberByToken(mt) || '').replace(/\D/g, ''); } catch (e) { return ''; } }
+    function dname() { return text(req.dn, 60).replace(/[^A-Za-z0-9 .·()\-]/g, ''); }
+    function mvSave(vv, ph) { // the member's own visit list
+      if (!ph) return; var mv = find('memvisits', 'id', vv.id);
+      var row = { phone: ph, last: vv.last || stamp(), pages: Number(vv.pages) || 1, secs: Number(vv.secs) || 0, paths: vv.paths || '[]' };
+      if (mv) db.set('memvisits', mv, row);
+      else { row.id = vv.id; row.day = vv.day; row.at = vv.at; row.where = String(vv.entry || '').indexOf('/app') === 0 ? 'Member app' : 'Website'; row.dev = vv.dev; row.dn = vv.dn || ''; row.ref = vv.ref || ''; db.add('memvisits', row); }
+    }
     if (!v) {
       for (i = all.length - 1; i >= 0 && i > all.length - 400 && !v; i--) if (all[i].id === sid) v = all[i]; // a visit that runs past midnight
     }
@@ -3277,15 +3288,18 @@ function deskCore(db, hooks) {
       var e0 = {}; if (ev) e0[ev] = 1;
       db.add('visits', { id: sid, day: t, at: stamp(), last: stamp(), vid: vid, isNew: req.first ? 'Yes' : '', pages: 1, secs: secs, entry: path, paths: JSON.stringify([path]), ref: ref,
         dev: ['mobile', 'tablet', 'desktop'].indexOf(req.dev) >= 0 ? req.dev : 'desktop', tz: /^[A-Za-z_\/\-+0-9]{3,40}$/.test(String(req.tz || '')) ? String(req.tz) : '', lang: text(req.lang, 8).replace(/[^A-Za-z\-]/g, ''),
-        member: req.member ? 'Yes' : '', ev: JSON.stringify(e0) });
+        member: req.member ? 'Yes' : '', ev: JSON.stringify(e0), dn: dname() });
+      if (req.member) { var ph0 = who(), nv = ph0 ? find('visits', 'id', sid) : null; if (nv) { db.set('visits', nv, { mphone: ph0 }); nv.mphone = ph0; mvSave(nv, ph0); } }
       return {};
     }
     var patch = { last: stamp() };
     if (secs > Number(v.secs || 0)) patch.secs = secs;
     if (req.member && !yes(v.member)) patch.member = 'Yes';
+    if (req.member && !v.mphone) { var ph1 = who(); if (ph1) patch.mphone = ph1; }
     if (req.page) { var ps = vjson(v.paths, []); if (ps.length < 40) { ps.push(path); patch.paths = JSON.stringify(ps); } patch.pages = (Number(v.pages) || 0) + 1; }
     if (ev) { var e1 = vjson(v.ev, {}); e1[ev] = Math.min(50, (e1[ev] || 0) + 1); patch.ev = JSON.stringify(e1); }
     db.set('visits', v, patch);
+    var mp = patch.mphone || v.mphone; if (mp) { var cur = {}; Object.keys(v).forEach(function (k) { cur[k] = v[k]; }); Object.keys(patch).forEach(function (k) { cur[k] = patch[k]; }); mvSave(cur, String(mp)); }
     return {};
   };
   /* Admin page, history and detail screens (Owner and Manager only):
@@ -3603,7 +3617,9 @@ function deskCore(db, hooks) {
       var ph = p10(req.phone); if (ph.length < 10) fail('bad_phone');
       var all = hooks.membersAll ? hooks.membersAll() : null, m = all ? all.list.filter(function (x) { return p10(x.phone) === ph; })[0] : null; if (!m) fail('not_found');
       var tx = []; if (hooks.memberHistory) try { tx = hooks.memberHistory(m.phone) || []; } catch (e) { tx = []; }
-      return { today: t, member: m, tx: tx,
+      var mvs = db.all('memvisits').filter(function (x) { return p10(x.phone) === ph; }).sort(function (a, b) { return String(a.at) < String(b.at) ? 1 : -1; })
+        .map(function (x) { return { at: x.at, last: x.last, where: x.where || 'Website', dev: x.dev || '', dn: x.dn || '', pages: Number(x.pages) || 0, secs: Number(x.secs) || 0, paths: vjson(x.paths, []), ref: x.ref || '' }; });
+      return { today: t, member: m, tx: tx, visits: mvs,
         bookings: db.all('bookings').filter(function (b) { return p10(b.phone) === ph; }).reverse().map(function (b) { return { id: b.id, status: b.status, source: b.source, rooms: b.rooms, roomType: b.roomType, checkin: b.checkin, checkout: b.checkout, nights: Number(b.nights) || 0, total: Number(b.total) || 0, advancePaid: Number(b.advancePaid) || 0, created: b.created }; }),
         stays: db.all('stays').filter(function (x) { return p10(x.phone) === ph; }).reverse().map(function (x) { return { id: x.id, room: x.room, checkin: x.checkin, checkout: x.checkout, nights: Number(x.nights) || 0, status: x.status, roomTotal: Number(x.roomTotal) || 0, extras: Number(x.extras) || 0, paid: Number(x.paid) || 0, bill: x.bill || '' }; }) };
     }
@@ -3676,6 +3692,8 @@ function deskCore(db, hooks) {
     bk.forEach(function (b) { var k = b.source || 'Other'; src[k] = (src[k] || 0) + 1; });
     var wk = walkIns().filter(function (w) { return w.created.slice(0, 10) >= from30; }); if (wk.length) src['Walk-in'] = (src['Walk-in'] || 0) + wk.length;
     var members = null; if (hooks.membersAll) try { members = hooks.membersAll(); } catch (e) { members = null; }
+    if (members && members.list) { var vc = {}; db.all('memvisits').forEach(function (x) { var k = String(x.phone).replace(/\D/g, '').slice(-10), o = vc[k] = vc[k] || { n: 0, last: '' }; o.n++; if (String(x.last || x.at) > o.last) o.last = String(x.last || x.at); });
+      members.list.forEach(function (x) { var o = vc[String(x.phone).replace(/\D/g, '').slice(-10)]; x.visits = o ? o.n : 0; x.lastVisit = o ? o.last : ''; }); }
     return { today: t, now: now, live: live.length, liveList: live.slice(0, 12),
       day: pack(days[89]), yesterday: pack(days[88]), week: pack(d7), month: pack(d30), prevWeek: pack(p7), prevMonth: pack(p30),
       days: days.map(function (x) { return { d: x.d, visits: x.visits, visitors: x.visitors, pages: x.pages, secs: x.secs }; }),
@@ -4664,6 +4682,7 @@ function deskHandle_(req) {
     hash: typeof hash_ === 'function' ? hash_ : null,
     memberHistory: typeof history_ === 'function' ? function (ph) { return history_(String(ph), 300); } : null,
     memberTxAll: typeof history_ === 'function' ? function () { return history_(null, 200000); } : null,
+    memberByToken: typeof sessionGet_ === 'function' ? function (tk) { return sessionGet_(tk, 'member'); } : null,
     onStayChange: typeof memberStayAdjust_ === 'function' ? memberStayAdjust_ : null,
     onCheckoutUndo: typeof memberCheckoutUndo_ === 'function' ? memberCheckoutUndo_ : null,
     newId: function () { return Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '').slice(0, 8); },

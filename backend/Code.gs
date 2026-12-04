@@ -13,7 +13,7 @@
 
 var TABS = {
   members: ['Phone', 'Name', 'Email', 'City', 'Date of birth', 'Joined', 'Points', 'Lifetime points', 'Status', 'Notes',
-    'Password (hashed)', 'Tier', 'Platinum Plus until', 'Nights (last 2 years)', 'Lifetime nights'],
+    'Password (hashed)', 'Tier', 'Platinum Plus until', 'Nights (last 2 years)', 'Lifetime nights', 'Joined from'],
   tx: ['Date', 'Phone', 'Name', 'Type', 'Amount (₹)', 'Points', 'Balance after', 'Note', 'By'],
   otps: ['Phone', 'Hash', 'Purpose', 'Expires', 'Attempts', 'Payload'],
   sessions: ['Token', 'Phone', 'Role', 'Expires'],
@@ -428,6 +428,7 @@ function membersAdmin_() {
     var j = r[5] ? new Date(r[5]) : null;
     var db0 = r[4] instanceof Date ? Utilities.formatDate(r[4], 'Asia/Kolkata', 'yyyy-MM-dd') : String(r[4] || '').replace(/^'/, '');
     list.push({ phone: ph, name: String(r[1] || ''), city: String(r[3] || ''), dob: db0, joined: j && !isNaN(j) ? Utilities.formatDate(j, 'Asia/Kolkata', 'yyyy-MM-dd') : '',
+      joinedAt: j && !isNaN(j) ? Utilities.formatDate(j, 'Asia/Kolkata', 'yyyy-MM-dd HH:mm') : '', joinedFrom: String(r[15] || ''), emailAddr: String(r[2] || ''),
       points: num_(r[6], 0), lifetime: num_(r[7], 0), status: String(r[8] || 'Active'), tier: String(r[11] || 'Silver'), nights2y: num_(r[13], 0), nightsAll: num_(r[14], 0), hasPassword: !!r[10], email: !!r[2] });
   });
   return { list: list, recent: history_(null, 15) };
@@ -512,7 +513,8 @@ function createMember_(d, by) {
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('invalid_email');
   var ms = sheet_('members');
   if (d.password != null && d.password !== '') pwMake_(d.password); // validate before saving anything
-  ms.appendRow(["'" + phone, name, email, clean_(d.city, 80), clean_(d.dob, 20), new Date(), 0, 0, 'Active', clean_(d.note, 200), '', 'Silver', '', 0, 0]);
+  var jd = clean_(d.jdev, 60).replace(/[^A-Za-z0-9 .·()\-]/g, '');
+  ms.appendRow(["'" + phone, name, email, clean_(d.city, 80), clean_(d.dob, 20), new Date(), 0, 0, 'Active', clean_(d.note, 200), '', 'Silver', '', 0, 0, (by || 'Website') + (jd ? ' · ' + jd : '')]);
   var m = findMember_(phone);
   if (d.password) pwSet_(m, d.password);
   var s = settings_(), wp = num_(s.WELCOME_POINTS, 100);

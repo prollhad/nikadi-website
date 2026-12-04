@@ -128,3 +128,37 @@ function nkWa(text) { return "https://wa.me/" + NIKADI.phone + "?text=" + encode
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
 }
+
+/* The owner's admin page keeps a history of each member's visits (owner, 4 Dec 2026): one visit each time the app is opened
+   while signed in, with the time spent and the device. Same visit counter as the website. */
+function nkDevName() {
+  var u = navigator.userAgent || '';
+  var t = /iPad|Tablet/.test(u) ? 'Tablet' : /Mobi|Android|iPhone/.test(u) ? 'Phone' : 'Computer';
+  var os = /Android/.test(u) ? 'Android' : /iPad/.test(u) ? 'iPad' : /iPhone|iPod/.test(u) ? 'iPhone' : /Windows/.test(u) ? 'Windows' : /Mac OS X/.test(u) ? 'Mac' : /CrOS/.test(u) ? 'Chromebook' : /Linux/.test(u) ? 'Linux' : '';
+  var br = /Edg\//.test(u) ? 'Edge' : /SamsungBrowser/.test(u) ? 'Samsung Internet' : /OPR\//.test(u) ? 'Opera' : /CriOS|Chrome\//.test(u) ? 'Chrome' : /FxiOS|Firefox\//.test(u) ? 'Firefox' : /Safari\//.test(u) ? 'Safari' : '';
+  return [t, os, br].filter(Boolean).join(' · ');
+}
+var nkVisitOn = false;
+function nkAppVisit() {
+  try {
+    if (nkVisitOn || !/(^|\.)nikadiguesthouse\.com$/.test(location.hostname) || /[?&](demo|guest)=1/.test(location.search) || navigator.webdriver) return;
+    var LS = localStorage, SS = sessionStorage;
+    if (LS.getItem('nk_notrack') || LS.getItem('nk-staff-token')) return;
+    nkVisitOn = true;
+    function rid() { var a = 'abcdefghijklmnopqrstuvwxyz0123456789', o = ''; for (var i = 0; i < 16; i++) o += a.charAt(Math.random() * 36 | 0); return o; }
+    var first = false, vid = LS.getItem('nk_vid'); if (!/^[a-z0-9]{16}$/.test(vid || '')) { vid = rid(); first = true; LS.setItem('nk_vid', vid); }
+    var sid = SS.getItem('nk_app_sid'), fresh = !sid || Date.now() - Number(SS.getItem('nk_app_sat') || 0) > 18e5; if (fresh) { sid = rid(); SS.setItem('nk_app_sid', sid); SS.setItem('nk_app_ss', '0'); }
+    var secs = Number(SS.getItem('nk_app_ss')) || 0, sent = -1, u = navigator.userAgent || '', W = Math.min(screen.width || 9999, innerWidth || 9999);
+    function send(x) {
+      var t = LS.getItem('nk_token'); if (!t) return;
+      var b = { action: 'deskSiteHit', sid: sid, vid: vid, path: '/app/', secs: Math.round(secs), member: true, mt: t }; for (var k in x) b[k] = x[k];
+      sent = secs; SS.setItem('nk_app_sat', String(Date.now()));
+      var j = JSON.stringify(b); try { if (navigator.sendBeacon && navigator.sendBeacon(NIKADI_EDGE_URL, j)) return; } catch (e) {} try { fetch(NIKADI_EDGE_URL, { method: 'POST', body: j, keepalive: true }).catch(function () {}); } catch (e) {}
+    }
+    if (fresh) send({ first: first, ref: '', dev: /iPad|Tablet/i.test(u) || (W >= 700 && W < 1100 && 'ontouchstart' in window) ? 'tablet' : /Mobi|Android|iPhone/i.test(u) || W < 700 ? 'mobile' : 'desktop',
+      tz: (function () { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } })(), lang: navigator.language || '', dn: nkDevName().replace(/^(Phone|Tablet|Computer) · /, '') });
+    setInterval(function () { if (document.hidden || secs > 7200) return; secs += 5; SS.setItem('nk_app_ss', String(secs)); if (secs === 15 || secs === 45 || (secs > 45 && (secs - 45) % 60 === 0)) send({}); }, 5000);
+    function bye() { if (secs !== sent) send({}); }
+    document.addEventListener('visibilitychange', function () { if (document.hidden) bye(); }); addEventListener('pagehide', bye);
+  } catch (e) {}
+}

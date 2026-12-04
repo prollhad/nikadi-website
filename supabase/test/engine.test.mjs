@@ -277,6 +277,18 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
   console.log('history', no.error, days.days.length, JSON.stringify(days.days[0]), '| day', day.visits.length, JSON.stringify(day.visits[day.visits.length - 1].paths), JSON.stringify(day.sum.pages_), '| range', rng.visits, JSON.stringify(rng.refs), JSON.stringify(rng.zones), '| bookings', bk.month, bk.list.length, JSON.stringify(bk.months), '| member', mem.error);
   if (no.ok || !days.ok || days.days[0].visits !== 2 || day.visits.length !== 2 || rng.visits !== 2 || !bk.ok || mem.ok) throw new Error('admin history broken');
 }
+{ // a signed-in member's visits are kept per member; join records when and from where
+  const j = await call('join', { name: 'Visit Tester', phone: '9123400077', city: 'Puri', email: 'v@t.in', password: 'secret123', dob: '1992-03-04', jdev: 'Phone · Android · Chrome<b>' });
+  await call('deskSiteHit', { sid: 'mmmmmmmmmmmm', vid: 'vvvvvvvvvvv3', path: '/index.html', dev: 'mobile', dn: 'Android · Chrome', first: true, member: true, mt: j.token });
+  await call('deskSiteHit', { sid: 'mmmmmmmmmmmm', vid: 'vvvvvvvvvvv3', path: '/temple', page: true, secs: 70, member: true, mt: j.token });
+  await call('deskSiteHit', { sid: 'nnnnnnnnnnnn', vid: 'vvvvvvvvvvv3', path: '/app/', dev: 'mobile', member: true, mt: j.token, secs: 20 });
+  await call('deskSiteHit', { sid: 'oooooooooooo', vid: 'vvvvvvvvvvv4', path: '/', dev: 'desktop', member: true, mt: 'fakefakefakefakefakefake' });
+  const st = await call('deskSiteStats', { token: tok }), me = st.members.list.find(x => x.phone === '9123400077');
+  const h = await call('deskSiteHistory', { token: tok, what: 'member', phone: '9123400077' });
+  console.log('member visits', me && [me.visits, me.lastVisit, me.emailAddr, me.joinedAt, me.joinedFrom].join(' | '), '| history', JSON.stringify(h.visits));
+  if (!me || me.visits !== 2 || me.emailAddr !== 'v@t.in' || !/^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(me.joinedAt) || me.joinedFrom !== 'Website · Phone · Android · Chromeb' || h.visits.length !== 2
+    || h.visits.find(v => v.where === 'Website').pages !== 2 || h.visits.find(v => v.where === 'Website').secs !== 70 || !h.visits.find(v => v.where === 'Member app')) throw new Error('member visits broken');
+}
 { // walk-ins show with the bookings in admin
   const bk = await call('deskSiteHistory', { token: tok, what: 'bookings' }), st = await call('deskSiteStats', { token: tok });
   const w = bk.list.filter(x => x.walkin);
