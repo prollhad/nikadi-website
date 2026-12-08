@@ -1817,14 +1817,15 @@
   }
 
   /* late check-out steps: 10 AM ₹500 · 11 AM ₹1,000 · 12 noon ₹1,500 · after 12 noon the full room price */
-  function lateTiers(rate) { return (S.st.lateOut || []).concat(Number(rate) > 0 ? [{ label: 'After 12', price: Number(rate), full: true }] : []); }
+  /* owner, 8 Dec 2026: ₹500 till 10 AM · ₹1,000 till 11 AM · ₹1,500 till 12 noon · full day (room price) till 9 AM next day; the amount can always be typed in */
+  function lateTiers(rate) { return (S.st.lateOut || []).map(function (x) { return { label: 'Till ' + x.label, note: 'Till ' + x.label, price: x.price }; }).concat(Number(rate) > 0 ? [{ label: 'Full day', note: 'Full day · till 9 AM next day · full room price', price: Number(rate), full: true }] : []); }
   function openEditCharge(c, s, parentBody) {
     var body = openSheet(c.item + ' · Room ' + s.room);
     var tiers = c.item === 'Late checkout' && S.st.lateOut ? lateTiers(s.rate) : null;
     var ask = rcp() && !(c.deskEdit && s.status === 'In house'); // late check-out and fines: reception sets what was actually paid // the automatic late check-out line can be changed without approval
     body.innerHTML = '<p class="small">Added ' + esc(tShort(c.at)) + ' by ' + esc(c.by) + (c.note ? ' · ' + esc(c.note) : '') + '</p>' +
       (tiers ? '<div class="field"><span>Late check-out till</span><div class="seg" id="f-tier">' + tiers.map(function (x) {
-        return '<button type="button" data-p="' + x.price + '" aria-pressed="' + (!c.free && Number(c.price) === x.price) + '">' + esc(x.label) + '<br>' + (x.full ? 'Full room ' : '') + inr(x.price) + '</button>';
+        return '<button type="button" data-p="' + x.price + '" data-n="' + esc(x.note) + '" aria-pressed="' + (!c.free && Number(c.price) === x.price) + '">' + esc(x.label) + '<br>' + inr(x.price) + (x.full ? '<br><small>till 9 AM next day</small>' : '') + '</button>';
       }).join('') + '</div><span class="small">Or type any amount below. Use “Remove from bill” if the guest left on time.</span></div>' : '') +
       '<div class="field"><span>Quantity</span>' + stepper('f-q', c.qty, 1, 50) + '</div>' +
       field('Price each (₹)', '<input class="input" id="f-p" inputmode="numeric" value="' + (c.free ? 0 : c.price) + '">') +
@@ -1886,8 +1887,8 @@
       if (S.addItem !== 'Late checkout') { lb.innerHTML = ''; return; }
       var t = lateTiers(rate);
       lb.innerHTML = '<div class="field"><span class="label">Late check-out till</span><div class="seg" id="tier">' + t.map(function (x, i) {
-        return '<button type="button" data-p="' + x.price + '" data-n="' + esc(x.full ? 'After 12 noon · full room price' : 'Till ' + x.label) + '" aria-pressed="' + (i === 0) + '">' + esc(x.label) + '<br>' + (x.full ? 'Full room ' : '') + inr(x.price) + '</button>';
-      }).join('') + '</div>' + (rate ? '' : '<span class="small">Choose the room to see its full room price.</span>') + '</div>';
+        return '<button type="button" data-p="' + x.price + '" data-n="' + esc(x.note) + '" aria-pressed="' + (i === 0) + '">' + esc(x.label) + '<br>' + inr(x.price) + (x.full ? '<br><small>till 9 AM next day</small>' : '') + '</button>';
+      }).join('') + '</div><span class="small">' + (rate ? '' : 'Choose the room to see its full-day price. ') + 'You can change the amount below before adding.</span></div>';
       p.value = t[0].price;
       $('#tier', v).onclick = function (e) { var b = e.target.closest('button'); if (!b) return; $$('#tier button', v).forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); p.value = b.dataset.p; };
     }

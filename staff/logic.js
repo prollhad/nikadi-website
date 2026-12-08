@@ -1613,7 +1613,7 @@ function deskCore(db, hooks) {
       tot = money(req.total); if (isNaN(tot)) fail('invalid_amount'); price = Math.round(tot / qty * 100) / 100;
     }
     var note = text(req.note, 120);
-    if (open && price !== Number(it.price) && !free && !(it.item === DESK_LATE_ITEM && /^(Till |After 12)/.test(note))) note = text((note ? note + ' · ' : '') + 'Price changed from ₹' + it.price, 160);
+    if (open && price !== Number(it.price) && !free && !(it.item === DESK_LATE_ITEM && /^(Till |After 12|Full day)/.test(note))) note = text((note ? note + ' · ' : '') + 'Price changed from ₹' + it.price, 160);
     var c = db.add('charges', { id: id('C'), at: stamp(), stay: s.id, room: r.room, item: it.item, qty: qty, price: free ? 0 : price,
       total: free ? 0 : tot != null ? tot : price * qty, free: free ? 'Yes' : 'No', note: note, by: me.name, removed: '' });
     moveStock(it, -qty, free ? 'Free to room' : (req.id ? 'Added to bill after check-out' : 'Charged to room'), r.room, me.name);
