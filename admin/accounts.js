@@ -140,7 +140,7 @@
       var t = R.tot;
       h += '<div class="sec"><div><p class="kick">' + nice(P[0]) + ' to ' + nice(P[1]) + '</p><h2>Figures for this period</h2></div></div>' +
         '<div class="card"><div class="ch"><h2>Files for your CA</h2><span class="small">each file opens on screen first; you download it only if it looks right</span></div><div style="display:flex;gap:8px;flex-wrap:wrap">' +
-        '<button class="btn btn-gold" type="button" id="acPdf">See the full PDF report</button><button class="btn" type="button" data-csv="sales">Sales register (Excel)</button><button class="btn" type="button" data-csv="hsn">GST summary by HSN (Excel)</button><button class="btn" type="button" data-csv="receipts">Money received (Excel)</button><button class="btn" type="button" data-csv="expenses">Expenses (Excel)</button><button class="btn" type="button" data-csv="commission">Commission (Excel)</button><button class="btn" type="button" id="acAll">See all files together</button></div>' +
+        '<button class="btn btn-gold" type="button" id="acPdf">See the full PDF report</button><button class="btn" type="button" data-csv="sales">Sales register (Excel)</button><button class="btn" type="button" data-csv="hsn">GST summary by HSN (Excel)</button><button class="btn" type="button" data-csv="receipts">Money received (Excel)</button><button class="btn" type="button" data-csv="expenses">Expenses (Excel)</button><button class="btn" type="button" data-csv="commission">Commission (Excel)</button><button class="btn" type="button" data-csv="cash">Cash book (Excel)</button><button class="btn" type="button" data-csv="digital">UPI, card &amp; bank book (Excel)</button><button class="btn" type="button" id="acAll">See all files together</button></div>' +
         '<p class="small" style="margin-top:10px">The Excel files are CSV files: they open in Excel, Google Sheets and Tally imports. Send them by WhatsApp or email from your downloads.</p></div>' +
         '<div class="tiles">' + tile('Sales (invoice value)', rs(t.total), t.n + ' invoices') + tile('Taxable value', rs(t.taxable), 'before GST') + tile('GST collected', rs(t.gst), 'CGST ' + rs(t.cgst) + ' · SGST ' + rs(t.sgst)) + tile('Money received', rs(R.rec.in), R.rec.out ? 'refunded ' + rs(R.rec.out) : 'no refunds') + tile('Expenses', rs(R.ex.total), R.r.expenses.length + ' entries') + tile('Commission paid', rs(R.com), R.r.commissions.length + ' entries') + '</div>' +
         '<div class="card"><div class="ch"><h2>GST on sales, by HSN / SAC</h2><span class="small">for GSTR-1 and GSTR-3B</span></div>' + (R.hsn.length ? tbl([['HSN / SAC'], ['GST rate', 1], ['Taxable value', 1], ['CGST', 1], ['SGST', 1], ['Total GST', 1], ['Invoice value', 1]],
@@ -159,7 +159,7 @@
     if (R && !busy) {
       document.getElementById('acPdf').onclick = function () { var b = this; b.disabled = true; b.textContent = 'Making the PDF…'; pdf().then(function (f) { b.disabled = false; b.textContent = 'See the full PDF report'; preview([f]); }, function (er) { b.disabled = false; b.textContent = 'Could not make the PDF. Try again'; console.error(er); }); };
       [].forEach.call(C.app.querySelectorAll('[data-csv]'), function (b) { b.onclick = function () { signLoad().then(function () { preview([csv(b.dataset.csv)]); }); }; });
-      document.getElementById('acAll').onclick = function () { var b = this; b.disabled = true; pdf().then(function (f) { b.disabled = false; preview([f].concat(['sales', 'hsn', 'receipts', 'expenses', 'commission'].map(csv))); }, function () { b.disabled = false; }); };
+      document.getElementById('acAll').onclick = function () { var b = this; b.disabled = true; pdf().then(function (f) { b.disabled = false; preview([f].concat(['sales', 'hsn', 'receipts', 'expenses', 'commission', 'cash', 'digital'].map(csv))); }, function () { b.disabled = false; }); };
     }
   }
   function load(a, b) { P = [a, b]; R = null; busy = true; draw();
@@ -183,6 +183,17 @@
     else if (kind === 'expenses') { name = 'Expenses'; head = ['Expense no.', 'Date', 'Group', 'Category', 'What was bought or paid for', 'Qty', 'Amount', 'Paid by', 'Transaction no.', 'Shop or payee', 'Supplier GSTIN', 'Supplier bill no.', 'Taxable value', 'CGST', 'SGST', 'IGST', 'GST details', 'Bill photo on file', 'Note'];
       rows = R.r.expenses.map(function (x) { var g = x.cgst + x.sgst + x.igst > 0 || x.gstin; return [x.id, x.date, x.group, x.category, x.item, x.qty, x.amount.toFixed(2), x.method, x.ref, x.shop, x.gstin, x.billNo, g ? x.taxable.toFixed(2) : '', g ? x.cgst.toFixed(2) : '', g ? x.sgst.toFixed(2) : '', g ? x.igst.toFixed(2) : '', x.gstBy, x.hasBill ? 'Yes' : 'No', x.note]; })
         .concat(R.r.laundry.map(function (x) { return ['', x.date, 'Laundry', 'Laundry bill', 'Laundry', '', x.total.toFixed(2), '', '', '', '', '', '', '', '', '', '', '', (x.paid ? 'Paid. ' : 'Not marked paid. ') + x.note]; })); }
+    else if (kind === 'cash' || kind === 'digital') { // owner, 8 Dec 2026: a separate report for cash and for UPI / card (and bank transfer)
+      var isCash = kind === 'cash', mine = function (m) { return isCash ? m === 'Cash' : !!m && m !== 'Cash'; }, L = [];
+      name = isCash ? 'Cash-book' : 'UPI-card-and-bank-book';
+      head = ['Date and time', 'Money in', 'Money out', 'Mode', 'What', 'Details', 'Reference no.', 'Note'];
+      R.r.payments.forEach(function (p) { if (!mine(p.method)) return; L.push([p.at, p.amount > 0 ? p.amount : 0, p.amount < 0 ? -p.amount : 0, p.method, p.amount < 0 ? 'Refund to guest' : 'Received from guest', [p.guest, p.room ? 'Room ' + p.room : '', p.booking].filter(Boolean).join(' · '), p.ref, p.note]); });
+      R.r.expenses.forEach(function (x) { if (!mine(x.method)) return; L.push([x.date, 0, x.amount, x.method, 'Expense · ' + x.category, [x.item, x.shop].filter(Boolean).join(' · '), x.ref, '']); });
+      R.r.commissions.forEach(function (x) { if (!mine(x.method)) return; L.push([x.date, 0, x.amount, x.method, 'Commission', [x.name, x.guest].filter(Boolean).join(' · '), x.ref, x.note]); });
+      L.sort(function (a, b) { return String(a[0]) < String(b[0]) ? -1 : String(a[0]) > String(b[0]) ? 1 : 0; });
+      var tin = 0, tout = 0; L.forEach(function (l) { tin += l[1]; tout += l[2]; });
+      rows = L.map(function (l) { return [l[0], l[1] ? l[1].toFixed(2) : '', l[2] ? l[2].toFixed(2) : '', l[3], l[4], l[5], l[6], l[7]]; })
+        .concat([[], ['Total', tin.toFixed(2), tout.toFixed(2), '', 'Net (in − out): ' + (tin - tout).toFixed(2), isCash ? 'Cash only' : 'UPI, card and bank transfer', '', '']]); }
     else { name = 'Commission'; head = ['Date', 'Name', 'Driver or broker', 'Phone', 'Vehicle no.', 'For guest', 'Room / booking', 'Amount', 'Paid by', 'Transaction no.', 'Note'];
       rows = R.r.commissions.map(function (x) { return [x.date, x.name, x.type, x.phone, x.vehicle, x.guest, x.room, x.amount.toFixed(2), x.method, x.ref, x.note]; }); }
     return { name: fname(name, 'csv'), kind: 'csv', label: name.replace(/-/g, ' '), head: head, rows: rows, note: sentLine(), blob: new Blob([csvText(head, rows.concat([[], [sentLine()]]))], { type: 'text/csv;charset=utf-8' }) };
