@@ -1413,6 +1413,7 @@ function deskCore(db, hooks) {
       var o = { item: i.item, track: yes(i.track), stock: i.stock, low: i.low, sell: sellable(i) };
       o.daily = df ? df.qty : 0;
       if (mgr) o.price = i.price;
+      o.charged = Number(i.price) > 0; // staff don't see prices, but must know what goes on the bill (owner, 8 Dec 2026)
       return o;
     });
     var bks = db.all('bookings');

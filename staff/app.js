@@ -1817,7 +1817,7 @@
         return '<button type="button" data-room="' + r.room + '" aria-pressed="' + (r.room === S.addRoom) + '">' + r.room + '<small>' + esc(r.stay.guest.split(' ')[0]) + '</small></button>';
       }).join('') + '</div></div>' : '<div class="empty">No guests are staying right now.</div>') +
       '<div class="field"><span class="label">2 · Item</span><div class="items" id="items">' + items.map(function (i) {
-        var zero = !Number(i.price), sub = zero ? 'Not on the bill' : mgr() ? inr(i.price) : '';
+        var zero = i.charged != null ? !i.charged : !Number(i.price), sub = zero ? 'Not on the bill' : mgr() ? inr(i.price) : '';
         if (i.track) sub += (sub ? ' · ' : '') + i.stock + ' in stock';
         return '<button type="button" data-item="' + esc(i.item) + '" aria-pressed="' + (i.item === S.addItem) + '"><b>' + esc(i.item) + (zero ? freeTag() : '') + '</b><span>' + esc(sub || 'Tap to choose') + '</span></button>';
       }).join('') + '</div></div>' +
@@ -1853,7 +1853,7 @@
       if (!S.addRoom) { err.textContent = 'Choose the room first.'; return; }
       var it0 = items.filter(function (i) { return i.item === S.addItem; })[0];
       var tb = $('#tier button[aria-pressed="true"]', v), nt = $('#note', v).value.trim();
-      var d = { room: S.addRoom, item: S.addItem, qty: Number($('#q', v).textContent), free: $('#free', v).checked || !!(it0 && !Number(it0.price)), note: tb ? tb.dataset.n + (nt ? ' · ' + nt : '') : nt };
+      var d = { room: S.addRoom, item: S.addItem, qty: Number($('#q', v).textContent), free: $('#free', v).checked || !!(it0 && (it0.charged != null ? !it0.charged : !Number(it0.price))), note: tb ? tb.dataset.n + (nt ? ' · ' + nt : '') : nt };
       if (canPrice()) d.price = $('#price', v).value.replace(/\D/g, '');
       submit(this, err, 'deskCharge', d, function (r) {
         vibrate();
