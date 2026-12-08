@@ -639,13 +639,8 @@ function hash_(s) {
   return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
 }
 function token_() { return Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, ''); }
-/* "chandramukhi paul" → "Chandramukhi Paul"; mixed-case words stay as typed (owner, 8 Dec 2026) */
-function nameCase_(s) {
-  return String(s || '').replace(/\s+/g, ' ').replace(/[A-Za-z][A-Za-z']*/g, function (w) {
-    if (w !== w.toLowerCase() && w !== w.toUpperCase()) return w;
-    return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase().replace(/'([a-z])/g, function (m, c) { return "'" + c.toUpperCase(); });
-  });
-}
+/* Names are saved in CAPITAL LETTERS: "chandramukhi paul" → "CHANDRAMUKHI PAUL" (owner, 8 Dec 2026) */
+function nameCase_(s) { return String(s || '').replace(/\s+/g, ' ').toUpperCase(); }
 function clean_(s, max) { return String(s == null ? '' : s).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max || 120); }
 function fmtDate_(d) { return Utilities.formatDate(new Date(d), 'Asia/Kolkata', 'd MMM yyyy, h:mm a'); }
 
@@ -2279,14 +2274,8 @@ function deskCore(db, hooks) {
   function isYmd(s) { return /^\d{4}-\d{2}-\d{2}$/.test(String(s || '')) && !isNaN(dayNum(s)); }
   function id(prefix) { return prefix + Date.now().toString(36).toUpperCase().slice(-5) + Math.random().toString(36).slice(2, 5).toUpperCase(); }
   function text(s, max) { return String(s == null ? '' : s).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max || 120); }
-  /* Names typed all small or ALL CAPS are tidied: "chandramukhi paul" → "Chandramukhi Paul" (owner, 8 Dec 2026).
-     Words already in mixed case (McDonald, DeSouza) are left as typed. */
-  function nameCase(s) {
-    return String(s || '').replace(/\s+/g, ' ').replace(/[A-Za-z][A-Za-z']*/g, function (w) {
-      if (w !== w.toLowerCase() && w !== w.toUpperCase()) return w;
-      return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase().replace(/'([a-z])/g, function (m, c) { return "'" + c.toUpperCase(); });
-    });
-  }
+  /* Guest names are saved in CAPITAL LETTERS: "chandramukhi paul" → "CHANDRAMUKHI PAUL" (owner, 8 Dec 2026) */
+  function nameCase(s) { return String(s || '').replace(/\s+/g, ' ').toUpperCase(); }
   function personName(s, max) { return nameCase(text(s, max)); }
   function money(v) { var n = Math.round(Number(v)); return isFinite(n) && n >= 0 && n <= 10000000 ? n : NaN; }
   function yes(v) { return String(v).toLowerCase() === 'yes'; }

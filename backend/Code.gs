@@ -253,13 +253,8 @@ function hash_(s) {
   return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
 }
 function token_() { return Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, ''); }
-/* "chandramukhi paul" → "Chandramukhi Paul"; mixed-case words stay as typed (owner, 8 Dec 2026) */
-function nameCase_(s) {
-  return String(s || '').replace(/\s+/g, ' ').replace(/[A-Za-z][A-Za-z']*/g, function (w) {
-    if (w !== w.toLowerCase() && w !== w.toUpperCase()) return w;
-    return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase().replace(/'([a-z])/g, function (m, c) { return "'" + c.toUpperCase(); });
-  });
-}
+/* Names are saved in CAPITAL LETTERS: "chandramukhi paul" → "CHANDRAMUKHI PAUL" (owner, 8 Dec 2026) */
+function nameCase_(s) { return String(s || '').replace(/\s+/g, ' ').toUpperCase(); }
 function clean_(s, max) { return String(s == null ? '' : s).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max || 120); }
 function fmtDate_(d) { return Utilities.formatDate(new Date(d), 'Asia/Kolkata', 'd MMM yyyy, h:mm a'); }
 
