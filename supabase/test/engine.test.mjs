@@ -273,9 +273,22 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
   const ps = await call('deskPermSave', { token: tok, role: 'Staff', on: ['rooms', 'housekeeping', 'add'] });
   const cal2 = await call('deskCalendar', { token: hl.token, days: 3 }), hs2 = await call('deskState', { token: hl.token });
   const room = hs2.rooms.find(r => r.stay), back = await call('deskPermSave', { token: tok, role: 'Staff', usual: true });
+  const sw = await call('deskRoleSwitch', { token: hl.token, to: 'Laundry' }), swBad = await call('deskRoleSwitch', { token: hl.token, to: 'Owner' }), hs3 = await call('deskState', { token: hl.token });
+  const swd = await call('deskRoleSwitch', { token: dl.token, to: 'Staff' });
+  console.log('role switch', sw.role, swBad.error, hs3.me.role, hs3.me.perm.join(','), swd.error);
+  if (sw.role !== 'Laundry' || swBad.error !== 'bad_role' || hs3.me.role !== 'Laundry' || hs3.me.perm.join() !== 'laundry' || swd.error !== 'not_allowed') throw new Error('role switch broken');
   console.log('perms', d.ok || d.error, h.ok || h.error, ds.me.role, ds.me.perm.length, hs.me.role, hs.me.perm.join(','), emp.error, rep.ok || rep.error, cal1.ok, pg.ok, bad.error, ps.ok, cal2.error, room && room.stay.guest, back.ok);
-  if (!d.ok || !h.ok || ds.me.role !== 'Director' || ds.me.perm.includes('employees') || hs.me.role !== 'Staff' || !hs.me.perm.includes('laundry') || hs.me.perm.includes('money')
+  if (!d.ok || !h.ok || ds.me.role !== 'Director' || ds.me.perm.includes('employees') || hs.me.role !== 'Staff' || hs.me.two.join() !== 'Staff,Laundry' || hs.me.perm.includes('money')
     || emp.error !== 'not_allowed' || !rep.ok || !cal1.ok || !pg.ok || bad.error !== 'not_allowed' || !ps.ok || cal2.error !== 'not_allowed' || (room && room.stay.guest !== '') || !back.ok) throw new Error('perms broken');
+}
+{ // expenses: owner sees all, others only their own
+  const rcp = await call('deskLogin', { pin: '2222' });
+  const mine = await call('deskExpenseSave', { token: rcp.token, category: 'Phenyl', amount: 55, method: 'Cash', item: 'Phenyl test' });
+  const own = await call('deskExpenseSave', { token: tok, category: 'Phenyl', amount: 77, method: 'Cash', item: 'Owner test' });
+  const lr = await call('deskExpenses', { token: rcp.token }), lo = await call('deskExpenses', { token: tok });
+  const peek = await call('deskExpensePhoto', { token: rcp.token, id: own.expense && own.expense.id });
+  console.log('expenses split', mine.ok || mine.error, own.ok || own.error, lr.list.map(e => e.item).join('|'), lo.list.length, peek.error);
+  if (!mine.ok || !own.ok || lr.list.some(e => e.item === 'Owner test') || !lr.list.some(e => e.item === 'Phenyl test') || !lo.list.some(e => e.item === 'Phenyl test') || !lo.list.some(e => e.item === 'Owner test') || peek.error !== 'not_found') throw new Error('expense split broken');
 }
 { // admin page login
   const h0 = await call('deskAdminHasLogin', {});

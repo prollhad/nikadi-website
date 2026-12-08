@@ -2193,7 +2193,8 @@ var DESK_SCHEMA = {
   linenlog: { sheet: 'Linen log', lazy: true, cols: [['at', 'Time', 't'], ['item', 'Item'], ['qty', 'Qty', 'n'], ['from', 'From'], ['to', 'To'], ['reason', 'Reason'], ['room', 'Room'], ['by', 'By']] },
   stocklog: { sheet: 'Stock log', cols: [['at', 'Date', 't'], ['item', 'Item'], ['change', 'Change', 'n'], ['left', 'Left', 'n'], ['reason', 'Reason'], ['room', 'Room'], ['by', 'By']] },
   staff: { sheet: 'Staff', cols: [['name', 'Name'], ['pin', 'PIN', 's'], ['role', 'Role'], ['active', 'Active'], ['role2', 'Second role']] },
-  sessions: { sheet: 'Staff sessions', hidden: true, cols: [['token', 'Token', 's'], ['name', 'Name'], ['role', 'Role'], ['expires', 'Expires', 't']] },
+  sessions: { sheet: 'Staff sessions', hidden: true, cols: [['token', 'Token', 's'], ['name', 'Name'], ['role', 'Role'], ['expires', 'Expires', 't'], ['as', 'Working as']] },
+  roleswitch: { sheet: 'Role switches', lazy: true, cols: [['at', 'When', 't'], ['name', 'Name'], ['from', 'From role'], ['to', 'To role']] },
   ownbills: { sheet: 'Owner bills (private)', lazy: true, hidden: true, cols: [['id', 'ID'], ['at', 'Saved at', 't'], ['by', 'Saved by'], ['no', 'Bill no.'], ['guest', 'Billed to'],
     ['total', 'Total (₹)', 'n'], ['data', 'Bill data (system)'], ['drive', 'Google Drive file (ID)', 's'], ['removed', 'Removed']] },
   attendance: { sheet: 'Staff attendance', lazy: true, cols: [['id', 'ID'], ['name', 'Name'], ['role', 'Role'], ['inAt', 'Logged in', 't'], ['inPlace', 'Log-in place'],
@@ -2271,7 +2272,7 @@ function deskCore(db, hooks) {
   var METHODS = ['Cash', 'UPI', 'Bank transfer', 'Card'];
   var FROM_ADV = 'From advance'; // internal: moves a booking advance onto a room bill at check-in (not new money)
   var ROLES = ['Owner', 'Director', 'Manager', 'Receptionist', 'Staff', 'Laundry']; // highest first: with two roles, the higher one leads
-  var LAUNDRY_OK = ['login', 'logout', 'state', 'presence', 'beat', 'laundry', 'laundryList', 'laundryReturn', 'laundryCancel']; // all the laundry team can use
+  var LAUNDRY_OK = ['login', 'logout', 'state', 'roleSwitch', 'presence', 'beat', 'laundry', 'laundryList', 'laundryReturn', 'laundryCancel']; // all the laundry team can use
   var curAction = '';
 
   function fail(code) { throw new Error(code); }
@@ -2411,8 +2412,9 @@ function deskCore(db, hooks) {
     var person = find('staff', 'name', s.name);
     if (!person || !yes(person.active) || person.role !== s.role) fail('not_logged_in');
     var me = { name: s.name, role: s.role, roles: [s.role] };
-    if (person.role2 && person.role2 !== person.role && ROLES.indexOf(person.role2) >= 0) { // two roles: the higher one leads, the pages of both add up
-      me.roles = [person.role, person.role2].sort(function (a, b) { return ROLES.indexOf(a) - ROLES.indexOf(b); }); me.role = me.roles[0];
+    if (person.role2 && person.role2 !== person.role && ROLES.indexOf(person.role2) >= 0) { // two roles: one at a time, switched in the app (owner, 8 Dec 2026)
+      var two = [person.role, person.role2].sort(function (a, b) { return ROLES.indexOf(a) - ROLES.indexOf(b); });
+      me.role = two.indexOf(s.as) >= 0 ? s.as : two[0]; me.roles = [me.role]; me.two = two; Object.defineProperty(me, '_sess', { value: s, enumerable: false });
     }
     if (curAction && AREA_OF[curAction] && !can(me, AREA_OF[curAction])) fail('not_allowed');
     if (me.role === 'Laundry' && curAction && LAUNDRY_OK.indexOf(curAction) < 0) fail('not_allowed');
@@ -3420,7 +3422,8 @@ function deskCore(db, hooks) {
       where = L.place;
     }
     var lead = person.role2 && ROLES.indexOf(person.role2) >= 0 && ROLES.indexOf(person.role2) < ROLES.indexOf(person.role) ? person.role2 : person.role;
-    return { token: token, me: { name: person.name, role: lead }, attendance: where };
+    var two = person.role2 && person.role2 !== person.role && ROLES.indexOf(person.role2) >= 0 ? [person.role, person.role2].sort(function (a, b) { return ROLES.indexOf(a) - ROLES.indexOf(b); }) : null;
+    return { token: token, me: two ? { name: person.name, role: lead, two: two } : { name: person.name, role: lead }, attendance: where };
   };
 
   api.logout = function (req) {
@@ -3931,17 +3934,20 @@ function deskCore(db, hooks) {
     return { id: e.id, date: e.date, group: e.group, category: e.category, item: e.item, qty: Number(e.qty || 0), amount: Number(e.amount || 0), method: e.method, ref: e.ref, shop: e.shop, note: e.note,
       photos: String(e.photos || '').split(',').filter(Boolean).length, stockItem: e.stockItem, stockQty: Number(e.stockQty || 0), by: e.by, at: e.at, edited: e.edited };
   }
+  /* The Owner sees every expense; everyone else sees only the expenses they entered (owner, 8 Dec 2026). */
+  function seeExp(me, e) { return me.role === 'Owner' || String(e.by || '') === me.name; }
   api.expenses = function (req) {
     var me = auth(req); needMgr(me);
-    var r = monthRange(req), list = db.all('expenses').filter(function (e) { return !e.removed && e.date >= r.from && e.date <= r.to; })
+    var r = monthRange(req), list = db.all('expenses').filter(function (e) { return !e.removed && e.date >= r.from && e.date <= r.to && seeExp(me, e); })
       .sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : (a.at < b.at ? 1 : -1); });
-    var shops = {}; db.all('expenses').forEach(function (e) { if (e.shop) shops[e.shop] = 1; });
+    var shops = {}; db.all('expenses').forEach(function (e) { if (e.shop && seeExp(me, e)) shops[e.shop] = 1; });
     return { month: r.month, list: list.map(expView), cats: DESK_EXPENSE_CATS, methods: METHODS, shops: Object.keys(shops).slice(0, 80),
       stockItems: db.all('items').filter(function (i) { return yes(i.active) && yes(i.track); }).map(function (i) { return i.item; }), canApprove: canApprove(me), me: me.name };
   };
   api.expenseSave = function (req) {
     var me = auth(req); needMgr(me);
     var old = req.id ? find('expenses', 'id', req.id) || fail('not_found') : null;
+    if (old && !seeExp(me, old)) fail('not_found');
     if (old && (old.removed || !canFix(me, old))) fail('not_allowed');
     var date = isYmd(req.date) ? req.date : today(); if (date > today()) fail('date_future');
     var info = catInfo(String(req.category || '')) || fail('category_required');
@@ -3968,7 +3974,7 @@ function deskCore(db, hooks) {
   };
   api.expenseRemove = function (req) {
     var me = auth(req); needMgr(me);
-    var e = find('expenses', 'id', req.id) || fail('not_found');
+    var e = find('expenses', 'id', req.id) || fail('not_found'); if (!seeExp(me, e)) fail('not_found');
     if (e.removed || !canFix(me, e)) fail('not_allowed');
     if (e.stockItem && Number(e.stockQty) > 0) { var it = find('items', 'item', e.stockItem); if (it) moveStock(it, -Number(e.stockQty), 'Expense removed', '', me.name); }
     db.set('expenses', e, { removed: stamp() + ' · ' + me.name });
@@ -3977,7 +3983,7 @@ function deskCore(db, hooks) {
   /* GST details from the supplier's bill (for input credit). Entered on the admin page: typed in, or read from the bill photo and then checked. Owner and Manager. */
   api.expenseGst = function (req) {
     var me = auth(req); if (!canApprove(me)) fail('not_allowed');
-    var e = find('expenses', 'id', req.id) || fail('not_found'); if (e.removed) fail('not_found');
+    var e = find('expenses', 'id', req.id) || fail('not_found'); if (e.removed || !seeExp(me, e)) fail('not_found');
     var g = String(req.gstin || '').toUpperCase().replace(/\s/g, ''); if (g && !/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z0-9]Z[A-Z0-9]$/.test(g)) fail('bad_gstin');
     function amt(v) { v = Math.round((Number(v) || 0) * 100) / 100; if (v < 0 || v > 1e8) fail('invalid_amount'); return v; }
     var p = { gstin: g, billNo: text(req.billNo, 40), taxable: amt(req.taxable), cgst: amt(req.cgst), sgst: amt(req.sgst), igst: amt(req.igst) };
@@ -3989,7 +3995,7 @@ function deskCore(db, hooks) {
   };
   api.expensePhoto = function (req) {
     var me = auth(req); needMgr(me);
-    var e = find('expenses', 'id', req.id) || fail('not_found');
+    var e = find('expenses', 'id', req.id) || fail('not_found'); if (!seeExp(me, e)) fail('not_found');
     var ids = String(e.photos || '').split(',').filter(Boolean);
     if (!hooks.getPhoto) fail('photos_unavailable');
     return { photos: ids.map(function (fid) { return { id: fid, data: hooks.getPhoto(fid) }; }) };
@@ -5003,6 +5009,13 @@ function deskCore(db, hooks) {
       }
     } else db.add('staff', { name: name, pin: pin, role: req.role, role2: role2, active: active });
     return api.team(req);
+  };
+  /* Someone with two roles works as one at a time; the switch is kept for this login and written in "Role switches". */
+  api.roleSwitch = function (req) {
+    var me = auth(req); if (!me.two) fail('not_allowed');
+    var to = String(req.to || ''); if (me.two.indexOf(to) < 0) fail('bad_role');
+    if (to !== me.role) { db.set('sessions', me._sess, { as: to }); db.add('roleswitch', { at: stamp(), name: me.name, from: me.role, to: to }); }
+    return { role: to };
   };
   /* Settings → Who can see what */
   api.permGet = function (req) {

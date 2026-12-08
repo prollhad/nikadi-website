@@ -342,19 +342,45 @@
     if (tab === 'calendar' || tab === 'bookings') loadExtra();
   }
 
+  /* Two roles: the role under the name is a button to switch (owner, 8 Dec 2026). */
+  function roleChip() {
+    if (!S.me || !S.me.two || S.me.two.length < 2) return esc(S.me ? S.me.role : '');
+    return '<button type="button" class="role-sw" data-role-sw>' + esc(S.me.role) + ' <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg></button>';
+  }
+  var ROLE_SUB = { Owner: 'Everything', Director: 'What the owner allows', Manager: 'Front desk and approvals', Receptionist: 'Front desk, bookings, bills', Staff: 'Rooms, cleaning, stock', Laundry: 'Bedding and towels' };
+  function openRoleSwitch() {
+    var body = openSheet('Work as'), pick = null;
+    function draw() {
+      body.innerHTML = '<div style="display:grid;gap:12px">' + S.me.two.map(function (r) {
+        var now = r === S.me.role;
+        return '<button type="button" class="rs-opt" data-r="' + esc(r) + '" aria-pressed="' + (r === pick) + '"' + (now ? ' disabled' : '') + '><span><b>' + esc(r) + '</b><small>' + esc(ROLE_SUB[r] || '') + '</small></span>' + (now ? '<span class="rs-now">Now</span>' : '<i></i>') + '</button>';
+      }).join('') + '<p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" type="button" id="go"' + (pick ? '' : ' disabled') + '>' + (pick ? 'Switch to ' + esc(pick) : 'Choose a role') + '</button>' +
+        (pick ? '<p class="small" style="text-align:center;margin:0">Tap once more to confirm</p>' : '') + '</div>';
+      $$('[data-r]', body).forEach(function (b) { b.onclick = function () { pick = b.dataset.r; draw(); }; });
+      $('#go', body).onclick = function () {
+        if (!pick) return;
+        submit(this, $('#err', body), 'deskRoleSwitch', { to: pick }, function (r) {
+          S.me.role = r.role; S.me.perm = null; nkStore(MK, JSON.stringify(S.me)); closeAllSheetsQuiet(); S.st = null; S.tab = 'rooms';
+          toast('Working as ' + r.role); start();
+        });
+      };
+    }
+    draw();
+  }
   function start() {
     document.onkeydown = null;
     setTimeout(function () { ping(true); }, 800); // app opened: Wi-Fi check-in
     if (!S.st) S.tab = S.me && S.me.role === 'Laundry' ? 'laundry' : mgr() ? (isDesk() && can('today') ? 'today' : 'rooms') : 'rooms';
     app.innerHTML = '<div class="app-frame">' +
       '<aside class="side" aria-label="Menu"><a class="brand brand-row" href="./"><img class="brand-logo" src="../img/brand/lockup-light.png" alt="Nikadi Guest House"><span>Staff</span></a>' + (demo ? '<p class="side-demo">Demo · sample data</p>' : '') +
-      '<nav id="side-nav"></nav><div class="side-me"><div class="chip-me"><b>' + esc(S.me.name) + '</b>' + esc(S.me.role) + '</div><button class="iconbtn" id="help2" type="button">Help</button><button class="iconbtn" id="out2" type="button">Log out</button></div></aside>' +
+      '<nav id="side-nav"></nav><div class="side-me"><div class="chip-me"><b>' + esc(S.me.name) + '</b>' + roleChip() + '</div><button class="iconbtn" id="help2" type="button">Help</button><button class="iconbtn" id="out2" type="button">Log out</button></div></aside>' +
       '<div class="shell">' + (demo ? '<div class="demo-flag">Demo mode · sample data on this device only</div>' : '') + (typeof NIKADI_TEST_DB !== 'undefined' && NIKADI_TEST_DB ? '<div class="demo-flag test-db">Test copy on the new fast server · changes here are NOT real · open with ?api=old to go back</div>' : '') +
-      '<header class="bar pad"><a class="brand brand-row" href="./"><img class="brand-logo" src="../img/brand/lockup-light.png" alt="Nikadi Guest House"><span>Staff</span></a><div class="who"><div class="chip-me"><b>' + esc(S.me.name) + '</b>' + esc(S.me.role) + '</div>' +
+      '<header class="bar pad"><a class="brand brand-row" href="./"><img class="brand-logo" src="../img/brand/lockup-light.png" alt="Nikadi Guest House"><span>Staff</span></a><div class="who"><div class="chip-me"><b>' + esc(S.me.name) + '</b>' + roleChip() + '</div>' +
       '<button class="iconbtn" id="help1" type="button">Help</button><button class="iconbtn" id="out" type="button">Log out</button></div></header>' +
       '<main class="pad view" id="view"><div class="loading">Loading…</div></main>' +
       '<nav class="tabs" id="tabs" role="tablist"></nav></div></div>';
     $('#out').onclick = $('#out2').onclick = function () { logout(false); };
+    $$('[data-role-sw]').forEach(function (b) { b.onclick = openRoleSwitch; });
     $('#help1').onclick = $('#help2').onclick = function () { go('help'); };
     nav();
     refresh();
@@ -3670,7 +3696,7 @@
     function draw() {
       var on = D.roles[role].on;
       body.innerHTML = '<div style="display:grid;gap:16px"><div class="seg" id="pr">' + Object.keys(LBL).map(function (k) { return '<button type="button" data-r="' + k + '" aria-pressed="' + (k === role) + '">' + LBL[k] + '</button>'; }).join('') + '</div>' +
-        '<p class="small" style="margin:0">Choose what <b>' + esc(role === 'Staff' ? 'Staff (housekeeping)' : role) + '</b> can open in the staff app. Switch something off and it disappears for them; the server also refuses it. You, the Owner, always see everything, and only you can open Settings. Someone with two roles gets the pages of both.</p>' +
+        '<p class="small" style="margin:0">Choose what <b>' + esc(role === 'Staff' ? 'Staff (housekeeping)' : role) + '</b> can open in the staff app. Switch something off and it disappears for them; the server also refuses it. You, the Owner, always see everything, and only you can open Settings. Someone with two roles works as one at a time and switches in the app.</p>' +
         G.map(function (g) { return '<div style="display:grid;gap:8px"><span class="label" style="text-transform:uppercase;letter-spacing:.14em">' + g[0] + '</span>' + g[1].map(function (a) {
           return '<label class="toggle"' + (a[3] ? ' style="margin-left:22px"' : '') + '><span><b style="font-weight:500">' + (a[3] ? '↳ ' : '') + esc(a[1]) + '</b>' + (a[2] ? '<br><span class="small">' + esc(a[2]) + '</span>' : '') + '</span><input type="checkbox" data-a="' + a[0] + '"' + (on.indexOf(a[0]) >= 0 ? ' checked' : '') + '></label>';
         }).join('') + '</div>'; }).join('') +
@@ -3702,7 +3728,7 @@
       b2.innerHTML = field('Name', '<input class="input" id="t-name" maxlength="40" value="' + esc(p ? p.name : '') + '">', true) +
         field('PIN (6 digits for Owner and Manager, 4 to 6 for others)', '<input class="input" id="t-pin" inputmode="numeric" maxlength="6" value="' + esc(p ? p.pin : '') + '">', true) +
         '<div class="field"><span>Role</span>' + seg('role', ['Owner', 'Director', 'Manager', 'Receptionist', 'Staff', 'Laundry'], p ? p.role : 'Staff') + '</div>' +
-          '<div class="field"><span>Second role (optional)</span>' + seg('role2', ['None', 'Owner', 'Director', 'Manager', 'Receptionist', 'Staff', 'Laundry'], p && p.role2 ? p.role2 : 'None') + '<span class="small">For someone who is two things, e.g. Owner and Director. They get the pages of both.</span></div>' +
+          '<div class="field"><span>Second role (optional)</span>' + seg('role2', ['None', 'Owner', 'Director', 'Manager', 'Receptionist', 'Staff', 'Laundry'], p && p.role2 ? p.role2 : 'None') + '<span class="small">For someone who is two things, e.g. Owner and Director. They switch between the two in the app (tap the role under their name).</span></div>' +
         '<label class="toggle"><span>Active (can log in)</span><input type="checkbox" id="t-act"' + (!p || p.active ? ' checked' : '') + '></label>' +
         '<p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" id="go" type="button">Save</button>';
       wireSegs(b2);
