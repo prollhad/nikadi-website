@@ -639,6 +639,13 @@ function hash_(s) {
   return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
 }
 function token_() { return Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, ''); }
+/* "chandramukhi paul" → "Chandramukhi Paul"; mixed-case words stay as typed (owner, 8 Dec 2026) */
+function nameCase_(s) {
+  return String(s || '').replace(/\s+/g, ' ').replace(/[A-Za-z][A-Za-z']*/g, function (w) {
+    if (w !== w.toLowerCase() && w !== w.toUpperCase()) return w;
+    return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase().replace(/'([a-z])/g, function (m, c) { return "'" + c.toUpperCase(); });
+  });
+}
 function clean_(s, max) { return String(s == null ? '' : s).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max || 120); }
 function fmtDate_(d) { return Utilities.formatDate(new Date(d), 'Asia/Kolkata', 'd MMM yyyy, h:mm a'); }
 
@@ -893,7 +900,7 @@ function pwSet_(m, pw) { var v = pwMake_(pw); sheet_('members').getRange(m.row, 
 function createMember_(d, by) {
   var phone = normPhone_(d.phone);
   if (findMember_(phone)) throw new Error('already_member');
-  var name = clean_(d.name, 80);
+  var name = nameCase_(clean_(d.name, 80));
   if (name.length < 2) throw new Error('name_required');
   var email = clean_(d.email, 120);
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('invalid_email');
@@ -1280,7 +1287,7 @@ function payOrder_(req) {
   var amount = Math.round(Number(req.amount) || 0);
   if (!(amount >= 100 && amount <= 300000)) throw new Error('pay_bad_amount');
   var phone = normPhone_(req.phone);
-  var name = clean_(req.name, 80);
+  var name = nameCase_(clean_(req.name, 80));
   if (!name) throw new Error('name_required');
   var receipt = 'NGH' + Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyMMddHHmmss') + Math.floor(Math.random() * 90 + 10);
   var notes = { name: name, phone: phone, booking: clean_(req.note, 120), room: clean_(req.room, 40), checkin: clean_(req.checkin, 10), checkout: clean_(req.checkout, 10) };
@@ -2272,6 +2279,15 @@ function deskCore(db, hooks) {
   function isYmd(s) { return /^\d{4}-\d{2}-\d{2}$/.test(String(s || '')) && !isNaN(dayNum(s)); }
   function id(prefix) { return prefix + Date.now().toString(36).toUpperCase().slice(-5) + Math.random().toString(36).slice(2, 5).toUpperCase(); }
   function text(s, max) { return String(s == null ? '' : s).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max || 120); }
+  /* Names typed all small or ALL CAPS are tidied: "chandramukhi paul" → "Chandramukhi Paul" (owner, 8 Dec 2026).
+     Words already in mixed case (McDonald, DeSouza) are left as typed. */
+  function nameCase(s) {
+    return String(s || '').replace(/\s+/g, ' ').replace(/[A-Za-z][A-Za-z']*/g, function (w) {
+      if (w !== w.toLowerCase() && w !== w.toUpperCase()) return w;
+      return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase().replace(/'([a-z])/g, function (m, c) { return "'" + c.toUpperCase(); });
+    });
+  }
+  function personName(s, max) { return nameCase(text(s, max)); }
   function money(v) { var n = Math.round(Number(v)); return isFinite(n) && n >= 0 && n <= 10000000 ? n : NaN; }
   function yes(v) { return String(v).toLowerCase() === 'yes'; }
   /* Phone numbers: Indian mobiles are kept as 10 digits (as before); any other country is kept as its full
@@ -3299,7 +3315,7 @@ function deskCore(db, hooks) {
     if (req.gstin != null) { p.gstin = text(req.gstin, 15).toUpperCase(); if (p.gstin && !/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/.test(p.gstin)) fail('invalid_gstin'); }
     if (req.company != null) p.company = text(req.company, 80);
     if (req.address != null) p.address = text(req.address, 160);
-    if (req.name != null) { p.guest = text(req.name, 80); if (!p.guest) fail('name_required'); }
+    if (req.name != null) { p.guest = personName(req.name, 80); if (!p.guest) fail('name_required'); }
     if (req.title != null) { p.title = String(req.title); if (['', 'Mr.', 'Ms.', 'Mrs.', 'Dr.'].indexOf(p.title) < 0) fail('bad_title'); }
     if (Object.keys(p).length) db.set('stays', s, p);
     return Object.keys(p).length > 0;
@@ -3478,7 +3494,7 @@ function deskCore(db, hooks) {
     var me = auth(req); needMgr(me);
     var r = room(req.room);
     if (r.status !== 'Ready') fail(r.status === 'Occupied' ? 'room_occupied' : 'room_not_clean');
-    var guest = text(req.guest, 80); if (!guest) fail('name_required');
+    var guest = personName(req.guest, 80); if (!guest) fail('name_required');
     var guests = Math.round(Number(req.guests)); if (!(guests >= 1 && guests <= DESK_MAX_GUESTS)) fail('max_guests');
     var cin = String(req.checkin || today()), cout = String(req.checkout || '');
     if (!isYmd(cin) || !isYmd(cout)) fail('bad_dates');
@@ -3511,7 +3527,7 @@ function deskCore(db, hooks) {
     var s = stay(req.id), rt0 = s.roomTotal;
     lockedOut(me, s);
     var p = {};
-    if (req.guest != null) { p.guest = text(req.guest, 80); if (!p.guest) fail('name_required'); }
+    if (req.guest != null) { p.guest = personName(req.guest, 80); if (!p.guest) fail('name_required'); }
     if (req.phone != null) p.phone = phoneOk(req.phone);
     if (req.guests != null) { p.guests = Math.round(Number(req.guests)); if (!(p.guests >= 1 && p.guests <= DESK_MAX_GUESTS)) fail('max_guests'); }
     if (req.rate != null && !s.comp) { p.rate = money(req.rate); if (!(p.rate > 0)) fail('rate_required'); }
@@ -4963,7 +4979,7 @@ function deskCore(db, hooks) {
   var inputAuto = false; // the last bookingInput() set the rate by itself (usual or member price): no approval needed for that
   function bookingInput(req, b) {
     var p = {}; inputAuto = false;
-    var guest = text(req.guest != null ? req.guest : b && b.guest, 80); if (!guest) fail('name_required'); p.guest = guest;
+    var guest = personName(req.guest != null ? req.guest : b && b.guest, 80); if (!guest) fail('name_required'); p.guest = guest;
     p.phone = phoneOk(req.phone != null ? req.phone : b && b.phone);
     if (!p.phone && !(req.comp != null ? req.comp : b && b.comp)) fail('phone_required'); // free stays: phone optional
     p.email = text(req.email != null ? req.email : b && b.email, 80);
@@ -5747,7 +5763,7 @@ function deskCore(db, hooks) {
     var n = Number(db.kvGet('web_regs') || 0);
     if (n >= 40) fail('too_many_requests');
     db.kvSet('web_regs', String(n + 1), 3600);
-    var name = text(req.name, 80); if (!name) fail('guest_required');
+    var name = personName(req.name, 80); if (!name) fail('guest_required');
     var ph = phoneOk(req.phone || ''); if (!ph) fail('phone_required');
     var ci = isYmd(req.checkin) ? req.checkin : '', co = isYmd(req.checkout) ? req.checkout : '';
     var fields = Array.isArray(req.fields) ? req.fields.slice(0, 80).map(function (f) { return [text(f && f[0], 60), text(f && f[1], 300)]; }).filter(function (f) { return f[0] && f[1]; }) : [];

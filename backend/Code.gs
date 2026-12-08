@@ -253,6 +253,13 @@ function hash_(s) {
   return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
 }
 function token_() { return Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, ''); }
+/* "chandramukhi paul" → "Chandramukhi Paul"; mixed-case words stay as typed (owner, 8 Dec 2026) */
+function nameCase_(s) {
+  return String(s || '').replace(/\s+/g, ' ').replace(/[A-Za-z][A-Za-z']*/g, function (w) {
+    if (w !== w.toLowerCase() && w !== w.toUpperCase()) return w;
+    return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase().replace(/'([a-z])/g, function (m, c) { return "'" + c.toUpperCase(); });
+  });
+}
 function clean_(s, max) { return String(s == null ? '' : s).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max || 120); }
 function fmtDate_(d) { return Utilities.formatDate(new Date(d), 'Asia/Kolkata', 'd MMM yyyy, h:mm a'); }
 
@@ -507,7 +514,7 @@ function pwSet_(m, pw) { var v = pwMake_(pw); sheet_('members').getRange(m.row, 
 function createMember_(d, by) {
   var phone = normPhone_(d.phone);
   if (findMember_(phone)) throw new Error('already_member');
-  var name = clean_(d.name, 80);
+  var name = nameCase_(clean_(d.name, 80));
   if (name.length < 2) throw new Error('name_required');
   var email = clean_(d.email, 120);
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('invalid_email');
@@ -894,7 +901,7 @@ function payOrder_(req) {
   var amount = Math.round(Number(req.amount) || 0);
   if (!(amount >= 100 && amount <= 300000)) throw new Error('pay_bad_amount');
   var phone = normPhone_(req.phone);
-  var name = clean_(req.name, 80);
+  var name = nameCase_(clean_(req.name, 80));
   if (!name) throw new Error('name_required');
   var receipt = 'NGH' + Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyMMddHHmmss') + Math.floor(Math.random() * 90 + 10);
   var notes = { name: name, phone: phone, booking: clean_(req.note, 120), room: clean_(req.room, 40), checkin: clean_(req.checkin, 10), checkout: clean_(req.checkout, 10) };
