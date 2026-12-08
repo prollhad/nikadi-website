@@ -287,6 +287,10 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
   const own = await call('deskExpenseSave', { token: tok, category: 'Phenyl', amount: 77, method: 'Cash', item: 'Owner test' });
   const lr = await call('deskExpenses', { token: rcp.token }), lo = await call('deskExpenses', { token: tok });
   const peek = await call('deskExpensePhoto', { token: rcp.token, id: own.expense && own.expense.id });
+  const sh = await call('deskExpenseSave', { token: tok, id: own.expense.id, category: 'Phenyl', amount: 77, method: 'Cash', item: 'Owner test', shared: true });
+  const lr2 = await call('deskExpenses', { token: rcp.token }), ed = await call('deskExpenseSave', { token: rcp.token, id: own.expense.id, category: 'Phenyl', amount: 1, method: 'Cash' });
+  console.log('owner shares', sh.ok, lr2.list.some(e => e.item === 'Owner test'), ed.error);
+  if (!sh.ok || !lr2.list.some(e => e.item === 'Owner test') || ed.error !== 'not_allowed') throw new Error('expense share broken');
   console.log('expenses split', mine.ok || mine.error, own.ok || own.error, lr.list.map(e => e.item).join('|'), lo.list.length, peek.error);
   if (!mine.ok || !own.ok || lr.list.some(e => e.item === 'Owner test') || !lr.list.some(e => e.item === 'Phenyl test') || !lo.list.some(e => e.item === 'Phenyl test') || !lo.list.some(e => e.item === 'Owner test') || peek.error !== 'not_found') throw new Error('expense split broken');
 }

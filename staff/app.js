@@ -1369,7 +1369,7 @@
       '<div class="kpis"><div class="kpi"><span>Total this month</span><b>' + inr(total) + '</b><small>' + d.list.length + ' entr' + (d.list.length === 1 ? 'y' : 'ies') + '</small></div>' +
       Object.keys(byG).sort(function (a, b) { return byG[b] - byG[a]; }).map(function (g) { return '<button type="button" class="kpi kpi-btn' + (EXP.cat === g ? ' on' : '') + '" data-g="' + esc(g) + '"><span>' + esc(g) + '</span><b>' + inr(byG[g]) + '</b><small>' + (EXP.cat === g ? 'tap to show all' : 'tap to filter') + '</small></button>'; }).join('') + '</div>' +
       (list.length ? '<div class="list">' + list.map(function (e, i) {
-        return '<button type="button" class="bl bl-btn" data-x="' + i + '"><span class="t"><b>' + esc(e.category) + (e.item && e.item !== e.category ? ' · ' + esc(e.item) : '') + '</b><small>' + esc(dShort(e.date)) + (e.shop ? ' · ' + esc(e.shop) : '') + ' · ' + esc(e.method) + (e.photos ? ' · 📎 ' + e.photos : ' · no bill photo') + (e.stockQty ? ' · +' + e.stockQty + ' to stock' : '') + '</small></span><span class="a">' + inr(e.amount) + '</span></button>';
+        return '<button type="button" class="bl bl-btn" data-x="' + i + '"><span class="t"><b>' + esc(e.category) + (e.item && e.item !== e.category ? ' · ' + esc(e.item) : '') + '</b><small>' + esc(dShort(e.date)) + (e.shop ? ' · ' + esc(e.shop) : '') + ' · ' + esc(e.method) + (e.photos ? ' · 📎 ' + e.photos : ' · no bill photo') + (e.stockQty ? ' · +' + e.stockQty + ' to stock' : '') + (owner() && e.by === S.me.name ? (e.shared ? ' · shown to staff' : ' · only you') : '') + '</small></span><span class="a">' + inr(e.amount) + '</span></button>';
       }).join('') + '</div>' : '<p class="small">No expenses ' + (EXP.cat ? 'in ' + esc(EXP.cat) + ' ' : '') + 'for ' + esc(monthName(d.month)) + ' yet.</p>');
     $('#xadd', v).onclick = function () { openExpense(null); };
     $('#xprev', v).onclick = function () { EXP.month = monthShift(EXP.month, -1); EXP.data = null; render(); };
@@ -1394,6 +1394,7 @@
       (e && e.stockQty ? '<p class="small">Added ' + e.stockQty + ' × ' + esc(e.stockItem) + ' to stock when this was saved.</p>' : '') +
       '<div class="field"><span>Bill photos</span><div class="ph-grid" id="x-ph"></div>' + (fixable ? '<label class="btn btn-line ph-add">📷 Add bill photo<input type="file" accept="image/*" multiple id="x-file" hidden></label><small class="small">Take a photo of the bill or choose from the gallery (up to 4).</small>' : '') + '</div>' +
       field('Note', '<input class="input" id="x-note" maxlength="300" value="' + esc(e ? e.note : '') + '">') +
+      (owner() ? '<label class="toggle"><span>Show this expense to staff<br><span class="small">Off: only you see it. It is always in the CA files.</span></span><input type="checkbox" id="x-share"' + (e && e.shared ? ' checked' : '') + '></label>' : '') +
       (e ? '<p class="small">Entered by ' + esc(e.by) + ' · ' + esc(tShort(e.at)) + (e.edited ? ' · changed ' + esc(e.edited) : '') + '</p>' : '') +
       '<p class="err" id="x-err" role="alert"></p>' +
       (fixable ? '<button class="btn btn-gold big-cta" type="button" id="x-save">' + (e ? 'Save changes' : 'Save expense') + '</button>' + (e ? '<button class="btn btn-quiet sm danger" type="button" id="x-del">Remove this expense</button>' : '') : '');
@@ -1431,7 +1432,7 @@
       var x = this, err = $('#x-err', body); err.textContent = '';
       if (!cat.value) { err.textContent = 'Choose what kind of expense it is.'; return; }
       var data = { id: e ? e.id : '', date: $('#x-date', body).value, category: cat.value, item: $('#x-item', body).value.trim(), qty: $('#x-qty', body).value.replace(/\D/g, ''),
-        amount: $('#x-amt', body).value.replace(/\D/g, ''), shop: $('#x-shop', body).value.trim(), method: segVal(body, 'x-m'), ref: $('#x-ref', body).value.trim(), note: $('#x-note', body).value.trim(),
+        amount: $('#x-amt', body).value.replace(/\D/g, ''), shop: $('#x-shop', body).value.trim(), method: segVal(body, 'x-m'), ref: $('#x-ref', body).value.trim(), note: $('#x-note', body).value.trim(), shared: !!($('#x-share', body) && $('#x-share', body).checked),
         photos: photos.map(function (p1) { return { data: p1.data }; }), keepPhotos: keep.map(function (k) { return k.id; }) };
       if (!e && $('#x-sitem', body) && $('#x-sitem', body).value) { data.stockItem = $('#x-sitem', body).value; data.stockQty = $('#x-sqty', body).value.replace(/\D/g, ''); }
       if (photos.length) x.textContent = 'Uploading photos…';

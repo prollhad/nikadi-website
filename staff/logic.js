@@ -141,7 +141,7 @@ var DESK_SCHEMA = {
   expenses: { sheet: 'Expenses', lazy: true, cols: [['id', 'ID'], ['date', 'Date', 'd'], ['group', 'Group'], ['category', 'Category'], ['item', 'What was bought / paid for'], ['qty', 'Qty', 'n'],
     ['amount', 'Amount (₹)', 'n'], ['method', 'Paid by'], ['ref', 'Transaction / bill no.', 's'], ['shop', 'Shop / payee'], ['note', 'Note'], ['photos', 'Bill photos (Drive file IDs)', 's'],
     ['stockItem', 'Added to stock: item'], ['stockQty', 'Added to stock: qty', 'n'], ['by', 'Entered by'], ['at', 'Entered at', 't'], ['edited', 'Last changed'], ['removed', 'Removed'],
-    ['gstin', 'Supplier GSTIN', 's'], ['billNo', 'Supplier bill no.', 's'], ['taxable', 'Taxable value (₹)', 'n'], ['cgst', 'CGST (₹)', 'n'], ['sgst', 'SGST (₹)', 'n'], ['igst', 'IGST (₹)', 'n'], ['gstBy', 'GST details: how entered']] },
+    ['gstin', 'Supplier GSTIN', 's'], ['billNo', 'Supplier bill no.', 's'], ['taxable', 'Taxable value (₹)', 'n'], ['cgst', 'CGST (₹)', 'n'], ['sgst', 'SGST (₹)', 'n'], ['igst', 'IGST (₹)', 'n'], ['gstBy', 'GST details: how entered'], ['shared', 'Owner: shown to staff']] },
   commissions: { sheet: 'Commission', lazy: true, cols: [['id', 'ID'], ['date', 'Date', 'd'], ['name', 'Name'], ['type', 'Driver / broker'], ['phone', 'Phone', 's'], ['vehicle', 'Vehicle no.'],
     ['guest', 'For guest'], ['room', 'Room / booking', 's'], ['amount', 'Amount (₹)', 'n'], ['method', 'Paid by'], ['ref', 'Transaction no.', 's'], ['note', 'Note'],
     ['by', 'Entered by'], ['at', 'Entered at', 't'], ['edited', 'Last changed'], ['removed', 'Removed']] },
@@ -1903,10 +1903,10 @@ function deskCore(db, hooks) {
   function canFix(me, row) { return canApprove(me) || (row.by === me.name && String(row.at).slice(0, 10) === today()); }
   function expView(e) {
     return { id: e.id, date: e.date, group: e.group, category: e.category, item: e.item, qty: Number(e.qty || 0), amount: Number(e.amount || 0), method: e.method, ref: e.ref, shop: e.shop, note: e.note,
-      photos: String(e.photos || '').split(',').filter(Boolean).length, stockItem: e.stockItem, stockQty: Number(e.stockQty || 0), by: e.by, at: e.at, edited: e.edited };
+      photos: String(e.photos || '').split(',').filter(Boolean).length, stockItem: e.stockItem, stockQty: Number(e.stockQty || 0), by: e.by, at: e.at, edited: e.edited, shared: yes(e.shared) };
   }
   /* The Owner sees every expense; everyone else sees only the expenses they entered (owner, 8 Dec 2026). */
-  function seeExp(me, e) { return me.role === 'Owner' || String(e.by || '') === me.name; }
+  function seeExp(me, e) { return me.role === 'Owner' || String(e.by || '') === me.name || yes(e.shared); } // the Owner can choose to show his own entries
   api.expenses = function (req) {
     var me = auth(req); needMgr(me);
     var r = monthRange(req), list = db.all('expenses').filter(function (e) { return !e.removed && e.date >= r.from && e.date <= r.to && seeExp(me, e); })
@@ -1919,6 +1919,7 @@ function deskCore(db, hooks) {
     var me = auth(req); needMgr(me);
     var old = req.id ? find('expenses', 'id', req.id) || fail('not_found') : null;
     if (old && !seeExp(me, old)) fail('not_found');
+    if (old && me.role !== 'Owner' && old.by !== me.name) fail('not_allowed'); // shown, not editable
     if (old && (old.removed || !canFix(me, old))) fail('not_allowed');
     var date = isYmd(req.date) ? req.date : today(); if (date > today()) fail('date_future');
     var info = catInfo(String(req.category || '')) || fail('category_required');
@@ -1939,6 +1940,7 @@ function deskCore(db, hooks) {
       var it = find('items', 'item', req.stockItem) || fail('no_item'), q = Math.round(Number(req.stockQty) || 0);
       if (q > 0) { moveStock(it, q, 'Bought (expense ' + p.category + ')', '', me.name); p.stockItem = it.item; p.stockQty = q; }
     }
+    if (me.role === 'Owner') p.shared = req.shared ? 'Yes' : 'No'; // owner, 8 Dec 2026: his entries are private unless he shows them
     if (old) { p.edited = stamp() + ' · ' + me.name; db.set('expenses', old, p); return { expense: expView(old) }; }
     p.id = id('E'); p.by = me.name; p.at = stamp(); p.removed = ''; if (!p.stockItem) { p.stockItem = ''; p.stockQty = 0; } p.edited = '';
     return { expense: expView(db.add('expenses', p)) };
@@ -1946,7 +1948,7 @@ function deskCore(db, hooks) {
   api.expenseRemove = function (req) {
     var me = auth(req); needMgr(me);
     var e = find('expenses', 'id', req.id) || fail('not_found'); if (!seeExp(me, e)) fail('not_found');
-    if (e.removed || !canFix(me, e)) fail('not_allowed');
+    if (e.removed || !canFix(me, e) || (me.role !== 'Owner' && e.by !== me.name)) fail('not_allowed');
     if (e.stockItem && Number(e.stockQty) > 0) { var it = find('items', 'item', e.stockItem); if (it) moveStock(it, -Number(e.stockQty), 'Expense removed', '', me.name); }
     db.set('expenses', e, { removed: stamp() + ' · ' + me.name });
     return {};
