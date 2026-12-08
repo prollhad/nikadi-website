@@ -2472,6 +2472,7 @@ function deskCore(db, hooks) {
      Never added again for that stay, even if the front desk removed it. Free stays (comp) get nothing; Platinum members get it free (their perk). */
   function lateCheckoutRun() {
     var t = today(), now = stamp(), hm = now.slice(11), out = [];
+    if (cfgGet('lateAuto') !== 'on') return out; // owner, 8 Dec 2026: switched off (front desk adds late check-out by hand). Set config lateAuto = on to bring it back.
     if (hm < DESK_LATE_GRACE) return out;
     var it = find('items', 'item', DESK_LATE_ITEM), full = hm >= DESK_LATE_FULL_TIME;
     db.all('stays').forEach(function (s) {
