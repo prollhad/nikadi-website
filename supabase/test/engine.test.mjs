@@ -262,6 +262,21 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
   console.log('names upper', no.error, JSON.stringify(up.changed));
   if (no.ok || !up.ok || !(up.changed.stays >= 0) || typeof up.changed.members !== 'number') throw new Error('names upper broken');
 }
+{ // Who can see what + Director + two roles
+  const d = await call('deskTeamSave', { token: tok, name: 'Dir Test', role: 'Director', pin: '583921', active: true });
+  const h = await call('deskTeamSave', { token: tok, name: 'Hk Test', role: 'Staff', role2: 'Laundry', pin: '7395', active: true });
+  const dl = await call('deskLogin', { pin: '583921' }), hl = await call('deskLogin', { pin: '7395' });
+  const ds = await call('deskState', { token: dl.token }), hs = await call('deskState', { token: hl.token });
+  const emp = await call('deskEmployees', { token: dl.token }), rep = await call('deskReport', { token: dl.token, year: 2026 });
+  const cal1 = await call('deskCalendar', { token: hl.token, days: 3 });
+  const pg = await call('deskPermGet', { token: tok }), bad = await call('deskPermGet', { token: dl.token });
+  const ps = await call('deskPermSave', { token: tok, role: 'Staff', on: ['rooms', 'housekeeping', 'add'] });
+  const cal2 = await call('deskCalendar', { token: hl.token, days: 3 }), hs2 = await call('deskState', { token: hl.token });
+  const room = hs2.rooms.find(r => r.stay), back = await call('deskPermSave', { token: tok, role: 'Staff', usual: true });
+  console.log('perms', d.ok || d.error, h.ok || h.error, ds.me.role, ds.me.perm.length, hs.me.role, hs.me.perm.join(','), emp.error, rep.ok || rep.error, cal1.ok, pg.ok, bad.error, ps.ok, cal2.error, room && room.stay.guest, back.ok);
+  if (!d.ok || !h.ok || ds.me.role !== 'Director' || ds.me.perm.includes('employees') || hs.me.role !== 'Staff' || !hs.me.perm.includes('laundry') || hs.me.perm.includes('money')
+    || emp.error !== 'not_allowed' || !rep.ok || !cal1.ok || !pg.ok || bad.error !== 'not_allowed' || !ps.ok || cal2.error !== 'not_allowed' || (room && room.stay.guest !== '') || !back.ok) throw new Error('perms broken');
+}
 { // admin page login
   const h0 = await call('deskAdminHasLogin', {});
   const bad = await call('deskAdminSetLogin', { user: 'boss', pass: 'Test#Pass99' });

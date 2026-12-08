@@ -139,8 +139,18 @@
   }
   function addDays(ymd, n) { var p = ymd.split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + n)).toISOString().slice(0, 10); }
   function nights(a, b) { var x = Date.parse(a + 'T00:00:00Z'), y = Date.parse(b + 'T00:00:00Z'); return Math.round((y - x) / 864e5); }
-  function mgr() { return S.me && (S.me.role === 'Owner' || S.me.role === 'Manager' || S.me.role === 'Receptionist'); } // front desk, sees money
-  function approver() { return S.me && (S.me.role === 'Owner' || S.me.role === 'Manager'); }
+  /* Who can see what: the Owner chooses the pages each role gets (Settings). Before the first refresh the old rules apply. */
+  function can(a) {
+    if (!S.me) return false; if (S.me.role === 'Owner') return true;
+    if (S.me.perm) return S.me.perm.indexOf(a) >= 0;
+    var r = S.me.role, desk = r === 'Manager' || r === 'Receptionist' || r === 'Director';
+    if (a === 'approve' || a === 'admin') return r === 'Manager' || r === 'Director';
+    if (r === 'Laundry') return a === 'laundry';
+    if (desk) return ['reports', 'attendance', 'employees', 'changelog'].indexOf(a) < 0 || r === 'Director' && a !== 'employees';
+    return ['rooms', 'guest', 'inroom', 'calendar', 'housekeeping', 'add', 'stock', 'laundry'].indexOf(a) >= 0;
+  }
+  function mgr() { return can('money'); } // sees prices and money
+  function approver() { return can('approve'); }
   function rcp() { return S.me && S.me.role === 'Receptionist'; }
   function reasonField(id, ph) { return field(rcp() ? 'Reason for the manager' : 'Reason', '<input class="input" id="' + id + '" maxlength="200" placeholder="' + esc(ph || 'Why is this needed?') + '">', true); }
   function approvalNote() { return rcp() ? '<div class="note gold"><b>Needs approval</b>Money already recorded can only be changed by a manager. This will be sent to the manager, and it happens once they approve it.</div>' : ''; }
@@ -299,6 +309,15 @@
   };
   var NAMES = { photos: 'Photos', regs: 'Registrations', help: 'Help', changelog: 'Change log', today: 'Today', rooms: 'Rooms', calendar: 'Calendar', bookings: 'Bookings', add: 'Add item', stock: 'Stock', settings: 'Settings', approvals: 'Approvals', more: 'More', reports: 'Sales', bills: 'Bills', attendance: 'Attendance', employees: 'Employees', housekeeping: 'Housekeeping', expenses: 'Expenses', commission: 'Commission', idcopy: 'ID copies', whatsapp: 'WhatsApp', laundry: 'Laundry' };
   function navFor(desk) {
+    if (S.me && S.me.perm) { // Who can see what
+      var any = ['today', 'rooms', 'housekeeping', 'calendar', 'bookings', 'whatsapp', 'regs', 'photos', 'bills', 'idcopy', 'expenses', 'commission', 'approvals', 'add', 'stock', 'laundry', 'reports', 'attendance', 'employees', 'changelog']
+        .filter(function (t) { return t === 'approvals' ? can('approve') || can('money') : can(t); }).concat(owner() ? ['settings'] : []);
+      if (!any.length) return ['rooms'];
+      if (desk) return any;
+      var front = ['today', 'rooms', 'calendar', 'bookings'].filter(function (t) { return any.indexOf(t) >= 0; });
+      if (front.length >= 2 && (can('today') || can('bookings'))) return front.concat(any.length > front.length ? ['more'] : []);
+      var five = any.slice(0, 5); return any.length > 5 ? any.slice(0, 4).concat(['more']) : five;
+    }
     if (S.me && S.me.role === 'Laundry') return ['laundry'];
     if (!mgr()) return desk ? ['rooms', 'housekeeping', 'add', 'stock', 'laundry', 'calendar'] : ['rooms', 'housekeeping', 'add', 'stock', 'calendar'];
     if (desk) return ['today', 'rooms', 'housekeeping', 'calendar', 'bookings', 'whatsapp', 'regs', 'photos', 'bills', 'idcopy', 'expenses', 'commission', 'approvals', 'add', 'stock', 'laundry'].concat(owner() ? ['reports', 'attendance', 'employees', 'changelog', 'settings'] : []);
@@ -326,7 +345,7 @@
   function start() {
     document.onkeydown = null;
     setTimeout(function () { ping(true); }, 800); // app opened: Wi-Fi check-in
-    if (!S.st) S.tab = S.me && S.me.role === 'Laundry' ? 'laundry' : mgr() ? (isDesk() ? 'today' : 'rooms') : 'rooms';
+    if (!S.st) S.tab = S.me && S.me.role === 'Laundry' ? 'laundry' : mgr() ? (isDesk() && can('today') ? 'today' : 'rooms') : 'rooms';
     app.innerHTML = '<div class="app-frame">' +
       '<aside class="side" aria-label="Menu"><a class="brand brand-row" href="./"><img class="brand-logo" src="../img/brand/lockup-light.png" alt="Nikadi Guest House"><span>Staff</span></a>' + (demo ? '<p class="side-demo">Demo · sample data</p>' : '') +
       '<nav id="side-nav"></nav><div class="side-me"><div class="chip-me"><b>' + esc(S.me.name) + '</b>' + esc(S.me.role) + '</div><button class="iconbtn" id="help2" type="button">Help</button><button class="iconbtn" id="out2" type="button">Log out</button></div></aside>' +
@@ -347,7 +366,7 @@
     S.loading = true; busy(btn, true);
     return api('deskState').then(function (st) {
       if (st === S.st) { var u = $('.upd'); if (u && u.firstChild && u.firstChild.nodeType === 3) u.firstChild.nodeValue = 'Updated ' + (tShort(st.now).split(', ')[1] || ''); } // nothing changed: no redraw
-      else { S.st = st; S.me = st.me; nkStore(MK, JSON.stringify(st.me)); nav(); render(); }
+      else { S.st = st; S.me = st.me; nkStore(MK, JSON.stringify(st.me)); var okT = navFor(isDesk()).concat(navFor(false)); if (okT.indexOf(S.tab) < 0 && ['more', 'help', 'add', 'stock', 'approvals', 'settings'].indexOf(S.tab) < 0) S.tab = okT[0]; nav(); render(); }
       if ((S.tab === 'calendar' && !X.cal) || (S.tab === 'bookings' && !X.bookings)) loadExtra();
     }, function (e) {
       if (S.token) { var v = $('#view'); if (v && !S.st) v.innerHTML = '<div class="note"><b>Could not load</b>' + esc(errText(e)) + '</div>'; else toast(errText(e)); }
@@ -1552,6 +1571,7 @@
   }
 
   function openCheckIn(r) {
+    if (!can('checkin')) { toast('Your role cannot check guests in. Ask the owner.'); return; }
     var t = S.st.today, body = openSheet('Check in · Room ' + r.room, 'ready');
     body.innerHTML = '<p class="small">' + esc(r.type + ' · ' + r.beds) + '</p>' +
       field('Guest name', '<input class="input" id="f-guest" autocomplete="off" maxlength="80">', true) +
@@ -1684,6 +1704,7 @@
   }
 
   function openCheckOutFree(s) {
+    if (!can('checkin')) { toast('Your role cannot check guests out. Ask the owner.'); return; }
     var body = openSheet('Check out · Room ' + s.room, 'out'), n = Math.max(1, nights(s.checkin, S.st.today));
     body.innerHTML = '<div class="note comp-note"><b>' + esc(s.guest) + ' · free stay</b>' + esc(s.comp) + (s.compRef ? ' · ' + esc(s.compRef) : '') + '</div>' +
       '<div class="field"><span>Nights stayed</span>' + stepper('f-n', n, 1, 365) + '</div>' +
@@ -1696,6 +1717,7 @@
   }
 
   function openCheckOut(s, parentBody) {
+    if (!can('checkin')) { toast('Your role cannot check guests out. Ask the owner.'); return; }
     if (s.comp) return openCheckOutFree(s);
     var body = openSheet('Check out · Room ' + s.room, 'out');
     var n = Math.max(1, nights(s.checkin, S.st.today));
@@ -2063,7 +2085,7 @@
   }
   /* linen item: price, warning level, bought / thrown away / counted */
   function openLinenItem(it) {
-    var setup = S.me.role === 'Owner' || S.me.role === 'Manager', body = openSheet(it ? it.item : 'New room item'), groups = (S.st && S.st.linenGroups) || (LAU.data && LAU.data.groups) || ['Other'];
+    var setup = S.me.role === 'Owner' || S.me.role === 'Manager' || S.me.role === 'Director', body = openSheet(it ? it.item : 'New room item'), groups = (S.st && S.st.linenGroups) || (LAU.data && LAU.data.groups) || ['Other'];
     var places = [['store', 'Clean in store'], ['reuse', 'Kept for reuse'], ['rooms', 'In rooms'], ['dirty', 'Used, to wash'], ['laundry', 'At laundry']];
     body.innerHTML = (it ? '<div class="calc">' + places.map(function (p) { return p[1] + ' <b>' + it[p[0]] + '</b>'; }).join(' · ') + ' · total <b>' + it.total + '</b></div>' : '') +
       (setup ? '<div class="panel"><div class="sec-h"><h2>Item</h2></div>' + field('Name (with the size, e.g. “Bedsheet (king size)”)', '<input class="input" id="li-n" maxlength="40" value="' + esc(it ? it.item : '') + '">', true) +
@@ -2106,7 +2128,7 @@
   var STK = { view: 'supplies' };
   /* Stock → "Room items" folder: mattresses, pillows, bedsheets, blankets, towels… by size, where each piece is now */
   function viewRoomItems(v) {
-    var L = S.st.linen || [], setup = S.me.role === 'Owner' || S.me.role === 'Manager', groups = [];
+    var L = S.st.linen || [], setup = S.me.role === 'Owner' || S.me.role === 'Manager' || S.me.role === 'Director', groups = [];
     L.forEach(function (i) { if (groups.indexOf(i.group) < 0) groups.push(i.group); });
     var html = '<p class="small">Everything that belongs in the rooms, counted where it is now: clean in the store, kept for reuse (came back clean, not washed yet), in the rooms, used (waiting for the laundry) and at the laundry.' + (mgr() ? ' Tap an item to add new ones bought' + (setup ? ', remove torn / lost ones or correct a count' : '') + '.' : '') + '</p>' +
       groups.map(function (g) {
@@ -2221,7 +2243,7 @@
   function viewSettings(v) {
     if (!owner()) { S.tab = 'rooms'; return render(); }
     v.innerHTML = '<div><p class="kicker">Owner only</p><h1>Settings</h1></div>' +
-      '<div class="btns"><button class="btn btn-line" type="button" id="team">Team & PINs</button><button class="btn btn-line" type="button" id="prices">Items & prices</button><button class="btn btn-line" type="button" id="wa">WhatsApp</button></div>' +
+      '<div class="btns"><button class="btn btn-line" type="button" id="team">Team & PINs</button><button class="btn btn-line" type="button" id="prices">Items & prices</button><button class="btn btn-line" type="button" id="wa">WhatsApp</button><button class="btn btn-line" type="button" id="perm">Who can see what</button></div>' +
       '<div class="panel"><div class="sec-h"><h2>Cancellation policy</h2></div><div class="note">' + esc(S.st.policy.text) + '</div>' +
       '<p class="small">This text appears on the website booking form, in the house rules, in the WhatsApp confirmation and on every booking in this app.</p></div>' +
       '<div class="panel"><div class="sec-h"><h2>WhatsApp from the system</h2></div><div id="wauto" class="calc">Checking…</div>' +
@@ -2237,7 +2259,7 @@
     api('deskWaAuto', {}).then(waDraw, function () { $('#wauto', v).textContent = 'Could not check.'; });
     $('#wbot-t', v).onclick = function () { var b = this; busy(b, true); api('deskWaAuto', { bot: !b.dataset.on }).then(function (r) { busy(b, false); waDraw(r); toast(r.bot ? 'Assistant on' : 'Assistant off'); }, function (e) { busy(b, false); toast(errText(e)); }); };
     $('#wauto-t', v).onclick = function () { var b = this, on = !b.dataset.on; if (on && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Sure? Only after Meta approved the new templates. Tap again'; return; } busy(b, true); api('deskWaAuto', { on: on }).then(function (r) { busy(b, false); delete b.dataset.sure; waDraw(r); toast(r.on ? 'Messages we start: on' : 'Messages we start: paused'); }, function (e) { busy(b, false); toast(errText(e)); }); };
-    $('#team', v).onclick = openTeam; $('#prices', v).onclick = openPrices; $('#wa', v).onclick = openWhatsApp;
+    $('#team', v).onclick = openTeam; $('#prices', v).onclick = openPrices; $('#wa', v).onclick = openWhatsApp; $('#perm', v).onclick = openPerms;
   }
   /* Owner: connect the guest house WhatsApp number (Meta WhatsApp Cloud API) for automatic messages. */
   function openWhatsApp() {
@@ -3624,22 +3646,53 @@
   function viewMore(v) {
     var list = [['whatsapp', 'WhatsApp', 'Guest chats: new enquiries, advance paid, checked in, members'], ['regs', 'Registration cards', 'Guest registration forms filled on the website'], ['photos', 'Photos of GH', 'Room and guest house photos to share on WhatsApp'], ['housekeeping', 'Housekeeping', 'Daily free water and room service checklist'], ['idcopy', 'ID copies', 'Guest ID / passport copies for each room, print on A4'], ['expenses', 'Expenses', 'Electricity, supplies, cleaning… with bill photos'], ['commission', 'Commission', 'Drivers and brokers paid, with phone numbers'], ['bills', 'Bills', 'GST invoices: view, print, WhatsApp, email'], ['approvals', approver() ? 'Approvals' : 'My requests', approver() ? 'Money changes from reception' : 'Refunds and corrections you asked for'], ['add', 'Add item', 'Water, dental kit, mattress, late checkout'],
       ['stock', 'Stock', 'What is in storage and what to buy'], ['laundry', 'Laundry', 'Bedding and towels: lists to the laundry, returns, linen count and the laundry bill']].concat(owner() ? [['reports', 'Sales', 'Monthly and yearly sales (owner only)'], ['attendance', 'Attendance', 'Staff entry and exit on the guest house Wi-Fi (owner only)'], ['employees', 'Employees', 'Profiles, documents, bank details and ID cards (owner only)'], ['changelog', 'Change log', 'Who changed what, with before and after (owner only)'], ['settings', 'Settings', 'Team, PINs, prices, policy']] : []).concat([['help', 'Help', 'How to use the app: a short guide for your job']]);
+    list = list.filter(function (m) { return m[0] === 'help' || m[0] === 'settings' ? true : m[0] === 'approvals' ? can('approve') || can('money') : (S.me.perm ? can(m[0]) : true); });
     v.innerHTML = '<div><p class="kicker">' + esc(S.me.name) + ' · ' + esc(S.me.role) + '</p><h1>More</h1></div><div class="menu">' + list.map(function (m) {
       return '<button type="button" class="menu-item" data-go="' + m[0] + '">' + ICON[m[0]] + '<span><b>' + m[1] + '</b><small>' + m[2] + '</small></span>' + badge(m[0]) + '<i aria-hidden="true">›</i></button>';
-    }).join('') + '</div><div data-install></div>' + (approver() ? '<a class="btn btn-line" href="/admin/" target="_blank" rel="noopener">Website admin: visitors and members</a>' : '') + '<button class="btn btn-quiet" type="button" id="lo">Log out</button><p class="small" style="text-align:center">App version 79</p>';
+    }).join('') + '</div><div data-install></div>' + (can('admin') ? '<a class="btn btn-line" href="/admin/" target="_blank" rel="noopener">Website admin: visitors and members</a>' : '') + '<button class="btn btn-quiet" type="button" id="lo">Log out</button><p class="small" style="text-align:center">App version 79</p>';
     installUi($('[data-install]', v));
     $$('[data-go]', v).forEach(function (b) { b.onclick = function () { go(b.dataset.go); }; });
     $('#lo', v).onclick = function () { logout(false); };
   }
 
+  /* Settings → Who can see what (owner only): the pages and details each role gets. */
+  function openPerms() {
+    var body = openSheet('Who can see what'), D = null, role = 'Director';
+    var G = [['Rooms', [['rooms', 'Rooms board', 'Which rooms are occupied, free or to clean'], ['guest', 'Guest name', 'Who is staying in each room', 1], ['guestphone', 'Guest phone and ID', 'Phone number, email and ID copies', 1],
+        ['inroom', 'What\'s in the room', 'Items, water, kits and bedding given to the room', 1], ['checkin', 'Check guests in and out', '', 1]]],
+      ['Front desk', [['today', 'Today', 'Arrivals, departures and the day at a glance'], ['calendar', 'Calendar', 'Who stays when'], ['bookings', 'Bookings', 'Take and confirm bookings'], ['bills', 'Bills', 'Make, see and send bills'],
+        ['whatsapp', 'WhatsApp', 'Guest chats'], ['regs', 'Registrations', 'Registration cards from the website'], ['photos', 'Photos', 'Room and guest house photos'], ['idcopy', 'ID copies', 'Guests\' ID copies']]],
+      ['Money', [['money', 'See prices and money', 'Item prices, room rates, payments, totals'], ['approve', 'Approve money changes', 'Refunds and corrections asked by reception'], ['expenses', 'Expenses', 'Purchase bills and spending'],
+        ['commission', 'Commission', 'Agent commission'], ['reports', 'Sales', 'Monthly and yearly sales']]],
+      ['Housekeeping', [['housekeeping', 'Housekeeping', 'Cleaning rounds'], ['add', 'Add item', 'Water, kits, mattress to a room (no prices shown when money is off)'], ['stock', 'Stock', 'Storage and what to buy'], ['laundry', 'Laundry', 'Bedding and towels']]],
+      ['Office', [['attendance', 'Staff attendance', 'Who came to work'], ['employees', 'Employees', 'Staff details, salaries, ID cards'], ['changelog', 'Change log', 'Every change made in the app'], ['admin', 'Website admin', 'Visitors and members']]]];
+    var LBL = { Director: 'Director', Manager: 'Manager', Receptionist: 'Reception', Staff: 'Staff', Laundry: 'Laundry' };
+    function draw() {
+      var on = D.roles[role].on;
+      body.innerHTML = '<div style="display:grid;gap:16px"><div class="seg" id="pr">' + Object.keys(LBL).map(function (k) { return '<button type="button" data-r="' + k + '" aria-pressed="' + (k === role) + '">' + LBL[k] + '</button>'; }).join('') + '</div>' +
+        '<p class="small" style="margin:0">Choose what <b>' + esc(role === 'Staff' ? 'Staff (housekeeping)' : role) + '</b> can open in the staff app. Switch something off and it disappears for them; the server also refuses it. You, the Owner, always see everything, and only you can open Settings. Someone with two roles gets the pages of both.</p>' +
+        G.map(function (g) { return '<div style="display:grid;gap:8px"><span class="label" style="text-transform:uppercase;letter-spacing:.14em">' + g[0] + '</span>' + g[1].map(function (a) {
+          return '<label class="toggle"' + (a[3] ? ' style="margin-left:22px"' : '') + '><span><b style="font-weight:500">' + (a[3] ? '↳ ' : '') + esc(a[1]) + '</b>' + (a[2] ? '<br><span class="small">' + esc(a[2]) + '</span>' : '') + '</span><input type="checkbox" data-a="' + a[0] + '"' + (on.indexOf(a[0]) >= 0 ? ' checked' : '') + '></label>';
+        }).join('') + '</div>'; }).join('') +
+        '<p class="err" id="err" role="alert"></p><div class="btns"><button class="btn btn-line" type="button" id="usual">Back to usual for ' + LBL[role] + '</button><button class="btn btn-gold" type="button" id="save">Save</button></div></div>';
+      $('#pr', body).onclick = function (e) { var b = e.target.closest('button'); if (!b) return; role = b.dataset.r; draw(); };
+      $('#save', body).onclick = function () {
+        var list = $$('[data-a]', body).filter(function (x) { return x.checked; }).map(function (x) { return x.dataset.a; });
+        submit(this, $('#err', body), 'deskPermSave', { role: role, on: list }, function (r) { D = r; draw(); toast('Saved for ' + LBL[role] + '. They see it at their next refresh.'); });
+      };
+      $('#usual', body).onclick = function () { submit(this, $('#err', body), 'deskPermSave', { role: role, usual: true }, function (r) { D = r; draw(); toast(LBL[role] + ' is back to the usual pages.'); }); };
+    }
+    body.innerHTML = '<div class="loading">Loading…</div>';
+    api('deskPermGet').then(function (r) { D = r; draw(); }, function (e) { body.innerHTML = '<p class="err">' + esc(errText(e)) + '</p>'; });
+  }
   function openTeam() {
     var body = openSheet('Team & PINs');
     body.innerHTML = '<div class="loading">Loading…</div>';
     function draw(team) {
-      body.innerHTML = '<div class="roles"><p><b>Owner</b> Everything, plus team, PINs and prices.</p><p><b>Manager</b> Everything at the desk, and approves reception\'s money changes.</p>' +
+      body.innerHTML = '<div class="roles"><p><b>Owner</b> Everything, plus team, PINs and prices.</p><p><b>Director</b> What you choose in Settings → Who can see what.</p><p><b>Manager</b> Everything at the desk, and approves reception\'s money changes.</p>' +
         '<p><b>Receptionist</b> Check-ins, bookings, payments and bills. Cannot change money once recorded: refunds, removing paid items and corrections need a manager\'s approval.</p><p><b>Staff</b> Rooms, add items, cleaning and stock. No money.</p><p><b>Laundry</b> Only the Laundry screen: lists what they take and bring back. Reception counts and approves each time.</p></div>' +
         '<div class="list">' + team.map(function (p, i) {
-          return '<div class="bl tap" data-i="' + i + '"><span class="t">' + esc(p.name) + (p.active ? '' : ' · <span class="small">inactive</span>') + '</span><span class="d">' + esc(p.role) + ' · PIN ' + esc(p.pin) + '</span><span class="a">Edit</span></div>';
+          return '<div class="bl tap" data-i="' + i + '"><span class="t">' + esc(p.name) + (p.active ? '' : ' · <span class="small">inactive</span>') + '</span><span class="d">' + esc(p.role + (p.role2 ? ' & ' + p.role2 : '')) + ' · PIN ' + esc(p.pin) + '</span><span class="a">Edit</span></div>';
         }).join('') + '</div><button class="btn btn-gold" type="button" id="add">Add a person</button>';
       $$('[data-i]', body).forEach(function (b) { b.onclick = function () { editPerson(team[Number(b.dataset.i)]); }; });
       $('#add', body).onclick = function () { editPerson(null); };
@@ -3648,12 +3701,13 @@
       var b2 = openSheet(p ? 'Edit ' + p.name : 'Add a person');
       b2.innerHTML = field('Name', '<input class="input" id="t-name" maxlength="40" value="' + esc(p ? p.name : '') + '">', true) +
         field('PIN (6 digits for Owner and Manager, 4 to 6 for others)', '<input class="input" id="t-pin" inputmode="numeric" maxlength="6" value="' + esc(p ? p.pin : '') + '">', true) +
-        '<div class="field"><span>Role</span>' + seg('role', ['Owner', 'Manager', 'Receptionist', 'Staff', 'Laundry'], p ? p.role : 'Staff') + '</div>' +
+        '<div class="field"><span>Role</span>' + seg('role', ['Owner', 'Director', 'Manager', 'Receptionist', 'Staff', 'Laundry'], p ? p.role : 'Staff') + '</div>' +
+          '<div class="field"><span>Second role (optional)</span>' + seg('role2', ['None', 'Owner', 'Director', 'Manager', 'Receptionist', 'Staff', 'Laundry'], p && p.role2 ? p.role2 : 'None') + '<span class="small">For someone who is two things, e.g. Owner and Director. They get the pages of both.</span></div>' +
         '<label class="toggle"><span>Active (can log in)</span><input type="checkbox" id="t-act"' + (!p || p.active ? ' checked' : '') + '></label>' +
         '<p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" id="go" type="button">Save</button>';
       wireSegs(b2);
       $('#go', b2).onclick = function () {
-        submit(this, $('#err', b2), 'deskTeamSave', { original: p ? p.name : '', name: $('#t-name', b2).value, pin: $('#t-pin', b2).value, role: segVal(b2, 'role'), active: $('#t-act', b2).checked },
+        submit(this, $('#err', b2), 'deskTeamSave', { original: p ? p.name : '', name: $('#t-name', b2).value, pin: $('#t-pin', b2).value, role: segVal(b2, 'role'), role2: segVal(b2, 'role2') === 'None' ? '' : segVal(b2, 'role2'), active: $('#t-act', b2).checked },
           function (r) { toast('Saved'); closeSheet(); draw(r.team); });
       };
     }

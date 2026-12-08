@@ -169,7 +169,7 @@ var DESK_SCHEMA = {
     ['prices', 'Prices used (system)', 's'], ['paid', 'Paid'], ['note', 'Note'], ['edited', 'Changes after approval'], ['drive', 'Drive record (file ID)', 's'], ['dkey', 'Drive record version (system)', 's']] },
   linenlog: { sheet: 'Linen log', lazy: true, cols: [['at', 'Time', 't'], ['item', 'Item'], ['qty', 'Qty', 'n'], ['from', 'From'], ['to', 'To'], ['reason', 'Reason'], ['room', 'Room'], ['by', 'By']] },
   stocklog: { sheet: 'Stock log', cols: [['at', 'Date', 't'], ['item', 'Item'], ['change', 'Change', 'n'], ['left', 'Left', 'n'], ['reason', 'Reason'], ['room', 'Room'], ['by', 'By']] },
-  staff: { sheet: 'Staff', cols: [['name', 'Name'], ['pin', 'PIN', 's'], ['role', 'Role'], ['active', 'Active']] },
+  staff: { sheet: 'Staff', cols: [['name', 'Name'], ['pin', 'PIN', 's'], ['role', 'Role'], ['active', 'Active'], ['role2', 'Second role']] },
   sessions: { sheet: 'Staff sessions', hidden: true, cols: [['token', 'Token', 's'], ['name', 'Name'], ['role', 'Role'], ['expires', 'Expires', 't']] },
   ownbills: { sheet: 'Owner bills (private)', lazy: true, hidden: true, cols: [['id', 'ID'], ['at', 'Saved at', 't'], ['by', 'Saved by'], ['no', 'Bill no.'], ['guest', 'Billed to'],
     ['total', 'Total (₹)', 'n'], ['data', 'Bill data (system)'], ['drive', 'Google Drive file (ID)', 's'], ['removed', 'Removed']] },
@@ -247,7 +247,7 @@ function deskCore(db, hooks) {
   hooks = hooks || {};
   var METHODS = ['Cash', 'UPI', 'Bank transfer', 'Card'];
   var FROM_ADV = 'From advance'; // internal: moves a booking advance onto a room bill at check-in (not new money)
-  var ROLES = ['Owner', 'Manager', 'Receptionist', 'Staff', 'Laundry'];
+  var ROLES = ['Owner', 'Director', 'Manager', 'Receptionist', 'Staff', 'Laundry']; // highest first: with two roles, the higher one leads
   var LAUNDRY_OK = ['login', 'logout', 'state', 'presence', 'beat', 'laundry', 'laundryList', 'laundryReturn', 'laundryCancel']; // all the laundry team can use
   var curAction = '';
 
@@ -330,9 +330,39 @@ function deskCore(db, hooks) {
     }
     return v;
   }
-  function isMgr(me) { return me.role === 'Owner' || me.role === 'Manager' || me.role === 'Receptionist'; } // front desk: sees money
-  function needMgr(me) { if (!isMgr(me)) fail('not_allowed'); }
-  function canApprove(me) { return me.role === 'Owner' || me.role === 'Manager'; }
+  /* ---- Who can see what (owner, 8 Dec 2026): the Owner chooses, per role, which pages and details each role gets. ---- */
+  var PERM_AREAS = ['today', 'rooms', 'guest', 'guestphone', 'inroom', 'checkin', 'calendar', 'bookings', 'bills', 'whatsapp', 'regs', 'photos', 'idcopy',
+    'money', 'approve', 'expenses', 'commission', 'reports', 'housekeeping', 'add', 'stock', 'laundry', 'attendance', 'employees', 'changelog', 'admin'];
+  var DESK_AREAS = ['today', 'rooms', 'guest', 'guestphone', 'inroom', 'checkin', 'calendar', 'bookings', 'bills', 'whatsapp', 'regs', 'photos', 'idcopy', 'money', 'expenses', 'commission', 'housekeeping', 'add', 'stock', 'laundry'];
+  var PERM_DEFAULT = { // how the app worked before the switches existed
+    Director: PERM_AREAS.filter(function (a) { return a !== 'employees'; }),
+    Manager: DESK_AREAS.concat(['approve', 'admin']),
+    Receptionist: DESK_AREAS.slice(),
+    Staff: ['rooms', 'guest', 'inroom', 'calendar', 'housekeeping', 'add', 'stock', 'laundry'],
+    Laundry: ['laundry'] };
+  var AREA_OF = {}; // actions that belong to one page: refused when the role does not have that page
+  [['checkin', 'checkIn checkOut undoCheckin undoCheckout bookingCheckIn'], ['bookings', 'bookings booking bookingCreate bookingUpdate bookingConfirm bookingAdvance bookingPay bookingCancel bookingNoShow bookingRefund'],
+   ['calendar', 'calendar'], ['bills', 'bills bill billSolo billPdf billSchedule billSend billWhatsApp'], ['whatsapp', 'waToSend waHandDone waKit waEnquiry waKitDone waKitSent waSeen waOut waSend waChats waChat waPhoto waDone waMark'],
+   ['regs', 'registrations'], ['idcopy', 'idStays idList idGet idSave idRemove'], ['expenses', 'expenses expenseSave expenseRemove expenseGst expensePhoto'], ['commission', 'commissions commissionSave commissionRemove'],
+   ['reports', 'report caReport'], ['housekeeping', 'housekeeping serviceDone serviceUndo'], ['add', 'charge'], ['stock', 'stock'],
+   ['attendance', 'attendance live attendanceExit attendanceWifi'], ['employees', 'employees employee employeeSave employeeRemove empWebSet empDocSave empDocGet empDocRemove payrollMonth payrollSave payslipSign empPay payrollReopen payslipData'],
+   ['changelog', 'changeLog'], ['admin', 'siteStats siteHistory'], ['approve', 'requestDecide']].forEach(function (x) { x[1].split(' ').forEach(function (k) { AREA_OF[k] = x[0]; }); });
+  function permOf(role) {
+    if (role === 'Owner') return PERM_AREAS.slice();
+    var raw = ''; try { raw = cfgGet('perm:' + role); } catch (e) {}
+    if (raw) try { var a = JSON.parse(raw); if (Array.isArray(a)) return a.filter(function (k) { return PERM_AREAS.indexOf(k) >= 0; }); } catch (e) {}
+    return (PERM_DEFAULT[role] || []).slice();
+  }
+  function perms(me) {
+    if (me._perm) return me._perm;
+    var out = []; (me.roles || [me.role]).forEach(function (r) { permOf(r).forEach(function (a) { if (out.indexOf(a) < 0) out.push(a); }); });
+    me._perm = out; return out;
+  }
+  function can(me, area) { return me.role === 'Owner' || perms(me).indexOf(area) >= 0; }
+  function needArea(me, area) { if (!can(me, area)) fail('not_allowed'); }
+  function isMgr(me) { return can(me, 'money'); } // sees prices and money
+  function needMgr(me) { if (!isMgr(me) && !(AREA_OF[curAction] && can(me, AREA_OF[curAction]))) fail('not_allowed'); }
+  function canApprove(me) { return can(me, 'approve'); }
   function needApprover(me) { if (!canApprove(me)) fail('not_allowed'); }
   function who(me, req) { return req && req._for ? me.name + ' (approved for ' + req._for + ')' : me.name; }
   /* Receptionists cannot change money that is already recorded: the change becomes a request a Manager or the Owner approves. */
@@ -357,7 +387,11 @@ function deskCore(db, hooks) {
     if (s.expires < stamp()) fail('session_expired');
     var person = find('staff', 'name', s.name);
     if (!person || !yes(person.active) || person.role !== s.role) fail('not_logged_in');
-    var me = { name: s.name, role: s.role };
+    var me = { name: s.name, role: s.role, roles: [s.role] };
+    if (person.role2 && person.role2 !== person.role && ROLES.indexOf(person.role2) >= 0) { // two roles: the higher one leads, the pages of both add up
+      me.roles = [person.role, person.role2].sort(function (a, b) { return ROLES.indexOf(a) - ROLES.indexOf(b); }); me.role = me.roles[0];
+    }
+    if (curAction && AREA_OF[curAction] && !can(me, AREA_OF[curAction])) fail('not_allowed');
     if (me.role === 'Laundry' && curAction && LAUNDRY_OK.indexOf(curAction) < 0) fail('not_allowed');
     if (!req._noSeen) seen(me, t);
     return me;
@@ -513,6 +547,11 @@ function deskCore(db, hooks) {
       v.advancePays = s.booking ? bookingPays(s.booking).filter(function (p) { return Number(p.amount) > 0; }).map(function (p) { return { id: p.id, at: p.at, amount: p.amount, method: p.method, ref: p.ref, note: 'Advance · booking ' + s.booking }; }) : [];
     } else {
       v.guest = String(s.guest || '').split(/\s+/)[0];
+    }
+    if (me.role !== 'Owner') { // Who can see what
+      if (!can(me, 'guest')) v.guest = '';
+      if (!can(me, 'guestphone')) { delete v.phone; delete v.email; delete v.companions; if (v.member) v.member.email = ''; }
+      if (!can(me, 'inroom')) { v.charges = []; v.kit = null; }
     }
     return v;
   }
@@ -1357,7 +1396,8 @@ function deskCore(db, hooks) {
         outAt: '', outPlace: '', outLat: '', outLng: '', outAcc: '', outDevice: '', outHow: '', lastSeen: stamp(), session: tokenKey(token) });
       where = L.place;
     }
-    return { token: token, me: { name: person.name, role: person.role }, attendance: where };
+    var lead = person.role2 && ROLES.indexOf(person.role2) >= 0 && ROLES.indexOf(person.role2) < ROLES.indexOf(person.role) ? person.role2 : person.role;
+    return { token: token, me: { name: person.name, role: lead }, attendance: where };
   };
 
   api.logout = function (req) {
@@ -1388,6 +1428,7 @@ function deskCore(db, hooks) {
   var DESK_OPEN_PRICE = ['Extra mattress', 'Late checkout'];
   api.state = function (req) {
     var me = auth(req), mgr = isMgr(me), t = today();
+    me.perm = me.role === 'Owner' ? PERM_AREAS.slice() : perms(me).slice(); delete me._perm; // the app shows only these pages
     ensureToiletPaper(); priceFix();
     if (me.role === 'Laundry') return { me: me, today: t, now: stamp(), rooms: [], items: [], toBuy: [], stocklog: [], arrivals: [], hk: { stay: [], out: [] }, methods: METHODS, pending: 0, approvals: 0, myRequests: 0, waNew: 0,
       laundryNew: db.all('laundry').filter(function (x) { return x.status === 'At laundry' || x.status === 'Part returned'; }).length };
@@ -1397,14 +1438,15 @@ function deskCore(db, hooks) {
     db.all('bookings').forEach(function (b) {
       if (b.status === 'Confirmed' && b.checkin <= t && b.checkout > t) roomList(b.rooms).forEach(function (n) { arriving[n] = b; });
     });
+    var seeGuest = can(me, 'guest');
     var rooms = db.all('rooms').map(function (r) {
       var o = { room: r.room, type: r.type, beds: r.beds, status: r.status, updated: r.updated, by: r.by };
       var ab = arriving[r.room];
-      if (ab && !(r.stay && stays[r.stay])) o.arriving = { id: ab.id, guest: mgr ? ab.guest : String(ab.guest || '').split(/\s+/)[0], late: ab.checkin < t, comp: ab.comp || '' };
+      if (ab && !(r.stay && stays[r.stay])) o.arriving = { id: ab.id, guest: !seeGuest ? '' : mgr ? ab.guest : String(ab.guest || '').split(/\s+/)[0], late: ab.checkin < t, comp: ab.comp || '' };
       if (mgr) o.rate = r.type ? rateNow(r.type, t) : r.rate;
       var s = r.stay && stays[r.stay];
       if (s) {
-        o.stay = { id: s.id, guest: mgr ? s.guest : String(s.guest || '').split(/\s+/)[0], guests: s.guests, checkin: s.checkin, checkout: s.checkout,
+        o.stay = { id: s.id, guest: !seeGuest ? '' : mgr ? s.guest : String(s.guest || '').split(/\s+/)[0], guests: s.guests, checkin: s.checkin, checkout: s.checkout,
           leavesToday: s.checkout <= t, comp: s.comp || '', rate: Number(s.rate) || 0 }; // rate: for the late check-out step 'full room price'
         if (mgr) o.stay.balance = s.balance;
         var sv = serviceView(s); if (sv) o.service = { day: sv.day, of: sv.of, done: sv.done ? { by: sv.done.by, at: sv.done.at } : null };
@@ -2045,7 +2087,7 @@ function deskCore(db, hooks) {
 
   /* Owner only: entry and exit per person per day. */
   api.attendance = function (req) {
-    var me = auth(req); needOwner(me);
+    var me = auth(req); needArea(me, 'attendance');
     var from = isYmd(req.from) ? req.from : addDays(today(), -6), to = isYmd(req.to) ? req.to : today(), soon = plusHours(stamp(), -0.25);
     var rows = db.all('wifi').filter(function (w) { return w.date >= from && w.date <= to && (!req.name || w.name === req.name); })
       .map(function (w) { return { date: w.date, name: w.name, role: w.role, first: w.first, last: w.exitSet || w.last, autoLast: w.last, exitSet: w.exitSet || '', exitBy: w.exitBy || '', choices: exitChoices(w),
@@ -2066,7 +2108,7 @@ function deskCore(db, hooks) {
     return { ok: true };
   };
   api.live = function (req) {
-    var me = auth(req); needOwner(me);
+    var me = auth(req); needArea(me, 'attendance');
     var now = Date.now(), all = liveList().filter(function (x) { return now - x.t < 150000; });
     var pc = all.filter(function (x) { return x.wifi && isDesk(x.dev); }).map(function (x) { return { name: x.name, role: x.role, dev: x.dev, shown: x.shown, ago: Math.round((now - x.t) / 1000) }; });
     var last = null; try { last = JSON.parse(db.kvGet('pclast') || 'null'); } catch (e) {}
@@ -2075,7 +2117,7 @@ function deskCore(db, hooks) {
 
   /* Owner: who changed what (new server only: every change is written in the database's change log) */
   api.changeLog = function (req) {
-    var me = auth(req); needOwner(me);
+    var me = auth(req); needArea(me, 'changelog');
     if (!hooks.changeLog) fail('changelog_unavailable');
     var rows = hooks.changeLog({ lim: 80, before: req.before ? Number(req.before) : null, who: req.who ? text(req.who, 60) : null }) || [];
     var names = {}; Object.keys(DESK_SCHEMA).forEach(function (t) { names[t] = DESK_SCHEMA[t].sheet; });
@@ -2085,7 +2127,7 @@ function deskCore(db, hooks) {
 
   /* Owner: choose the real exit time for a person's day (one of their last 3 app opens on the desk computer), or go back to automatic. */
   api.attendanceExit = function (req) {
-    var me = auth(req); needOwner(me);
+    var me = auth(req); needArea(me, 'attendance');
     var w = db.all('wifi').filter(function (x) { return x.date === req.date && x.name === req.name; })[0] || fail('not_found');
     var at = String(req.at || '');
     if (at && !exitChoices(w).concat(wifiLogs(w)).some(function (c) { return c.at === at; }) && at !== w.first) fail('bad_time');
@@ -2095,7 +2137,7 @@ function deskCore(db, hooks) {
   };
   /* Owner: save / remove the guest house Wi-Fi (its internet address). */
   api.attendanceWifi = function (req) {
-    var me = auth(req); needOwner(me);
+    var me = auth(req); needArea(me, 'attendance');
     var ip = cleanIp(req.ip); if (!ip) fail('bad_network');
     var list = wifiList().filter(function (x) { return x !== ip; });
     if (!req.remove) list.unshift(ip);
@@ -2895,7 +2937,7 @@ function deskCore(db, hooks) {
 
   api.team = function (req) {
     var me = auth(req); needOwner(me);
-    return { team: db.all('staff').map(function (p) { return { name: p.name, pin: p.pin, role: p.role, active: yes(p.active) }; }) };
+    return { team: db.all('staff').map(function (p) { return { name: p.name, pin: p.pin, role: p.role, role2: p.role2 || '', active: yes(p.active) }; }) };
   };
 
   /* PINs that are easy to guess. The starter PINs are written in the public code, so they must never stay in use. */
@@ -2903,7 +2945,7 @@ function deskCore(db, hooks) {
     pin = String(pin || '');
     if (['1111', '2222', '3333', '7777', '0000', '1234', '4321', '123456', '654321', '000000', '111111', '112233'].indexOf(pin) >= 0 || /^(\d)\1+$/.test(pin)) return 'pin_easy';
     var up = '0123456789012345', dn = '9876543210987654'; if (up.indexOf(pin) >= 0 || dn.indexOf(pin) >= 0) return 'pin_easy';
-    if ((role === 'Owner' || role === 'Manager') && pin.length < 6) return 'pin_short';
+    if ((role === 'Owner' || role === 'Director' || role === 'Manager') && pin.length < 6) return 'pin_short';
     return '';
   }
   function pinWarnings(me) {
@@ -2918,6 +2960,7 @@ function deskCore(db, hooks) {
     var pin = String(req.pin || '').replace(/\D/g, '');
     if (!/^\d{4,6}$/.test(pin)) fail('bad_pin');
     if (ROLES.indexOf(req.role) < 0) fail('bad_role');
+    var role2 = req.role2 && req.role2 !== req.role ? String(req.role2) : ''; if (role2 && ROLES.indexOf(role2) < 0) fail('bad_role');
     var old = req.original ? find('staff', 'name', req.original) : null;
     /* a new or changed PIN must not be an easy one; Owner and Manager (money and accounts) need the full 6 digits. An unchanged PIN is left alone, and the app keeps warning about it. */
     if (!old || String(old.pin) !== pin || old.role !== req.role) { var why = pinWeak(pin, req.role); if (why) fail(why); }
@@ -2931,12 +2974,26 @@ function deskCore(db, hooks) {
       if (owners.length < 2) fail('last_owner');
     }
     if (old) {
-      db.set('staff', old, { name: name, pin: pin, role: req.role, active: active });
-      if (name !== req.original || active === 'No' || req.role !== old.role) {
+      db.set('staff', old, { name: name, pin: pin, role: req.role, role2: role2, active: active });
+      if (name !== req.original || active === 'No' || req.role !== old.role || role2 !== String(old.role2 || '')) {
         db.all('sessions').forEach(function (s) { if (s.name === req.original) db.set('sessions', s, { expires: '2000-01-01 00:00' }); });
       }
-    } else db.add('staff', { name: name, pin: pin, role: req.role, active: active });
+    } else db.add('staff', { name: name, pin: pin, role: req.role, role2: role2, active: active });
     return api.team(req);
+  };
+  /* Settings → Who can see what */
+  api.permGet = function (req) {
+    var me = auth(req); needOwner(me);
+    var out = {}; ROLES.forEach(function (r) { if (r !== 'Owner') out[r] = { on: permOf(r), usual: (PERM_DEFAULT[r] || []).slice() }; });
+    return { roles: out, areas: PERM_AREAS };
+  };
+  api.permSave = function (req) {
+    var me = auth(req); needOwner(me);
+    var role = String(req.role || ''); if (role === 'Owner' || ROLES.indexOf(role) < 0) fail('bad_role');
+    if (req.usual) { cfgSet('perm:' + role, ''); return api.permGet(req); }
+    var on = (Array.isArray(req.on) ? req.on : []).filter(function (k, i, a) { return PERM_AREAS.indexOf(k) >= 0 && a.indexOf(k) === i; });
+    cfgSet('perm:' + role, JSON.stringify(on));
+    return api.permGet(req);
   };
 
   api.itemSave = function (req) {
@@ -3315,7 +3372,7 @@ function deskCore(db, hooks) {
   /* ---- Accounts for the CA (GST filing): everything in a period, owner only. Reads the live records and the archive, so old months are complete too.
        The page works out the GST from each invoice exactly as the printed bill does. ---- */
   api.caReport = function (req) {
-    var me = auth(req); needOwner(me);
+    var me = auth(req); needArea(me, 'reports');
     var from = String(req.from || ''), to = String(req.to || '');
     if (!isYmd(from) || !isYmd(to) || from > to) fail('bad_date');
     if (dayNum(to) - dayNum(from) > 1100) fail('too_long');
@@ -3374,14 +3431,14 @@ function deskCore(db, hooks) {
   }
   function empGet(id) { var e = find('employees', 'id', id); if (!e || e.removed) fail('not_found'); return e; }
   api.employees = function (req) {
-    var me = auth(req); needOwner(me);
+    var me = auth(req); needArea(me, 'employees');
     var list = db.all('employees').filter(function (e) { return !e.removed; }).map(function (e) { return empView(e); })
       .sort(function (a, b) { return (a.status === 'Left') - (b.status === 'Left') || (a.id < b.id ? -1 : 1); });
     return { list: list, next: empNext(), kinds: Object.keys(EMP_DOCS).map(function (k) { return { kind: k, label: EMP_DOCS[k][0], one: !!EMP_DOCS[k][1] }; }) };
   };
-  api.employee = function (req) { var me = auth(req); needOwner(me); return { employee: empView(empGet(req.id), true) }; };
+  api.employee = function (req) { var me = auth(req); needArea(me, 'employees'); return { employee: empView(empGet(req.id), true) }; };
   api.employeeSave = function (req) {
-    var me = auth(req); needOwner(me);
+    var me = auth(req); needArea(me, 'employees');
     var old = req.original ? empGet(req.original) : null, p = {};
     Object.keys(EMP_TEXT).forEach(function (k) { p[k] = text(req[k], EMP_TEXT[k]); });
     if (!p.name) fail('name_required');
@@ -3412,7 +3469,7 @@ function deskCore(db, hooks) {
     return { employee: empView(row, true) };
   };
   api.employeeRemove = function (req) {
-    var me = auth(req); needOwner(me);
+    var me = auth(req); needArea(me, 'employees');
     var e = empGet(req.id);
     db.all('empdocs').forEach(function (d) { if (d.emp === e.id && !d.removed) { db.set('empdocs', d, { removed: stamp() + ' · ' + me.name }); if (hooks.trashFile) try { hooks.trashFile(d.file); } catch (x) {} } });
     db.set('employees', e, { removed: stamp() + ' · ' + me.name });
@@ -3432,7 +3489,7 @@ function deskCore(db, hooks) {
   function empWebRank(t) { var j = String(t.job || ''); return /senior\s*manager/i.test(j) ? 0 : /manager/i.test(j) ? 1 : /reception|front ?(desk|office)/i.test(j) ? 2 : 3; }
   function empWebName(t) { var n = String(t.name || '').toLowerCase(); for (var i = 0; i < EMP_WEB_ORDER.length; i++) if (n.indexOf(EMP_WEB_ORDER[i]) === 0 || n.indexOf(' ' + EMP_WEB_ORDER[i]) >= 0) return i; return EMP_WEB_ORDER.length; }
   api.empWebSet = function (req) {
-    var me = auth(req); needOwner(me);
+    var me = auth(req); needArea(me, 'employees');
     var e = empGet(req.id), wt = find('webteam', 'id', e.id);
     if (!req.on) { if (wt) db.del('webteam', wt); return { web: false }; }
     if (yes(e.director)) fail('director_not_shown');
@@ -3451,7 +3508,7 @@ function deskCore(db, hooks) {
     return { team: list };
   };
   api.empDocSave = function (req) {
-    var me = auth(req); needOwner(me);
+    var me = auth(req); needArea(me, 'employees');
     var e = empGet(req.emp), kind = EMP_DOCS[req.kind] ? req.kind : fail('bad_kind');
     if (!hooks.savePhoto) fail('photos_unavailable');
     var data = String(req.data || '').replace(/^data:image\/\w+;base64,/, '');
@@ -3463,13 +3520,13 @@ function deskCore(db, hooks) {
     return { doc: { id: row.id, kind: kind, label: label, at: row.at }, docs: empDocs(e.id) };
   };
   api.empDocGet = function (req) {
-    var me = auth(req); needOwner(me);
+    var me = auth(req); needArea(me, 'employees');
     var d = find('empdocs', 'id', req.id); if (!d || d.removed) fail('not_found');
     if (!hooks.getPhoto) fail('photos_unavailable');
     return { id: d.id, data: hooks.getPhoto(d.file) };
   };
   api.empDocRemove = function (req) {
-    var me = auth(req); needOwner(me);
+    var me = auth(req); needArea(me, 'employees');
     var d = find('empdocs', 'id', req.id); if (!d || d.removed) fail('not_found');
     db.set('empdocs', d, { removed: stamp() + ' · ' + me.name }); if (hooks.trashFile) try { hooks.trashFile(d.file); } catch (x) {}
     return { docs: empDocs(d.emp) };
@@ -3494,7 +3551,7 @@ function deskCore(db, hooks) {
   function payRows(month) { return db.all('payroll').filter(function (r) { return r.month === month && !r.removed; }); }
   function payView(r) { var o = {}; DESK_SCHEMA.payroll.cols.forEach(function (c) { o[c[0]] = r[c[0]] == null ? '' : r[c[0]]; }); ['rate', 'lop', 'days', 'paidDays', 'basic', 'extra', 'gross', 'pt', 'pf', 'esi', 'tds', 'adv', 'otherDed', 'ded', 'net'].forEach(function (k) { o[k] = Number(o[k]) || 0; }); o.ptAuto = o.ptAuto !== 'No'; return o; }
   api.payrollMonth = function (req) {
-    var me = auth(req); needOwner(me);
+    var me = auth(req); needArea(me, 'employees');
     var month = /^\d{4}-\d{2}$/.test(req.month || '') ? req.month : today().slice(0, 7), first = month + '-01', last = month + '-' + String(monthDays(month)).padStart(2, '0');
     var have = {}; payRows(month).forEach(function (r) { have[r.emp] = r; });
     var rows = db.all('employees').filter(function (e) { return !e.removed && (have[e.id] || ((!e.joined || e.joined <= last) && (!e.left || e.left >= first) && (e.status !== 'Left' || (e.left && e.left >= first)))); })
@@ -3507,7 +3564,7 @@ function deskCore(db, hooks) {
     return { month: month, rows: rows, final: !!fin, days: monthDays(month), ptNote: month >= '2026-10' ? 'West Bengal profession tax, slabs from October 2026: nil up to ₹20,000; ₹100 up to ₹30,000; ₹140 up to ₹50,000; ₹170 up to ₹1,00,000; ₹208 above.' : 'West Bengal profession tax, slabs before October 2026: nil up to ₹10,000; ₹110 up to ₹15,000; ₹130 up to ₹25,000; ₹150 up to ₹40,000; ₹200 above.' };
   };
   api.payrollSave = function (req) {
-    var me = auth(req); needOwner(me);
+    var me = auth(req); needArea(me, 'employees');
     var month = /^\d{4}-\d{2}$/.test(req.month || '') ? req.month : fail('bad_month'), list = Array.isArray(req.rows) ? req.rows : [];
     var have = {}; payRows(month).forEach(function (r) { have[r.emp] = r; });
     var finalise = !!req.finalise, n = 0;
@@ -3529,7 +3586,7 @@ function deskCore(db, hooks) {
   /* the employee's acknowledgement: the printed payslip, signed in ink, photographed or scanned and uploaded.
      The signed copy is the payslip kept for that month; uploading again replaces it and the older photo goes to the Drive bin. */
   api.payslipSign = function (req) {
-    var me = auth(req); needOwner(me);
+    var me = auth(req); needArea(me, 'employees');
     var r = find('payroll', 'id', String(req.month) + '|' + String(req.emp)); if (!r || r.removed) fail('not_found'); if (r.status !== 'Final') fail('not_final');
     var old = r.copyDoc, res = api.empDocSave({ token: req.token, emp: r.emp, kind: 'payslip', data: req.data, label: 'Signed payslip ' + r.month + ' · ' + r.slipNo });
     db.set('payroll', r, { copyDoc: res.doc.id, signed: stamp() + ' · uploaded by ' + me.name });
@@ -3538,20 +3595,20 @@ function deskCore(db, hooks) {
   };
   /* one person's pay, every month: for their profile */
   api.empPay = function (req) {
-    var me = auth(req); needOwner(me);
+    var me = auth(req); needArea(me, 'employees');
     var e = find('employees', 'id', req.id); if (!e || e.removed) fail('not_found');
     var rows = db.all('payroll').filter(function (r) { return r.emp === e.id && !r.removed; }).map(payView).sort(function (a, b) { return a.month < b.month ? 1 : -1; });
     return { emp: e.id, rows: rows };
   };
   api.payrollReopen = function (req) {
-    var me = auth(req); needOwner(me);
+    var me = auth(req); needArea(me, 'employees');
     var month = /^\d{4}-\d{2}$/.test(req.month || '') ? req.month : fail('bad_month');
     payRows(month).forEach(function (r) { if (!req.emp || r.emp === req.emp) db.set('payroll', r, { status: 'Draft', edited: stamp() + ' · ' + me.name + ' (reopened)' }); });
     return api.payrollMonth({ token: req.token, month: month });
   };
   /* everything a payslip needs about the person (full bank and ID details stay on the server; the slip shows the last 4 digits) */
   api.payslipData = function (req) {
-    var me = auth(req); needOwner(me);
+    var me = auth(req); needArea(me, 'employees');
     var month = /^\d{4}-\d{2}$/.test(req.month || '') ? req.month : fail('bad_month');
     var rows = payRows(month).filter(function (r) { return r.status === 'Final' && (!req.emp || r.emp === req.emp); });
     if (!rows.length) fail('not_final');
@@ -3600,7 +3657,7 @@ function deskCore(db, hooks) {
     catch (e) { fail(String(e && e.message || e)); }
   };
   api.siteHistory = function (req) {
-    var me = auth(req); if (!canApprove(me)) fail('not_allowed');
+    var me = auth(req); needArea(me, 'admin');
     var what = String(req.what || ''), t = today();
     function top(o, n) { return Object.keys(o).map(function (k) { return [k, o[k]]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, n); }
     function allDays() {
@@ -3674,7 +3731,7 @@ function deskCore(db, hooks) {
   };
   /* everything the admin page shows: Owner and Manager only */
   api.siteStats = function (req) {
-    var me = auth(req); if (!canApprove(me)) fail('not_allowed');
+    var me = auth(req); needArea(me, 'admin');
     var t = today(), now = stamp(), byDay = {}, days = [], i;
     db.all('visits').forEach(function (v) { (byDay[v.day] = byDay[v.day] || []).push(v); });
     var old = {}; db.all('visitdays').forEach(function (r) { old[r.date] = r; });
@@ -3998,7 +4055,7 @@ function deskCore(db, hooks) {
   /* Sales = room + extras of stays, counted in the month the guest checked out.
      Collected = money received (net of refunds), counted on the day it was received. */
   api.report = function (req) {
-    var me = auth(req); needOwner(me);
+    var me = auth(req); needArea(me, 'reports');
     var year = String(req.year || today().slice(0, 4)).replace(/\D/g, '').slice(0, 4);
     var nRooms = db.all('rooms').length || 11, years = {};
     function blank(m) { return { month: m, rooms: 0, extras: 0, sales: 0, nights: 0, stays: 0, guests: 0, collected: 0, refunds: 0, byMethod: {}, occupancy: 0, adr: 0 }; }
@@ -4082,7 +4139,7 @@ function deskCore(db, hooks) {
   api.calendar = function (req) {
     var me = auth(req), mgr = isMgr(me);
     var from = isYmd(req.from) ? req.from : today(), days = Math.min(62, Math.max(1, Math.round(Number(req.days || 31)))), to = addDays(from, days);
-    function nm(g) { return mgr ? g : String(g || '').split(/\s+/)[0]; }
+    function nm(g) { return !can(me, 'guest') ? '' : mgr ? g : String(g || '').split(/\s+/)[0]; }
     var bars = [];
     db.all('stays').forEach(function (s) {
       var end = s.status === 'In house' && s.checkout <= today() ? addDays(today(), 1) : s.checkout;
