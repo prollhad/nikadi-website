@@ -202,6 +202,7 @@ function deskHandle_(req) {
     hash: typeof hash_ === 'function' ? hash_ : null,
     memberHistory: typeof history_ === 'function' ? function (ph) { return history_(String(ph), 300); } : null,
     memberTxAll: typeof history_ === 'function' ? function () { return history_(null, 200000); } : null,
+    membersUpper: typeof membersUpper_ === 'function' ? membersUpper_ : null,
     memberByToken: typeof sessionGet_ === 'function' ? function (tk) { return sessionGet_(tk, 'member'); } : null,
     onStayChange: typeof memberStayAdjust_ === 'function' ? memberStayAdjust_ : null,
     onCheckoutUndo: typeof memberCheckoutUndo_ === 'function' ? memberCheckoutUndo_ : null,

@@ -257,6 +257,11 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
   console.log('site stats', no.error, '|', mgr.ok || mgr.error, JSON.stringify(mgr.day), 'live', mgr.live, 'pages', JSON.stringify(mgr.pages), 'refs', JSON.stringify(mgr.refs), 'zones', JSON.stringify(mgr.zones), 'members', mgr.members && mgr.members.list.length, 'bookings', JSON.stringify(mgr.bookings));
   if (no.ok || !mgr.ok || mgr.day.visits !== 2 || mgr.day.visitors !== 2 || mgr.day.pages !== 3 || mgr.day.secs !== 105 || mgr.day.taps.wa !== 1 || mgr.live !== 2 || mgr.days.length !== 90 || !mgr.members) throw new Error('site stats broken');
 }
+{ // one-off: existing names to capitals
+  const no = await call('deskNamesUpper', {}), up = await call('deskNamesUpper', { token: tok });
+  console.log('names upper', no.error, JSON.stringify(up.changed));
+  if (no.ok || !up.ok || !(up.changed.stays >= 0) || typeof up.changed.members !== 'number') throw new Error('names upper broken');
+}
 { // admin page login
   const h0 = await call('deskAdminHasLogin', {});
   const bad = await call('deskAdminSetLogin', { user: 'boss', pass: 'Test#Pass99' });

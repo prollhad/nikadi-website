@@ -423,6 +423,17 @@ function memberDesk_(phone) {
 }
 
 /* Admin page: every member with level, points and status (Owner / Manager only; the staff side checks who is asking). */
+/* One-off (owner, 8 Dec 2026): member names already saved go to CAPITAL LETTERS (Members and Transactions sheets) */
+function membersUpper_() {
+  var n = 0;
+  [['members', 2], ['tx', 3]].forEach(function (x) {
+    var sh = sheet_(x[0]), last = sh.getLastRow(); if (last < 2) return;
+    var rg = sh.getRange(2, x[1], last - 1, 1), v = rg.getValues(), ch = false;
+    v.forEach(function (r) { var u = nameCase_(r[0]); if (r[0] && u !== String(r[0])) { r[0] = u; ch = true; n++; } });
+    if (ch) rg.setValues(v);
+  });
+  return n;
+}
 function membersAdmin_() {
   var sh = sheet_('members'), n = sh.getLastRow(), list = [];
   if (n >= 2) sh.getRange(2, 1, n - 1, TABS.members.length).getValues().forEach(function (r) {

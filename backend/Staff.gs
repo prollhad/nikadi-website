@@ -3558,6 +3558,16 @@ function deskCore(db, hooks) {
     return { month: month, slips: rows.map(function (r) { var e = find('employees', 'id', r.emp) || {}, last4 = function (v) { v = String(v || ''); return v ? 'XXXX' + v.slice(-4) : ''; };
       return Object.assign(payView(r), { father: e.father || '', joined: e.joined || '', bank: e.bank || '', accNo: last4(e.accNo), ifsc: e.ifsc || '', pan: e.pan ? e.pan.slice(0, 2) + 'XXXXX' + e.pan.slice(-3) : '', uan: e.uan || '', esic: e.esic || '', gender: e.gender || '' }); }) };
   };
+  /* One-off tidy (owner, 8 Dec 2026): every guest and member name already saved goes to CAPITAL LETTERS, like new ones. */
+  api.namesUpper = function (req) {
+    var me = auth(req); needOwner(me);
+    var F = { stays: 'guest', bookings: 'guest', bills: 'guest', commissions: 'guest', guestids: 'guest', regs: 'name', wa: 'name', ownbills: 'guest' }, out = {};
+    Object.keys(F).forEach(function (t) { var f = F[t], n = 0;
+      db.all(t).forEach(function (r) { var v = String(r[f] == null ? '' : r[f]), u = nameCase(v); if (v && u !== v) { var p = {}; p[f] = u; db.set(t, r, p); n++; } });
+      out[t] = n; });
+    if (hooks.membersUpper) try { out.members = hooks.membersUpper(); } catch (e) { out.members = 'error: ' + e; }
+    return { changed: out };
+  };
   api.backupAll = function (req) {
     var me = auth(req); needOwner(me);
     var skip = { sessions: 1, billpdfs: 1 }, out = {};
@@ -4686,6 +4696,7 @@ function deskHandle_(req) {
     hash: typeof hash_ === 'function' ? hash_ : null,
     memberHistory: typeof history_ === 'function' ? function (ph) { return history_(String(ph), 300); } : null,
     memberTxAll: typeof history_ === 'function' ? function () { return history_(null, 200000); } : null,
+    membersUpper: typeof membersUpper_ === 'function' ? membersUpper_ : null,
     memberByToken: typeof sessionGet_ === 'function' ? function (tk) { return sessionGet_(tk, 'member'); } : null,
     onStayChange: typeof memberStayAdjust_ === 'function' ? memberStayAdjust_ : null,
     onCheckoutUndo: typeof memberCheckoutUndo_ === 'function' ? memberCheckoutUndo_ : null,
