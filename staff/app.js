@@ -2243,7 +2243,8 @@
       box.innerHTML = '<div class="here-h"><p class="kicker">At the guest house now</p><span class="small">' + (p.length ? p.length + (p.length === 1 ? ' person' : ' people') : 'No one') + ' · updated ' + esc(clockOf(r.at)) + '</span></div>' +
         (p.length ? '<div class="here-list">' + p.map(function (x) {
           return '<div class="here-p"><i></i><span><b>' + esc(x.name) + '</b> <span class="small">· ' + esc(x.role) + '</span><br><span class="small">' + (x.how === 'wifi' ? 'Guest house Wi-Fi' : 'Within 50 m') + ' · since ' + esc(clockOf(x.since)) + '</span></span></div>';
-        }).join('') + '</div>' : '<p class="small" style="margin:0">No one has the app open at the guest house right now.</p>');
+        }).join('') + '</div>' : r.last ? '<div class="here-list"><div class="here-p here-last"><i></i><span><span class="small">Last at the guest house</span><br><b>' + esc(r.last.name) + '</b> <span class="small">· ' + esc(r.last.role) + '</span><br><span class="small">' + (r.last.how === 'wifi' ? 'Guest house Wi-Fi' : 'Within 50 m') + ' · ' + esc(tShort(r.last.at)) + '</span></span></div></div>'
+          : '<p class="small" style="margin:0">No one has the app open at the guest house right now.</p>');
     }, function () {});
   }
   function clockOf(st) { var m = /(\d{2}):(\d{2})/.exec(String(st || '').slice(11)); if (!m) return ''; var h = +m[1]; return (h % 12 || 12) + ':' + m[2] + (h < 12 ? ' AM' : ' PM'); }

@@ -954,3 +954,4 @@ button,a,[role=button],.btn,.idc-slot{touch-action:manipulation;-webkit-user-sel
 .here-p{display:flex;align-items:center;gap:10px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.02)}
 .here-p i{width:8px;height:8px;border-radius:50%;background:#5fbf7f;box-shadow:0 0 0 3px rgba(95,191,127,.18);flex:none}
 .here-p b{font-weight:500}
+.here-last{border-style:dashed;opacity:.85}.here-last i{background:#8a8278;box-shadow:0 0 0 3px rgba(138,130,120,.18)}

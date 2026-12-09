@@ -2116,7 +2116,8 @@ function deskCore(db, hooks) {
     if (!how && h && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180 && !(lat === 0 && lng === 0) && metres(h, { lat: lat, lng: lng }) <= DESK_HERE_RADIUS + Math.min(acc, 50)) how = 'near';
     var since = ''; if (how) { var hs = {}; try { hs = JSON.parse(db.kvGet('herenow') || '{}') || {}; } catch (e) { hs = {}; }
       var prev = hs[me.name]; since = prev && now - prev.t < 900000 ? prev.since : stamp(); hs[me.name] = { since: since, t: now };
-      Object.keys(hs).forEach(function (k) { if (now - hs[k].t > 900000) delete hs[k]; }); db.kvSet('herenow', JSON.stringify(hs), 43200); }
+      Object.keys(hs).forEach(function (k) { if (now - hs[k].t > 900000) delete hs[k]; }); db.kvSet('herenow', JSON.stringify(hs), 43200);
+      db.kvSet('herelast', JSON.stringify({ name: me.name, role: me.role, how: how, at: stamp() }), 2592000); } // shown when no one is there now
     a.push({ name: me.name, role: me.role, dev: dev, wifi: !!req.wifi, shown: !!req.shown, t: now, at: stamp(), how: how, since: since });
     db.kvSet('live', JSON.stringify(a.slice(-30)), 21600);
     if (req.wifi && isDesk(dev)) db.kvSet('pclast', JSON.stringify({ name: me.name, dev: dev, at: stamp() }), 21600);
@@ -2128,7 +2129,8 @@ function deskCore(db, hooks) {
     var now = Date.now(), seen = {}, out = [];
     liveList().filter(function (x) { return x.how && now - x.t < 180000; }).sort(function (a, b) { return b.t - a.t; }).forEach(function (x) {
       if (seen[x.name]) return; seen[x.name] = 1; out.push({ name: x.name, role: x.role, how: x.how, since: x.since || x.at, dev: x.dev }); });
-    return { people: out.sort(function (a, b) { return String(a.since) < String(b.since) ? -1 : 1; }), at: stamp(), spot: !!home() };
+    var last = null; if (!out.length) try { last = JSON.parse(db.kvGet('herelast') || 'null'); } catch (e) { last = null; }
+    return { people: out.sort(function (a, b) { return String(a.since) < String(b.since) ? -1 : 1; }), last: last, at: stamp(), spot: !!home() };
   };
   api.live = function (req) {
     var me = auth(req); needArea(me, 'attendance');
