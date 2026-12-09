@@ -4127,7 +4127,7 @@ function deskCore(db, hooks) {
         opens: Number(w.opens || 0), device: w.device, lastDevice: w.lastDevice, now: !w.exitSet && w.date === today() && w.last >= soon }; })
       .sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : (a.first < b.first ? -1 : 1); });
     var people = db.all('staff').filter(function (p) { return DESK_WIFI_ROLES.indexOf(p.role) >= 0; }).map(function (p) { return { name: p.name, role: p.role, active: yes(p.active) }; });
-    return { from: from, to: to, rows: rows, people: people, wifi: wifiList(), others: otherNets().filter(function (x) { return wifiList().indexOf(x.ip) < 0; }) };
+    return { spot: !!home(), from: from, to: to, rows: rows, people: people, wifi: wifiList(), others: otherNets().filter(function (x) { return wifiList().indexOf(x.ip) < 0; }) };
   };
   /* Live: every open copy of the app sends a small "still open" signal each minute. The owner sees if the app is open on the guest house PC. */
   function liveList() { try { var a = JSON.parse(db.kvGet('live') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
@@ -4180,6 +4180,14 @@ function deskCore(db, hooks) {
     if (at && at < w.first) fail('bad_time');
     db.set('wifi', w, { exitSet: at, exitBy: at ? me.name + ' · ' + stamp() : '' });
     return { ok: true };
+  };
+  /* Owner: "I am at the guest house" — saves the phone's spot; "At the guest house now" counts 50 m around it. */
+  api.attendancePlace = function (req) {
+    var me = auth(req); needOwner(me);
+    var l = req.loc || {}, lat = Number(l.lat), lng = Number(l.lng);
+    if (!(lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) || (lat === 0 && lng === 0)) fail('bad_location');
+    cfgSet('home', lat.toFixed(6) + ',' + lng.toFixed(6) + ',' + DESK_ATTEND_RADIUS);
+    return { spot: true };
   };
   /* Owner: save / remove the guest house Wi-Fi (its internet address). */
   api.attendanceWifi = function (req) {

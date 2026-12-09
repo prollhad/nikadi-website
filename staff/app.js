@@ -3640,7 +3640,9 @@
       '<p class="small">Entry = first time the person opened the staff app on the guest house Wi-Fi that day. Exit = the last time (the app also checks in every 10 minutes while it is open on screen). Staff need to be logged in on their phone and open the app when they arrive and before they leave.</p></details>' +
       '<div class="panel"><div class="sec-h"><h2>Guest house Wi-Fi</h2></div>' +
       (d.wifi.length ? '<div class="list">' + d.wifi.map(function (ip) { return '<div class="bl"><span class="t"><b>Saved network</b><small>Internet address ' + esc(ip) + '</small></span><span class="a"><button class="btn btn-quiet sm danger" type="button" data-rm="' + esc(ip) + '">Remove</button></span></div>'; }).join('') + '</div>' : '<p class="small">No Wi-Fi saved yet.</p>') +
-      '<button class="btn btn-line" type="button" id="awifi">This device is on the guest house Wi-Fi now: save it</button><p class="err" id="aerr" role="alert"></p>' +
+      '<button class="btn btn-line" type="button" id="awifi">This device is on the guest house Wi-Fi now: save it</button>' +
+      '<p class="small" style="margin:10px 0 6px">Guest house spot (for "At the guest house now", 50 m around it): ' + (d.spot ? 'saved.' : 'not saved yet.') + '</p>' +
+      '<button class="btn btn-line" type="button" id="aspot">I am at the guest house: save this phone\'s spot</button><p class="err" id="aerr" role="alert"></p>' +
       (d.others.length ? '<div class="sec-h"><h3>Other networks staff opened the app on</h3></div><p class="small">If your internet provider changes the guest house address (for example after the router restarts), staff on the Wi-Fi show up here. Add it if you know they were at the guest house.</p><div class="list">' +
         d.others.map(function (o) { return '<div class="bl"><span class="t"><b>' + esc(o.name) + '</b><small>' + esc(tShort(o.at)) + ' · ' + esc(o.ip) + '</small></span><span class="a"><button class="btn btn-quiet sm" type="button" data-add="' + esc(o.ip) + '">Add as guest house Wi-Fi</button></span></div>'; }).join('') + '</div>' : '') +
       '</div>';
@@ -3653,6 +3655,13 @@
       busy(x, true); $('#aerr', v).textContent = '';
       api('deskAttendanceWifi', { ip: ip, remove: !!remove }).then(function () { toast(remove ? 'Network removed' : 'Guest house Wi-Fi saved'); ATT.data = null; render(); }, function (e) { busy(x, false); $('#aerr', v).textContent = errText(e); });
     }
+    $('#aspot', v).onclick = function () {
+      var x = this; busy(x, true); $('#aerr', v).textContent = '';
+      getLoc(15000).then(function (g) {
+        if (!g.loc) { busy(x, false); $('#aerr', v).textContent = g.locErr === 'denied' ? 'Location is blocked for this app. Allow location and try again.' : 'Could not get the location. Try again outside or near a window.'; return; }
+        api('deskAttendancePlace', { loc: g.loc }).then(function () { toast('Guest house spot saved'); ATT.data = null; render(); }, function (e) { busy(x, false); $('#aerr', v).textContent = errText(e); });
+      });
+    };
     $('#awifi', v).onclick = function () {
       var x = this; busy(x, true);
       publicIp().then(function (ip) { save(ip, false, x); }, function () { busy(x, false); $('#aerr', v).textContent = 'Could not check the network. Check the internet and try again.'; });
