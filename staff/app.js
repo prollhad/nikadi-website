@@ -2242,8 +2242,8 @@
       box.className = 'holbox here-box';
       box.innerHTML = '<div class="here-h"><p class="kicker">At the guest house now</p><span class="small">' + (p.length ? p.length + (p.length === 1 ? ' person' : ' people') : 'No one') + ' · updated ' + esc(clockOf(r.at)) + '</span></div>' +
         (p.length ? '<div class="here-list">' + p.map(function (x) {
-          return '<div class="here-p"><i></i><span><b>' + esc(x.name) + '</b> <span class="small">· ' + esc(x.role) + '</span><br><span class="small">' + (x.how === 'wifi' ? 'Guest house Wi-Fi' : 'Within 50 m') + ' · since ' + esc(clockOf(x.since)) + '</span></span></div>';
-        }).join('') + '</div>' : r.last ? '<div class="here-list"><div class="here-p here-last"><i></i><span><span class="small">Last at the guest house</span><br><b>' + esc(r.last.name) + '</b> <span class="small">· ' + esc(r.last.role) + '</span><br><span class="small">' + (r.last.how === 'wifi' ? 'Guest house Wi-Fi' : 'Within 50 m') + ' · ' + esc(tShort(r.last.at)) + '</span></span></div></div>'
+          return '<div class="here-p"><i></i><span><b>' + esc(x.name) + '</b> <span class="small">· ' + esc(x.role) + '</span><br><span class="small">' + (x.how === 'wifi' ? 'Guest house Wi-Fi' : 'Within 50 m') + ' · since ' + esc(clockOf(x.since)) + '</span></span>' + callBtn(x.phone) + '</div>';
+        }).join('') + '</div>' : r.last ? '<div class="here-list"><div class="here-p here-last"><i></i><span><span class="small">Last at the guest house</span><br><b>' + esc(r.last.name) + '</b> <span class="small">· ' + esc(r.last.role) + '</span><br><span class="small">' + (r.last.how === 'wifi' ? 'Guest house Wi-Fi' : 'Within 50 m') + ' · ' + esc(tShort(r.last.at)) + '</span></span>' + callBtn(r.last.phone) + '</div></div>'
           : '<p class="small" style="margin:0">No one has the app open at the guest house right now.</p>');
     }, function () {});
   }
@@ -3591,6 +3591,10 @@
   }
   function dur(min) { if (min == null) return '—'; var h = Math.floor(min / 60), m = min % 60; return h + 'h ' + String(m).padStart(2, '0') + 'm'; }
   function clock(st) { var m = /(\d\d):(\d\d)/.exec(String(st || '').slice(11)); if (!m) return '—'; var h = +m[1]; return ((h % 12) || 12) + ':' + m[2] + (h < 12 ? ' AM' : ' PM'); }
+  /* a call button next to a name (owner, 9 Dec 2026): tapping it calls the person on the owner's phone */
+  function callBtn(phone) { phone = String(phone || '').replace(/\D/g, ''); if (!phone) return ''; var nice = phone.length === 10 ? '+91 ' + phone : '+' + phone;
+    return '<a class="callb" href="tel:' + (phone.length === 10 ? '+91' : '+') + phone + '" title="Call ' + nice + '" aria-label="Call ' + nice + '" onclick="event.stopPropagation()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg></a>'; }
+  function visitLine(vs) { if (!vs || vs.length < 2) return ''; return '<small class="visits">' + vs.length + ' visits · ' + vs.map(function (x) { return clock(x.in) + '–' + (x.last && x.mins < 15 ? 'now' : clock(x.out)); }).join(' · ') + '</small>'; }
   var LIVE_T = null;
   function ago(sec) { return sec < 60 ? sec + ' s ago' : Math.round(sec / 60) + ' min ago'; }
   function liveLoad(v) {
@@ -3624,8 +3628,9 @@
       (d.wifi.length ? '' : '<div class="bstat k-warn">' + ICON.attendance + '<span><b>Set up first:</b> connect this phone or PC to the guest house Wi-Fi and tap “This device is on the guest house Wi-Fi” at the bottom of this page.</span></div>') +
       '<div class="panel live-pc" id="livepc"><div class="sec-h"><h2>Guest house PC · live</h2><span class="small">updates every 30 seconds</span></div><div id="livebody" class="loading">Checking…</div></div>' +
       '<div class="panel"><div class="sec-h"><h2>At the guest house now</h2><span class="small">app opened on the Wi-Fi in the last 15 min</span></div>' + (now.length ? '<div class="list">' + now.map(function (r) {
-        return '<div class="bl"><span class="t"><b>' + esc(r.name) + '</b><small>' + esc(r.role) + ' · came in ' + esc(clock(r.first)) + ' · ' + esc(r.lastDevice || r.device || '') + '</small></span><span class="a"><span class="ptag k-ok">On Wi-Fi</span></span></div>';
+        return '<div class="bl"><span class="t"><b>' + esc(r.name) + '</b><small>' + esc(r.role) + ' · came in ' + esc(clock(r.first)) + ' · ' + esc(r.lastDevice || r.device || '') + '</small></span><span class="a">' + callBtn(r.phone) + '<span class="ptag k-ok">On Wi-Fi</span></span></div>';
       }).join('') + '</div>' : '<p class="small">Nobody right now.</p>') + '</div>' +
+      (d.noPhone && d.noPhone.length ? '<p class="small" style="margin:2px 2px 10px">No phone saved for the call button: ' + d.noPhone.map(esc).join(', ') + '. Add it in Settings → Team &amp; PINs.</p>' : '') +
       '<div class="att-filters">' + seg('arange', ['Day', 'Week', 'Month', 'Year'], { today: 'Day', week: 'Week', month: 'Month', year: 'Year' }[ATT.range] || 'Week') +
       '<select class="input" id="aname"><option value="">Everyone</option>' + d.people.map(function (p) { return '<option' + (p.name === ATT.name ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '</select></div>' +
       (Object.keys(tot).length ? '<div class="kpis">' + Object.keys(tot).map(function (n) { var t = tot[n]; return '<div class="kpi"><span>' + esc(n) + '</span><b>' + dur(t.min) + '</b><small>' + esc(t.role) + ' · ' + t.days + ' day' + (t.days > 1 ? 's' : '') + ' at work</small></div>'; }).join('') + '</div>' : '') +
@@ -3633,7 +3638,7 @@
       (rows.length ? '<div class="tbl-wrap"><table class="tbl att"><thead><tr><th>Person</th><th>Entry</th><th>Exit</th><th class="r">Time</th><th class="r hide-s">Opens</th></tr></thead><tbody>' +
         Object.keys(byDay).map(function (day) {
           return '<tr class="day"><td colspan="5">' + esc(day === today ? 'Today' : dShort(day)) + '</td></tr>' + byDay[day].map(function (r) {
-            return '<tr><td><b>' + esc(r.name) + '</b><small>' + esc(r.role) + '</small></td><td>' + esc(clock(r.first)) + '<small class="dev">' + esc(r.device || '') + '</small></td>' +
+            return '<tr><td><b>' + esc(r.name) + '</b>' + callBtn(r.phone) + '<small>' + esc(r.role) + '</small>' + visitLine(r.visits) + '</td><td>' + esc(clock(r.first)) + '<small class="dev">' + esc(r.device || '') + '</small></td>' +
               '<td><button type="button" class="att-ex" data-ex="' + esc(day + '|' + r.name) + '">' + (r.now ? '<span class="ptag k-ok">Still here</span><small class="dev">last ' + esc(clock(r.last)) + '</small>' : esc(clock(r.last)) + (r.exitSet ? '<small class="dev set">✓ chosen by owner</small>' : r.lastDevice && r.lastDevice !== r.device ? '<small class="dev">' + esc(r.lastDevice) + '</small>' : '')) + '<small class="dev edit">Change exit ›</small></button></td>' +
               '<td class="r">' + dur(hm(r.first, r.last)) + '</td><td class="r hide-s">' + r.opens + '</td></tr>';
           }).join('');
@@ -3753,7 +3758,7 @@
       body.innerHTML = '<div class="roles"><p><b>Owner</b> Everything, plus team, PINs and prices.</p><p><b>Director</b> What you choose in Settings → Who can see what.</p><p><b>Manager</b> Everything at the desk, and approves reception\'s money changes.</p>' +
         '<p><b>Receptionist</b> Check-ins, bookings, payments and bills. Cannot change money once recorded: refunds, removing paid items and corrections need a manager\'s approval.</p><p><b>Staff</b> Rooms, add items, cleaning and stock. No money.</p><p><b>Laundry</b> Only the Laundry screen: lists what they take and bring back. Reception counts and approves each time.</p></div>' +
         '<div class="list">' + team.map(function (p, i) {
-          return '<div class="bl tap" data-i="' + i + '"><span class="t">' + esc(p.name) + (p.active ? '' : ' · <span class="small">inactive</span>') + '</span><span class="d">' + esc(p.role + (p.role2 ? ' & ' + p.role2 : '')) + ' · PIN ' + esc(p.pin) + '</span><span class="a">Edit</span></div>';
+          return '<div class="bl tap" data-i="' + i + '"><span class="t">' + esc(p.name) + (p.active ? '' : ' · <span class="small">inactive</span>') + '</span><span class="d">' + esc(p.role + (p.role2 ? ' & ' + p.role2 : '')) + ' · PIN ' + esc(p.pin) + (p.phone ? ' · 📞' : '') + '</span><span class="a">Edit</span></div>';
         }).join('') + '</div><button class="btn btn-gold" type="button" id="add">Add a person</button>';
       $$('[data-i]', body).forEach(function (b) { b.onclick = function () { editPerson(team[Number(b.dataset.i)]); }; });
       $('#add', body).onclick = function () { editPerson(null); };
@@ -3762,13 +3767,14 @@
       var b2 = openSheet(p ? 'Edit ' + p.name : 'Add a person');
       b2.innerHTML = field('Name', '<input class="input" id="t-name" maxlength="40" value="' + esc(p ? p.name : '') + '">', true) +
         field('PIN (6 digits for Owner and Manager, 4 to 6 for others)', '<input class="input" id="t-pin" inputmode="numeric" maxlength="6" value="' + esc(p ? p.pin : '') + '">', true) +
+        field('Phone (for the call button)', '<input class="input" id="t-phone" inputmode="numeric" maxlength="15" placeholder="10-digit mobile" value="' + esc(p && p.phone ? p.phone : '') + '">') +
         '<div class="field"><span>Role</span>' + seg('role', ['Owner', 'Director', 'Manager', 'Receptionist', 'Staff', 'Laundry'], p ? p.role : 'Staff') + '</div>' +
           '<div class="field"><span>Second role (optional)</span>' + seg('role2', ['None', 'Owner', 'Director', 'Manager', 'Receptionist', 'Staff', 'Laundry'], p && p.role2 ? p.role2 : 'None') + '<span class="small">For someone who is two things, e.g. Owner and Director. They switch between the two in the app (tap the role under their name).</span></div>' +
         '<label class="toggle"><span>Active (can log in)</span><input type="checkbox" id="t-act"' + (!p || p.active ? ' checked' : '') + '></label>' +
         '<p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" id="go" type="button">Save</button>';
       wireSegs(b2);
       $('#go', b2).onclick = function () {
-        submit(this, $('#err', b2), 'deskTeamSave', { original: p ? p.name : '', name: $('#t-name', b2).value, pin: $('#t-pin', b2).value, role: segVal(b2, 'role'), role2: segVal(b2, 'role2') === 'None' ? '' : segVal(b2, 'role2'), active: $('#t-act', b2).checked },
+        submit(this, $('#err', b2), 'deskTeamSave', { original: p ? p.name : '', name: $('#t-name', b2).value, pin: $('#t-pin', b2).value, role: segVal(b2, 'role'), role2: segVal(b2, 'role2') === 'None' ? '' : segVal(b2, 'role2'), active: $('#t-act', b2).checked, phone: $('#t-phone', b2).value },
           function (r) { toast('Saved'); closeSheet(); draw(r.team); });
       };
     }

@@ -294,6 +294,16 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
   console.log('expenses split', mine.ok || mine.error, own.ok || own.error, lr.list.map(e => e.item).join('|'), lo.list.length, peek.error);
   if (!mine.ok || !own.ok || lr.list.some(e => e.item === 'Owner test') || !lr.list.some(e => e.item === 'Phenyl test') || !lo.list.some(e => e.item === 'Phenyl test') || !lo.list.some(e => e.item === 'Owner test') || peek.error !== 'not_found') throw new Error('expense split broken');
 }
+{ // attendance: visits split by a 1-hour gap + phone + call
+  const ph = await call('deskTeamSave', { token: tok, name: 'Att Tester', role: 'Receptionist', pin: '4466', active: true, phone: '98001 23456' });
+  const pl = await call('deskLogin', { pin: '4466' });
+  await call('deskAttendanceWifi', { token: tok, ip: '103.175.62.201' });
+  await call('deskPresence', { token: pl.token, ip: '103.175.62.201', device: 'Android phone · Chrome' });
+  const att = await call('deskAttendance', { token: tok, name: 'Att Tester' });
+  const row = att.rows.find(r => r.date === att.to);
+  console.log('att phone/visits', ph.ok, row && row.phone, row && row.visits && row.visits.length, (att.noPhone||[]).length);
+  if (!ph.ok || !row || row.phone !== '9800123456' || !(row.visits && row.visits.length >= 1)) throw new Error('attendance phone/visits broken');
+}
 { // At the guest house now: Wi-Fi or within 50 m of the spot
   const hl2 = await call('deskLogin', { pin: '2222' });
   const h0 = await call('deskHere', { token: tok });

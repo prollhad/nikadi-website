@@ -955,3 +955,10 @@ button,a,[role=button],.btn,.idc-slot{touch-action:manipulation;-webkit-user-sel
 .here-p i{width:8px;height:8px;border-radius:50%;background:#5fbf7f;box-shadow:0 0 0 3px rgba(95,191,127,.18);flex:none}
 .here-p b{font-weight:500}
 .here-last{border-style:dashed;opacity:.85}.here-last i{background:#8a8278;box-shadow:0 0 0 3px rgba(138,130,120,.18)}
+
+/* Call button next to a name (9 Dec 2026) */
+.callb{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;border:1px solid var(--gold);color:var(--gold-hi);background:rgba(201,163,90,.12);vertical-align:middle;margin-left:8px;flex:none;text-decoration:none}
+.callb:hover{background:rgba(201,163,90,.22)}
+.callb svg{width:15px;height:15px}
+.here-p .callb{margin-left:auto}
+.tbl.att .visits{display:block;color:var(--muted);margin-top:2px;font-size:.72rem}

@@ -2193,7 +2193,7 @@ var DESK_SCHEMA = {
     ['prices', 'Prices used (system)', 's'], ['paid', 'Paid'], ['note', 'Note'], ['edited', 'Changes after approval'], ['drive', 'Drive record (file ID)', 's'], ['dkey', 'Drive record version (system)', 's']] },
   linenlog: { sheet: 'Linen log', lazy: true, cols: [['at', 'Time', 't'], ['item', 'Item'], ['qty', 'Qty', 'n'], ['from', 'From'], ['to', 'To'], ['reason', 'Reason'], ['room', 'Room'], ['by', 'By']] },
   stocklog: { sheet: 'Stock log', cols: [['at', 'Date', 't'], ['item', 'Item'], ['change', 'Change', 'n'], ['left', 'Left', 'n'], ['reason', 'Reason'], ['room', 'Room'], ['by', 'By']] },
-  staff: { sheet: 'Staff', cols: [['name', 'Name'], ['pin', 'PIN', 's'], ['role', 'Role'], ['active', 'Active'], ['role2', 'Second role']] },
+  staff: { sheet: 'Staff', cols: [['name', 'Name'], ['pin', 'PIN', 's'], ['role', 'Role'], ['active', 'Active'], ['role2', 'Second role'], ['phone', 'Phone', 's']] },
   sessions: { sheet: 'Staff sessions', hidden: true, cols: [['token', 'Token', 's'], ['name', 'Name'], ['role', 'Role'], ['expires', 'Expires', 't'], ['as', 'Working as']] },
   roleswitch: { sheet: 'Role switches', lazy: true, cols: [['at', 'When', 't'], ['name', 'Name'], ['from', 'From role'], ['to', 'To role']] },
   ownbills: { sheet: 'Owner bills (private)', lazy: true, hidden: true, cols: [['id', 'ID'], ['at', 'Saved at', 't'], ['by', 'Saved by'], ['no', 'Bill no.'], ['guest', 'Billed to'],
@@ -2204,7 +2204,7 @@ var DESK_SCHEMA = {
     ['outDevice', 'Log-out device'], ['outHow', 'How it ended'], ['lastSeen', 'Last active', 't'], ['session', 'Session (system)', 's']] },
   wifi: { sheet: 'Wi-Fi attendance', lazy: true, cols: [['date', 'Date', 'd'], ['name', 'Name'], ['role', 'Role'], ['first', 'Entry (first app open on Wi-Fi)', 't'],
     ['last', 'Exit (last app open on Wi-Fi)', 't'], ['opens', 'App opens on Wi-Fi', 'n'], ['device', 'Device'], ['lastDevice', 'Last device'],
-    ['exitSet', 'Exit chosen by owner', 't'], ['exitBy', 'Exit chosen by'], ['recent', 'Recent app opens (system)', 's'], ['logs', 'Log-ins / log-outs (system)', 's']] },
+    ['exitSet', 'Exit chosen by owner', 't'], ['exitBy', 'Exit chosen by'], ['recent', 'Recent app opens (system)', 's'], ['logs', 'Log-ins / log-outs (system)', 's'], ['visits', 'Visits (system)', 's']] },
   summary: { sheet: 'Monthly totals (old records)', lazy: true, cols: [['month', 'Month', 's'], ['rooms', 'Room sales (₹)', 'n'], ['extras', 'Extras (₹)', 'n'], ['nights', 'Room nights', 'n'],
     ['stays', 'Stays', 'n'], ['guests', 'Guests', 'n'], ['collected', 'Collected (₹)', 'n'], ['refunds', 'Refunded (₹)', 'n'], ['byMethod', 'By payment method (system)', 's'], ['items', 'Items (system)', 's']] },
   visits: { sheet: 'Website visits', lazy: true, cols: [['id', 'Visit'], ['day', 'Date', 'd'], ['at', 'Came', 't'], ['last', 'Last seen', 't'], ['vid', 'Visitor (anonymous)', 's'], ['isNew', 'First time'],
@@ -3385,6 +3385,7 @@ function deskCore(db, hooks) {
     else { var m = metres(h, { lat: lat, lng: lng }); place = m <= h.radius + Math.min(acc, 1500) ? 'At the guest house' : (m >= 1000 ? (m / 1000).toFixed(1) + ' km' : m + ' m') + ' away'; }
     return { place: place, lat: lat, lng: lng, acc: acc, device: dev };
   }
+  function minutesBetween(a, b) { function ms(x) { x = String(x || ''); return new Date(x.slice(0, 10) + 'T' + (x.slice(11, 19) || '00:00:00')).getTime(); } var d = (ms(b) - ms(a)) / 60000; return isNaN(d) ? 9999 : Math.abs(d); }
   function tokenKey(t) { return String(t || '').slice(-14); }
   function openEntries(name) { return db.all('attendance').filter(function (a) { return a.name === name && !a.outAt; }); }
   function closeEntry(a, how, at, loc) {
@@ -3725,6 +3726,10 @@ function deskCore(db, hooks) {
   function otherNets() { try { return JSON.parse(cfgGet('otherNets') || '[]'); } catch (e) { return []; } }
   function cleanIp(v) { v = String(v || '').trim(); return /^[0-9a-fA-F:.]{3,45}$/.test(v) ? v : ''; }
   function wifiRecent(w) { try { var a = JSON.parse(w.recent || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  var VISIT_GAP_MIN = 60; // a gap of an hour or more = a new visit the same day (owner, 9 Dec 2026)
+  function wifiVisits(w) { try { var a = JSON.parse(w.visits || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  function staffPhone(name) { var p = db.all('staff').filter(function (x) { return x.name === name; })[0]; return p ? digits(p.phone) : ''; }
+  function digits(s) { return String(s || '').replace(/\D/g, '').slice(0, 15); }
   function wifiLogs(w) { try { var a = JSON.parse(w.logs || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
   /* last 3 log-ins / log-outs on the guest house PC that day (on any device if there were none on the PC), newest first */
   function lastLogs(w, ev) {
@@ -3764,11 +3769,14 @@ function deskCore(db, hooks) {
     var now = stamp(), rec = row ? wifiRecent(row) : [];
     if (rec.length && rec[rec.length - 1].at === now) rec[rec.length - 1].dev = dev; else rec.push({ at: now, dev: dev });
     rec = JSON.stringify(rec.slice(-15));
+    var vis = row ? wifiVisits(row) : [], lastV = vis[vis.length - 1]; // split the day into visits: a gap of an hour starts a new one
+    if (lastV && minutesBetween(lastV.out, now) < VISIT_GAP_MIN) lastV.out = now; else vis.push({ in: now, out: now });
+    var visJson = JSON.stringify(vis.slice(-20));
     var ev = req.ev === 'login' || req.ev === 'logout' ? req.ev : '', logs = row ? wifiLogs(row) : [];
     if (ev) logs.push({ at: now, ev: ev, dev: dev });
     logs = JSON.stringify(logs.slice(-30));
-    if (!row) db.add('wifi', { date: d, name: me.name, role: me.role, first: now, last: now, opens: 1, device: dev, lastDevice: dev, exitSet: '', exitBy: '', recent: rec, logs: logs });
-    else db.set('wifi', row, ev ? { last: now, opens: Number(row.opens || 0) + 1, lastDevice: dev, recent: rec, logs: logs } : { last: now, opens: Number(row.opens || 0) + 1, lastDevice: dev, recent: rec });
+    if (!row) db.add('wifi', { date: d, name: me.name, role: me.role, first: now, last: now, opens: 1, device: dev, lastDevice: dev, exitSet: '', exitBy: '', recent: rec, logs: logs, visits: visJson });
+    else db.set('wifi', row, ev ? { last: now, opens: Number(row.opens || 0) + 1, lastDevice: dev, recent: rec, logs: logs, visits: visJson } : { last: now, opens: Number(row.opens || 0) + 1, lastDevice: dev, recent: rec, visits: visJson });
     return { counted: true, atHouse: true };
   };
   /* Housekeeping checklist: rooms with guests staying (2nd day onwards) and the free things to give today. Everyone can see it. */
@@ -4122,12 +4130,14 @@ function deskCore(db, hooks) {
     var me = auth(req); needArea(me, 'attendance');
     var from = isYmd(req.from) ? req.from : addDays(today(), -6), to = isYmd(req.to) ? req.to : today(), soon = plusHours(stamp(), -0.25);
     var rows = db.all('wifi').filter(function (w) { return w.date >= from && w.date <= to && (!req.name || w.name === req.name); })
-      .map(function (w) { return { date: w.date, name: w.name, role: w.role, first: w.first, last: w.exitSet || w.last, autoLast: w.last, exitSet: w.exitSet || '', exitBy: w.exitBy || '', choices: exitChoices(w),
-        outs: lastLogs(w, 'logout'), ins: lastLogs(w, 'login'),
+      .map(function (w) { var vs = wifiVisits(w); return { date: w.date, name: w.name, role: w.role, first: w.first, last: w.exitSet || w.last, autoLast: w.last, exitSet: w.exitSet || '', exitBy: w.exitBy || '', choices: exitChoices(w),
+        outs: lastLogs(w, 'logout'), ins: lastLogs(w, 'login'), phone: staffPhone(w.name),
+        visits: vs.map(function (v, i) { return { in: v.in, out: v.out, mins: Math.round(minutesBetween(v.in, v.out)), last: i === vs.length - 1 }; }),
         opens: Number(w.opens || 0), device: w.device, lastDevice: w.lastDevice, now: !w.exitSet && w.date === today() && w.last >= soon }; })
       .sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : (a.first < b.first ? -1 : 1); });
     var people = db.all('staff').filter(function (p) { return DESK_WIFI_ROLES.indexOf(p.role) >= 0; }).map(function (p) { return { name: p.name, role: p.role, active: yes(p.active) }; });
-    return { spot: !!home(), from: from, to: to, rows: rows, people: people, wifi: wifiList(), others: otherNets().filter(function (x) { return wifiList().indexOf(x.ip) < 0; }) };
+    var noPhone = db.all('staff').filter(function (p) { return yes(p.active) && DESK_WIFI_ROLES.indexOf(p.role) >= 0 && !digits(p.phone); }).map(function (p) { return p.name; });
+    return { spot: !!home(), from: from, to: to, rows: rows, people: people, noPhone: noPhone, wifi: wifiList(), others: otherNets().filter(function (x) { return wifiList().indexOf(x.ip) < 0; }) };
   };
   /* Live: every open copy of the app sends a small "still open" signal each minute. The owner sees if the app is open on the guest house PC. */
   function liveList() { try { var a = JSON.parse(db.kvGet('live') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
@@ -4151,8 +4161,8 @@ function deskCore(db, hooks) {
     var me = auth(req); needArea(me, 'attendance');
     var now = Date.now(), seen = {}, out = [];
     liveList().filter(function (x) { return x.how && now - x.t < 180000; }).sort(function (a, b) { return b.t - a.t; }).forEach(function (x) {
-      if (seen[x.name]) return; seen[x.name] = 1; out.push({ name: x.name, role: x.role, how: x.how, since: x.since || x.at, dev: x.dev }); });
-    var last = null; if (!out.length) try { last = JSON.parse(db.kvGet('herelast') || 'null'); } catch (e) { last = null; }
+      if (seen[x.name]) return; seen[x.name] = 1; out.push({ name: x.name, role: x.role, how: x.how, since: x.since || x.at, dev: x.dev, phone: staffPhone(x.name) }); });
+    var last = null; if (!out.length) try { last = JSON.parse(db.kvGet('herelast') || 'null'); if (last) last.phone = staffPhone(last.name); } catch (e) { last = null; }
     return { people: out.sort(function (a, b) { return String(a.since) < String(b.since) ? -1 : 1; }), last: last, at: stamp(), spot: !!home() };
   };
   api.live = function (req) {
@@ -4994,7 +5004,7 @@ function deskCore(db, hooks) {
 
   api.team = function (req) {
     var me = auth(req); needOwner(me);
-    return { team: db.all('staff').map(function (p) { return { name: p.name, pin: p.pin, role: p.role, role2: p.role2 || '', active: yes(p.active) }; }) };
+    return { team: db.all('staff').map(function (p) { return { name: p.name, pin: p.pin, role: p.role, role2: p.role2 || '', active: yes(p.active), phone: digits(p.phone) }; }) };
   };
 
   /* PINs that are easy to guess. The starter PINs are written in the public code, so they must never stay in use. */
@@ -5031,11 +5041,11 @@ function deskCore(db, hooks) {
       if (owners.length < 2) fail('last_owner');
     }
     if (old) {
-      db.set('staff', old, { name: name, pin: pin, role: req.role, role2: role2, active: active });
+      db.set('staff', old, { name: name, pin: pin, role: req.role, role2: role2, active: active, phone: digits(req.phone) });
       if (name !== req.original || active === 'No' || req.role !== old.role || role2 !== String(old.role2 || '')) {
         db.all('sessions').forEach(function (s) { if (s.name === req.original) db.set('sessions', s, { expires: '2000-01-01 00:00' }); });
       }
-    } else db.add('staff', { name: name, pin: pin, role: req.role, role2: role2, active: active });
+    } else db.add('staff', { name: name, pin: pin, role: req.role, role2: role2, active: active, phone: digits(req.phone) });
     return api.team(req);
   };
   /* Someone with two roles works as one at a time; the switch is kept for this login and written in "Role switches". */
