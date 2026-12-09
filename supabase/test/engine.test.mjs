@@ -311,7 +311,11 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
   const h1 = await call('deskHere', { token: tok }), hr = await call('deskHere', { token: hl2.token });
   console.log('here', h0.ok, h0.spot, JSON.stringify(h1.people), hr.error);
   if (!h1.ok || !h1.people.some(p => p.how === 'wifi') || !h1.people[0].since) throw new Error('here broken');
-  const hLast = await call('deskHere', { token: tok }); console.log('here last', hLast.last && hLast.last.name);
+  const hLast = await call('deskHere', { token: tok });
+  const recHere = await call('deskLogin', { pin: '2222' });
+  const hOwner = await call('deskHere', { token: tok }), hRec = await call('deskHere', { token: recHere.token });
+  console.log('here roles', JSON.stringify(hOwner).slice(0,80), 'REC:', JSON.stringify(hRec).slice(0,120), 'tok:', !!recHere.token, recHere.error);
+  if (!hOwner.ok || !hRec.ok || ('last' in hRec && hRec.last)) throw new Error('here role visibility broken'); console.log('here last', hLast.last && hLast.last.name);
 }
 { // admin page login
   const h0 = await call('deskAdminHasLogin', {});

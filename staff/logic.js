@@ -341,7 +341,7 @@ function deskCore(db, hooks) {
    ['calendar', 'calendar'], ['bills', 'bills bill billSolo billPdf billSchedule billSend billWhatsApp'], ['whatsapp', 'waToSend waHandDone waKit waEnquiry waKitDone waKitSent waSeen waOut waSend waChats waChat waPhoto waDone waMark'],
    ['regs', 'registrations'], ['idcopy', 'idStays idList idGet idSave idRemove'], ['expenses', 'expenses expenseSave expenseRemove expenseGst expensePhoto'], ['commission', 'commissions commissionSave commissionRemove'],
    ['reports', 'report caReport'], ['housekeeping', 'housekeeping serviceDone serviceUndo'], ['add', 'charge'], ['stock', 'stock'],
-   ['attendance', 'attendance live here attendanceExit attendanceWifi'], ['employees', 'employees employee employeeSave employeeRemove empWebSet empDocSave empDocGet empDocRemove payrollMonth payrollSave payslipSign empPay payrollReopen payslipData'],
+   ['attendance', 'attendance live attendanceExit attendanceWifi'], ['employees', 'employees employee employeeSave employeeRemove empWebSet empDocSave empDocGet empDocRemove payrollMonth payrollSave payslipSign empPay payrollReopen payslipData'],
    ['changelog', 'changeLog'], ['admin', 'siteStats siteHistory'], ['approve', 'requestDecide']].forEach(function (x) { x[1].split(' ').forEach(function (k) { AREA_OF[k] = x[0]; }); });
   function permOf(role) {
     if (role === 'Owner') return PERM_AREAS.slice();
@@ -2129,18 +2129,18 @@ function deskCore(db, hooks) {
   };
   /* Today page: who is at the guest house now (app open on its Wi-Fi or within 50 m), seen in the last 3 minutes */
   api.here = function (req) {
-    var me = auth(req); needArea(me, 'attendance');
+    var me = auth(req); // shown to every staff member (owner, 9 Dec 2026): reception always, plus who is here now
     var now = Date.now(), seen = {}, out = [];
     liveList().filter(function (x) { return x.how && now - x.t < 180000; }).sort(function (a, b) { return b.t - a.t; }).forEach(function (x) {
       if (seen[x.name]) return; seen[x.name] = 1; out.push({ name: x.name, role: x.role, how: x.how, since: x.since || x.at, dev: x.dev, phone: staffPhone(x.name) }); });
-    var last = null;
-    if (!out.length) { // the last person who opened the app on the guest house Wi-Fi (from the attendance record, so it shows at once)
-      try { last = JSON.parse(db.kvGet('herelast') || 'null'); } catch (e) { last = null; }
+    var res = { people: out.sort(function (a, b) { return String(a.since) < String(b.since) ? -1 : 1; }), at: stamp(), spot: !!home() };
+    if (me.role === 'Owner' && !out.length) { // only the owner sees who was last here; others get the reception number only
+      var last = null; try { last = JSON.parse(db.kvGet('herelast') || 'null'); } catch (e) { last = null; }
       var w = db.all('wifi').filter(function (x) { return x.last; }).sort(function (a, b) { return a.last < b.last ? 1 : -1; })[0];
       if (w && (!last || String(w.last) > String(last.at || ''))) last = { name: w.name, role: w.role, how: 'wifi', at: w.last };
-      if (last) last.phone = staffPhone(last.name);
+      if (last) { last.phone = staffPhone(last.name); res.last = last; }
     }
-    return { people: out.sort(function (a, b) { return String(a.since) < String(b.since) ? -1 : 1; }), last: last, at: stamp(), spot: !!home() };
+    return res;
   };
   api.live = function (req) {
     var me = auth(req); needArea(me, 'attendance');

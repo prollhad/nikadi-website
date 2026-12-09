@@ -2244,8 +2244,7 @@
         '<div class="here-list"><div class="here-p here-reception"><i></i><span><b>Reception desk</b><br><span class="small">+91 75011 01137</span></span>' + callBtn('7501101137') + '</div></div>' +
         (p.length ? '<div class="here-list">' + p.map(function (x) {
           return '<div class="here-p"><i></i><span><b>' + esc(x.name) + '</b> <span class="small">· ' + esc(x.role) + '</span><br><span class="small">' + (x.how === 'wifi' ? 'Guest house Wi-Fi' : 'Within 50 m') + ' · since ' + esc(clockOf(x.since)) + '</span></span>' + callBtn(x.phone) + '</div>';
-        }).join('') + '</div>' : r.last ? '<div class="here-list"><div class="here-p here-last"><i></i><span><span class="small">Last at the guest house</span><br><b>' + esc(r.last.name) + '</b> <span class="small">· ' + esc(r.last.role) + '</span><br><span class="small">' + (r.last.how === 'wifi' ? 'Guest house Wi-Fi' : 'Within 50 m') + ' · ' + esc(tShort(r.last.at)) + '</span></span>' + callBtn(r.last.phone) + '</div></div>'
-          : '<p class="small" style="margin:0">No one has the app open at the guest house right now.</p>');
+        }).join('') + '</div>' : r.last ? '<div class="here-list"><div class="here-p here-last"><i></i><span><span class="small">Last at the guest house (only you see this)</span><br><b>' + esc(r.last.name) + '</b> <span class="small">· ' + esc(r.last.role) + '</span><br><span class="small">' + (r.last.how === 'wifi' ? 'Guest house Wi-Fi' : 'Within 50 m') + ' · ' + esc(tShort(r.last.at)) + '</span></span>' + callBtn(r.last.phone) + '</div></div>' : '');
     }, function () {});
   }
   function clockOf(st) { var m = /(\d{2}):(\d{2})/.exec(String(st || '').slice(11)); if (!m) return ''; var h = +m[1]; return (h % 12 || 12) + ':' + m[2] + (h < 12 ? ' AM' : ' PM'); }
@@ -2272,7 +2271,7 @@
       }).join('') : '<div class="bl"><span class="d">None yet</span></div>') + '</div></div>';
     v.innerHTML = '<div class="hrow"><div><p class="kicker">' + esc(dLong(st.today)) + '</p><h1>Today</h1></div><div class="upd"><button class="refresh" id="rf" type="button">Refresh</button>' +
       '<button class="refresh gold" id="nb" type="button">+ New booking</button></div></div>' +
-      (can('attendance') ? '<div id="hereBox"></div>' : '') +
+      '<div id="hereBox"></div>' +
       holBox(hols(st.today), 'Today') + holBox(holsIn(addDays(st.today, 1), addDays(st.today, 15)).filter(function (x) { return x.d > st.today; }), 'Coming up in the next two weeks') +
       '<div class="kpis">' +
       '<div class="kpi c-occ"><span>Occupied</span><b>' + inHouse.length + '<small>/' + st.rooms.length + '</small></b><small>' + sm.guests + ' guests in house</small></div>' +
