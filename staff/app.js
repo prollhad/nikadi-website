@@ -2241,6 +2241,7 @@
       box = $('#hereBox'); if (!box) return; var p = r.people || [];
       box.className = 'holbox here-box';
       box.innerHTML = '<div class="here-h"><p class="kicker">At the guest house now</p><span class="small">' + (p.length ? p.length + (p.length === 1 ? ' person' : ' people') : 'No one') + ' · updated ' + esc(clockOf(r.at)) + '</span></div>' +
+        '<div class="here-list"><div class="here-p here-reception"><i></i><span><b>Reception desk</b><br><span class="small">+91 75011 01137</span></span>' + callBtn('7501101137') + '</div></div>' +
         (p.length ? '<div class="here-list">' + p.map(function (x) {
           return '<div class="here-p"><i></i><span><b>' + esc(x.name) + '</b> <span class="small">· ' + esc(x.role) + '</span><br><span class="small">' + (x.how === 'wifi' ? 'Guest house Wi-Fi' : 'Within 50 m') + ' · since ' + esc(clockOf(x.since)) + '</span></span>' + callBtn(x.phone) + '</div>';
         }).join('') + '</div>' : r.last ? '<div class="here-list"><div class="here-p here-last"><i></i><span><span class="small">Last at the guest house</span><br><b>' + esc(r.last.name) + '</b> <span class="small">· ' + esc(r.last.role) + '</span><br><span class="small">' + (r.last.how === 'wifi' ? 'Guest house Wi-Fi' : 'Within 50 m') + ' · ' + esc(tShort(r.last.at)) + '</span></span>' + callBtn(r.last.phone) + '</div></div>'

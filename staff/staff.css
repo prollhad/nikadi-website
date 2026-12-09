@@ -962,3 +962,4 @@ button,a,[role=button],.btn,.idc-slot{touch-action:manipulation;-webkit-user-sel
 .callb svg{width:15px;height:15px}
 .here-p .callb{margin-left:auto}
 .tbl.att .visits{display:block;color:var(--muted);margin-top:2px;font-size:.72rem}
+.here-reception{border-color:var(--gold);background:rgba(201,163,90,.06)}.here-reception i{background:var(--gold);box-shadow:0 0 0 3px rgba(201,163,90,.18)}
