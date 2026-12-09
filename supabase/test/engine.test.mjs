@@ -294,6 +294,14 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
   console.log('expenses split', mine.ok || mine.error, own.ok || own.error, lr.list.map(e => e.item).join('|'), lo.list.length, peek.error);
   if (!mine.ok || !own.ok || lr.list.some(e => e.item === 'Owner test') || !lr.list.some(e => e.item === 'Phenyl test') || !lo.list.some(e => e.item === 'Phenyl test') || !lo.list.some(e => e.item === 'Owner test') || peek.error !== 'not_found') throw new Error('expense split broken');
 }
+{ // At the guest house now: Wi-Fi or within 50 m of the spot
+  const hl2 = await call('deskLogin', { pin: '2222' });
+  const h0 = await call('deskHere', { token: tok });
+  await call('deskBeat', { token: hl2.token, device: 'Android · Chrome', wifi: true, shown: true });
+  const h1 = await call('deskHere', { token: tok }), hr = await call('deskHere', { token: hl2.token });
+  console.log('here', h0.ok, h0.spot, JSON.stringify(h1.people), hr.error);
+  if (!h1.ok || !h1.people.some(p => p.how === 'wifi') || !h1.people[0].since) throw new Error('here broken');
+}
 { // admin page login
   const h0 = await call('deskAdminHasLogin', {});
   const bad = await call('deskAdminSetLogin', { user: 'boss', pass: 'Test#Pass99' });

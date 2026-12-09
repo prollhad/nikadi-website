@@ -220,7 +220,14 @@
     return get('https://api.ipify.org?format=json', true).catch(function () { return get('https://ipv4.icanhazip.com/', false); });
   }
   /* "still open" signal every minute (the owner sees live if the app is open on the guest house PC) */
-  function beat() { if (!S.token || !S.me) return; api('deskBeat', { device: deviceName(), wifi: !!S.atHouse, shown: document.visibilityState === 'visible' }).catch(function () {}); }
+  /* the phone's location goes with the signal (at most every 3 minutes) so the owner sees who is within 50 m of the guest house */
+  var lastLoc = null, lastLocAt = 0;
+  function beat() {
+    if (!S.token || !S.me) return;
+    function send() { api('deskBeat', { device: deviceName(), wifi: !!S.atHouse, shown: document.visibilityState === 'visible', loc: lastLoc }).catch(function () {}); }
+    if (S.atHouse || document.visibilityState !== 'visible' || Date.now() - lastLocAt < 170000 || !navigator.geolocation) return send();
+    lastLocAt = Date.now(); getLoc(9000).then(function (r) { if (r.loc) lastLoc = r.loc; send(); });
+  }
   setInterval(beat, 60000);
   var lastPing = 0;
   function ping(force) {
@@ -2226,6 +2233,20 @@
   }
 
   /* ---------- Today (owner + reception): the dashboard ---------- */
+  /* Today: "At the guest house now" (owner, 9 Dec 2026) */
+  var hereTimer = null;
+  function loadHere() {
+    var box = $('#hereBox'); if (!box) { clearInterval(hereTimer); hereTimer = null; return; }
+    api('deskHere').then(function (r) {
+      box = $('#hereBox'); if (!box) return; var p = r.people || [];
+      box.className = 'holbox here-box';
+      box.innerHTML = '<div class="here-h"><p class="kicker">At the guest house now</p><span class="small">' + (p.length ? p.length + (p.length === 1 ? ' person' : ' people') : 'No one') + ' · updated ' + esc(clockOf(r.at)) + '</span></div>' +
+        (p.length ? '<div class="here-list">' + p.map(function (x) {
+          return '<div class="here-p"><i></i><span><b>' + esc(x.name) + '</b> <span class="small">· ' + esc(x.role) + '</span><br><span class="small">' + (x.how === 'wifi' ? 'Guest house Wi-Fi' : 'Within 50 m') + ' · since ' + esc(clockOf(x.since)) + '</span></span></div>';
+        }).join('') + '</div>' : '<p class="small" style="margin:0">No one has the app open at the guest house right now.</p>');
+    }, function () {});
+  }
+  function clockOf(st) { var m = /(\d{2}):(\d{2})/.exec(String(st || '').slice(11)); if (!m) return ''; var h = +m[1]; return (h % 12 || 12) + ':' + m[2] + (h < 12 ? ' AM' : ' PM'); }
   function viewToday(v) {
     if (!mgr()) { S.tab = 'rooms'; return render(); }
     var st = S.st, sm = st.summary;
@@ -2249,6 +2270,7 @@
       }).join('') : '<div class="bl"><span class="d">None yet</span></div>') + '</div></div>';
     v.innerHTML = '<div class="hrow"><div><p class="kicker">' + esc(dLong(st.today)) + '</p><h1>Today</h1></div><div class="upd"><button class="refresh" id="rf" type="button">Refresh</button>' +
       '<button class="refresh gold" id="nb" type="button">+ New booking</button></div></div>' +
+      (can('attendance') ? '<div id="hereBox"></div>' : '') +
       holBox(hols(st.today), 'Today') + holBox(holsIn(addDays(st.today, 1), addDays(st.today, 15)).filter(function (x) { return x.d > st.today; }), 'Coming up in the next two weeks') +
       '<div class="kpis">' +
       '<div class="kpi c-occ"><span>Occupied</span><b>' + inHouse.length + '<small>/' + st.rooms.length + '</small></b><small>' + sm.guests + ' guests in house</small></div>' +
@@ -2261,6 +2283,7 @@
       '<p class="small">Every entry is saved in the Google Sheet with the name of the person who made it.</p>';
     $('#rf', v).onclick = function () { refresh(this); };
     $('#nb', v).onclick = function () { openBookingForm(null); };
+    if ($('#hereBox', v)) { loadHere(); if (!hereTimer) hereTimer = setInterval(loadHere, 60000); }
     $$('[data-room]', v).forEach(function (b) { b.onclick = function () { openRoom(Number(b.dataset.room)); }; });
     $$('[data-booking]', v).forEach(function (b) { b.onclick = function () { openBooking(b.dataset.booking); }; });
     $$('[data-go]', v).forEach(function (b) { b.onclick = function () { go(b.dataset.go); }; });

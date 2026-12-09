@@ -77,6 +77,7 @@ var DESK_JOIN_URL = 'https://www.nikadiguesthouse.com/app/?join=1';
 var DESK_ATTEND_ROLES = [];
 /* Wi-Fi attendance: everyone except the Owner. The first and last time the app is opened on the guest house Wi-Fi each day = entry and exit. */
 var DESK_WIFI_ROLES = ['Manager', 'Receptionist', 'Staff'];
+var DESK_HERE_RADIUS = 50; // Today page "At the guest house now": metres around the guest house spot
 var DESK_ATTEND_RADIUS = 200; // metres from the guest house that count as "At the guest house" (plus the reading's own accuracy) // invoice numbers: NGH/26-27/0001 (restarts every financial year, 1 April)
 /* Government codes for things sold to rooms. Used when the Items sheet has no code of its own.
    [HSN/SAC, GST %, unit, name printed on the bill] */
@@ -346,7 +347,7 @@ function deskCore(db, hooks) {
    ['calendar', 'calendar'], ['bills', 'bills bill billSolo billPdf billSchedule billSend billWhatsApp'], ['whatsapp', 'waToSend waHandDone waKit waEnquiry waKitDone waKitSent waSeen waOut waSend waChats waChat waPhoto waDone waMark'],
    ['regs', 'registrations'], ['idcopy', 'idStays idList idGet idSave idRemove'], ['expenses', 'expenses expenseSave expenseRemove expenseGst expensePhoto'], ['commission', 'commissions commissionSave commissionRemove'],
    ['reports', 'report caReport'], ['housekeeping', 'housekeeping serviceDone serviceUndo'], ['add', 'charge'], ['stock', 'stock'],
-   ['attendance', 'attendance live attendanceExit attendanceWifi'], ['employees', 'employees employee employeeSave employeeRemove empWebSet empDocSave empDocGet empDocRemove payrollMonth payrollSave payslipSign empPay payrollReopen payslipData'],
+   ['attendance', 'attendance live here attendanceExit attendanceWifi'], ['employees', 'employees employee employeeSave employeeRemove empWebSet empDocSave empDocGet empDocRemove payrollMonth payrollSave payslipSign empPay payrollReopen payslipData'],
    ['changelog', 'changeLog'], ['admin', 'siteStats siteHistory'], ['approve', 'requestDecide']].forEach(function (x) { x[1].split(' ').forEach(function (k) { AREA_OF[k] = x[0]; }); });
   function permOf(role) {
     if (role === 'Owner') return PERM_AREAS.slice();
@@ -2110,10 +2111,24 @@ function deskCore(db, hooks) {
   api.beat = function (req) {
     var me = auth(Object.assign({}, req, { _noSeen: true })), dev = text(req.device, 80), now = Date.now();
     var a = liveList().filter(function (x) { return now - x.t < 600000 && !(x.name === me.name && x.dev === dev); });
-    a.push({ name: me.name, role: me.role, dev: dev, wifi: !!req.wifi, shown: !!req.shown, t: now, at: stamp() });
+    /* At the guest house: on its Wi-Fi, or the phone's location within 50 m of the guest house spot (owner, 9 Dec 2026) */
+    var how = req.wifi ? 'wifi' : '', l = req.loc || {}, h = home(), lat = Number(l.lat), lng = Number(l.lng), acc = Math.max(0, Number(l.acc) || 0);
+    if (!how && h && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180 && !(lat === 0 && lng === 0) && metres(h, { lat: lat, lng: lng }) <= DESK_HERE_RADIUS + Math.min(acc, 50)) how = 'near';
+    var since = ''; if (how) { var hs = {}; try { hs = JSON.parse(db.kvGet('herenow') || '{}') || {}; } catch (e) { hs = {}; }
+      var prev = hs[me.name]; since = prev && now - prev.t < 900000 ? prev.since : stamp(); hs[me.name] = { since: since, t: now };
+      Object.keys(hs).forEach(function (k) { if (now - hs[k].t > 900000) delete hs[k]; }); db.kvSet('herenow', JSON.stringify(hs), 43200); }
+    a.push({ name: me.name, role: me.role, dev: dev, wifi: !!req.wifi, shown: !!req.shown, t: now, at: stamp(), how: how, since: since });
     db.kvSet('live', JSON.stringify(a.slice(-30)), 21600);
     if (req.wifi && isDesk(dev)) db.kvSet('pclast', JSON.stringify({ name: me.name, dev: dev, at: stamp() }), 21600);
     return { ok: true };
+  };
+  /* Today page: who is at the guest house now (app open on its Wi-Fi or within 50 m), seen in the last 3 minutes */
+  api.here = function (req) {
+    var me = auth(req); needArea(me, 'attendance');
+    var now = Date.now(), seen = {}, out = [];
+    liveList().filter(function (x) { return x.how && now - x.t < 180000; }).sort(function (a, b) { return b.t - a.t; }).forEach(function (x) {
+      if (seen[x.name]) return; seen[x.name] = 1; out.push({ name: x.name, role: x.role, how: x.how, since: x.since || x.at, dev: x.dev }); });
+    return { people: out.sort(function (a, b) { return String(a.since) < String(b.since) ? -1 : 1; }), at: stamp(), spot: !!home() };
   };
   api.live = function (req) {
     var me = auth(req); needArea(me, 'attendance');
