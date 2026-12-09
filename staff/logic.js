@@ -2133,7 +2133,13 @@ function deskCore(db, hooks) {
     var now = Date.now(), seen = {}, out = [];
     liveList().filter(function (x) { return x.how && now - x.t < 180000; }).sort(function (a, b) { return b.t - a.t; }).forEach(function (x) {
       if (seen[x.name]) return; seen[x.name] = 1; out.push({ name: x.name, role: x.role, how: x.how, since: x.since || x.at, dev: x.dev, phone: staffPhone(x.name) }); });
-    var last = null; if (!out.length) try { last = JSON.parse(db.kvGet('herelast') || 'null'); if (last) last.phone = staffPhone(last.name); } catch (e) { last = null; }
+    var last = null;
+    if (!out.length) { // the last person who opened the app on the guest house Wi-Fi (from the attendance record, so it shows at once)
+      try { last = JSON.parse(db.kvGet('herelast') || 'null'); } catch (e) { last = null; }
+      var w = db.all('wifi').filter(function (x) { return x.last; }).sort(function (a, b) { return a.last < b.last ? 1 : -1; })[0];
+      if (w && (!last || String(w.last) > String(last.at || ''))) last = { name: w.name, role: w.role, how: 'wifi', at: w.last };
+      if (last) last.phone = staffPhone(last.name);
+    }
     return { people: out.sort(function (a, b) { return String(a.since) < String(b.since) ? -1 : 1; }), last: last, at: stamp(), spot: !!home() };
   };
   api.live = function (req) {

@@ -311,6 +311,7 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
   const h1 = await call('deskHere', { token: tok }), hr = await call('deskHere', { token: hl2.token });
   console.log('here', h0.ok, h0.spot, JSON.stringify(h1.people), hr.error);
   if (!h1.ok || !h1.people.some(p => p.how === 'wifi') || !h1.people[0].since) throw new Error('here broken');
+  const hLast = await call('deskHere', { token: tok }); console.log('here last', hLast.last && hLast.last.name);
 }
 { // admin page login
   const h0 = await call('deskAdminHasLogin', {});
