@@ -555,7 +555,7 @@ ul.plain{margin:0;padding-left:18px;display:grid;gap:6px;color:var(--ink-2,#d8cc
 .idc-sheet{position:relative;overflow:hidden;margin:10px 0 20px;border-radius:6px;box-shadow:0 10px 40px rgba(0,0,0,.45)}
 .idc-addpage-wrap{display:flex;justify-content:center;margin:0 0 20px}.idc-addpage-wrap .btn{width:auto;flex:none}
 .idc-page{position:absolute;left:0;top:0;width:210mm;height:297mm;background:#fff;color:#222;transform-origin:0 0;padding:12mm 14mm;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;font-family:Helvetica,Arial,sans-serif}
-.idc-head{width:100%;display:flex;justify-content:space-between;font-size:9pt;border-bottom:.3mm solid #999;padding-bottom:2mm;margin-bottom:10mm}.idc-pp .idc-head{margin-bottom:6mm}
+.idc-head{width:100%;display:flex;justify-content:space-between;font-size:9pt;border-bottom:.3mm solid #999;padding-bottom:2mm;margin-bottom:8mm}.idc-pp .idc-head{margin-bottom:4mm}.idc-pp .idc-page{padding-top:8mm;justify-content:flex-start}
 .idc-grid{display:grid}
 .idc-slot{position:relative;border:.5mm dashed #b9b2a6;border-radius:3mm;background:#faf8f4;cursor:pointer;display:flex;align-items:center;justify-content:center;overflow:visible}
 .idc-pp .idc-slot{border-radius:1.5mm}

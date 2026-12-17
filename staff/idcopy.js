@@ -11,7 +11,7 @@
   var LAYOUTS = {
     id: { title: 'ID cards', w: 85.6, h: 54, cols: 2, gapX: 10, gapY: 10, per: 8,
       name: function (i) { return 'Person ' + (Math.floor(i / 2) + 1) + ' · ' + (i % 2 ? 'back' : 'front'); } },
-    pp: { title: 'Passport & visa', w: 125, h: 88, cols: 1, gapX: 0, gapY: 8, per: 3,
+    pp: { title: 'Passport & visa', w: 125, h: 82, cols: 1, gapX: 0, gapY: 6, per: 3,
       name: function (i) { var g = Math.floor(i / 3) + 1, base = ['Passport · front (photo page)', 'Passport · back (last page)', 'Visa'][i % 3]; return g > 1 ? base + ' · guest ' + g : base; } }
   };
   function slotName(kind, i) { return LAYOUTS[kind].name(i); }
@@ -304,6 +304,18 @@
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
     function infoLine() { return [state.info.guest, state.info.room ? 'Room ' + state.info.room : '', state.info.date].filter(Boolean).join(' · '); }
     function headText(p, np) { var base = infoLine(); return np > 1 ? (base ? base + ' · ' : '') + 'Page ' + (p + 1) + ' of ' + np : base; }
+    function pageEmpty(p) { var S = state.slots[state.kind], L = LAYOUTS[state.kind]; for (var j = 0; j < L.per; j++) if (S[p * L.per + j]) return false; return true; }
+    /* remove the last page (only offered when it is empty): ask first, then drop it */
+    function askRemovePage() {
+      var ov = document.createElement('div'); ov.className = 'idc-adj';
+      ov.innerHTML = '<div class="idc-adj-in"><p><b>Remove this empty page?</b></p><p class="idc-pdf-help">Page ' + state.pages[state.kind] + ' has no IDs on it.</p>' +
+        '<div class="idc-adj-btns"><button class="btn btn-quiet" type="button" data-a="no">Keep it</button><button class="btn btn-quiet danger" type="button" data-a="yes">Remove page</button></div></div>';
+      document.body.appendChild(ov);
+      function close() { ov.remove(); }
+      ov.querySelector('[data-a="no"]').onclick = close;
+      ov.querySelector('[data-a="yes"]').onclick = function () { close(); if (state.pages[state.kind] > 1) state.pages[state.kind]--; draw(); };
+      ov.onclick = function (e) { if (e.target === ov) close(); };
+    }
     /* one .idc-sheet per A4 page; pages > 1 get a "Page n" tag so staff can tell them apart */
     function pagesHTML(L, S) {
       var out = '', np = state.pages[state.kind];
@@ -335,7 +347,9 @@
         (st ? 'Each copy is <b>saved to this stay</b> in Google Drive (Nikadi Guest House Records › year › month › check-in day), so you can open and print it again later. ' : 'Photos stay on this device only and are not saved anywhere. ') +
         'Got more than ' + (state.kind === 'id' ? '4 people' : 'one guest') + '? Tap <b>Add another page</b> below.</p>' +
         pagesHTML(L, S) +
-        '<div class="idc-addpage-wrap"><button class="btn btn-line" type="button" id="idc-addpage">+ Add another page</button></div>' +
+        '<div class="idc-addpage-wrap"><button class="btn btn-line" type="button" id="idc-addpage">+ Add another page</button>' +
+        (state.pages[state.kind] > 1 && pageEmpty(state.pages[state.kind] - 1) ? '<button class="btn btn-quiet danger" type="button" id="idc-delpage">Remove empty page</button>' : '') +
+        '</div>' +
         '<input type="file" accept="image/*,application/pdf,.pdf" id="idc-file" hidden>';
       fit();
       var file = el.querySelector('#idc-file');
@@ -348,6 +362,7 @@
       var clr = el.querySelector('#idc-clear');
       if (st) clr.remove(); else clr.onclick = function () { state.slots[state.kind] = []; state.pages[state.kind] = 1; draw(); };
       el.querySelector('#idc-addpage').onclick = function () { state.pages[state.kind]++; draw(); };
+      var delp = el.querySelector('#idc-delpage'); if (delp) delp.onclick = function () { askRemovePage(); };
       el.querySelector('#idc-print').onclick = function () { printPage(); };
       el.querySelector('#idc-pdf').onclick = function () { pdfPage(this); };
       el.querySelectorAll('.idc-slot').forEach(function (sl) {
@@ -592,7 +607,8 @@
       return '<!doctype html><html><head><meta charset="utf-8"><title>ID copies · ' + esc(state.info.guest || L.title) + '</title><style>' +
         '@page{size:A4;margin:0}html,body{margin:0;background:#fff;font-family:Helvetica,Arial,sans-serif;color:#222}' +
         '.page{width:210mm;height:296mm;box-sizing:border-box;padding:12mm 14mm;display:flex;flex-direction:column;align-items:center}' +
-        '.head{width:100%;display:flex;justify-content:space-between;font-size:9pt;border-bottom:.3mm solid #999;padding-bottom:2mm;margin-bottom:' + (state.kind === 'id' ? 8 : 6) + 'mm}' +
+        '.page{justify-content:flex-start}' +
+        '.head{width:100%;display:flex;justify-content:space-between;font-size:9pt;border-bottom:.3mm solid #999;padding-bottom:2mm;margin-bottom:' + (state.kind === 'id' ? 8 : 4) + 'mm}' +
         '.grid{display:grid;grid-template-columns:repeat(' + L.cols + ',' + L.w + 'mm);column-gap:' + L.gapX + 'mm;row-gap:' + L.gapY + 'mm}' +
         '.slot{width:' + L.w + 'mm;height:' + L.h + 'mm;position:relative}.slot img{width:100%;height:100%;display:block;border-radius:' + (state.kind === 'id' ? '3mm' : '1mm') + '}' +
         '.slot.empty{border:.2mm dashed #bbb}.lab{position:absolute;left:0;bottom:-4.2mm;font-size:7pt;color:#777}' +
@@ -607,7 +623,7 @@
     function pdfPage(btn) {
       var L = LAYOUTS[state.kind], S = state.slots[state.kind];
       function go() {
-        var pdf = new root.jspdf.jsPDF({ unit: 'mm', format: 'a4' }), left = (210 - (L.cols * L.w + (L.cols - 1) * L.gapX)) / 2, top = state.kind === 'id' ? 30 : 26, np = state.pages[state.kind];
+        var pdf = new root.jspdf.jsPDF({ unit: 'mm', format: 'a4' }), left = (210 - (L.cols * L.w + (L.cols - 1) * L.gapX)) / 2, top = state.kind === 'id' ? 30 : 23, np = state.pages[state.kind];
         for (var p = 0; p < np; p++) {
           if (p > 0) pdf.addPage();
           pdf.setFontSize(9); pdf.setTextColor(0); pdf.text('Nikadi Guest House', 14, 16);
