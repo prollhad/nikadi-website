@@ -1,16 +1,20 @@
-/* Nikadi Staff — ID copies on one A4 page.
-   Page 1 "ID cards": 3 people × front and back, each slot the real size of an Aadhaar / driving licence card (85.6 × 54 mm).
-   Page 2 "Passport & visa": passport front (photo page), passport back and visa, each the size of a passport page (125 × 88 mm).
+/* Nikadi Staff — ID copies on A4 pages (add as many pages as you have people).
+   "ID cards": 4 people × front and back on each A4 page, each slot the real size of an Aadhaar / driving licence card (85.6 × 54 mm).
+      Need more people? "Add another page" gives you 4 more (Person 5, 6, 7, 8 …).
+   "Passport & visa": passport front (photo page), passport back and visa on each A4 page, each the size of a passport page (125 × 88 mm).
+      "Add another page" gives the next guest their own passport + visa page.
    Photos never leave this device: the card is found, cut out of the background, straightened, sharpened and placed here.
    Staff can drag a photo onto a box, tap it to take / choose a photo, or paste. "Adjust" lets them move the 4 corners by hand. */
 (function (root) {
   var PX_PER_MM = 300 / 25.4; // print quality: 300 dpi
+  /* per = slots on one A4 page; name(i) = the label of the global slot i, so numbers keep counting across pages. */
   var LAYOUTS = {
-    id: { title: 'ID cards', w: 85.6, h: 54, rows: 3, cols: 2, gapX: 10, gapY: 12,
-      slots: ['Person 1 · front', 'Person 1 · back', 'Person 2 · front', 'Person 2 · back', 'Person 3 · front', 'Person 3 · back'] },
-    pp: { title: 'Passport & visa', w: 125, h: 88, rows: 3, cols: 1, gapX: 0, gapY: 8,
-      slots: ['Passport · front (photo page)', 'Passport · back (last page)', 'Visa'] }
+    id: { title: 'ID cards', w: 85.6, h: 54, cols: 2, gapX: 10, gapY: 10, per: 8,
+      name: function (i) { return 'Person ' + (Math.floor(i / 2) + 1) + ' · ' + (i % 2 ? 'back' : 'front'); } },
+    pp: { title: 'Passport & visa', w: 125, h: 88, cols: 1, gapX: 0, gapY: 8, per: 3,
+      name: function (i) { var g = Math.floor(i / 3) + 1, base = ['Passport · front (photo page)', 'Passport · back (last page)', 'Visa'][i % 3]; return g > 1 ? base + ' · guest ' + g : base; } }
   };
+  function slotName(kind, i) { return LAYOUTS[kind].name(i); }
 
   /* ---------------- image helpers ---------------- */
   function loadImage(src) { return new Promise(function (ok, bad) { var im = new Image(); im.onload = function () { ok(im); }; im.onerror = bad; im.src = src; }); }
@@ -283,7 +287,9 @@
     var token = {}; el._idc = token;
     function alive() { return el.isConnected && el._idc === token; }
     var st = opt.stay || null;
-    var state = { kind: opt.kind || 'id', slots: { id: [], pp: [] }, info: { guest: st ? st.guest : '', room: st ? String(st.room) : '', date: opt.today || '' } };
+    var state = { kind: opt.kind || 'id', pages: { id: 1, pp: 1 }, slots: { id: [], pp: [] }, info: { guest: st ? st.guest : '', room: st ? String(st.room) : '', date: opt.today || '' } };
+    /* show enough pages to hold every filled slot of this kind (each page holds LAYOUTS[kind].per slots) */
+    function fitPages(kind) { var S = state.slots[kind], last = -1; for (var i = 0; i < S.length; i++) if (S[i]) last = i; state.pages[kind] = Math.max(state.pages[kind], Math.floor(last / LAYOUTS[kind].per) + 1, 1); }
     /* saved copies of this stay: load them into their boxes */
     if (st && opt.load) opt.load().then(function (list) {
       (list || []).forEach(function (x) {
@@ -292,39 +298,56 @@
         state.slots[x.kind][x.slot] = s;
         opt.fetch(x.id).then(function (data) { s.out = data; s.loading = false; if (state.slots[x.kind][x.slot] === s) draw(); }, function () { s.loading = false; s.failed = true; draw(); });
       });
+      fitPages('id'); fitPages('pp');
       draw();
     }, function () { if (opt.toast) opt.toast('Could not load the saved ID copies'); });
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+    function infoLine() { return [state.info.guest, state.info.room ? 'Room ' + state.info.room : '', state.info.date].filter(Boolean).join(' · '); }
+    function headText(p, np) { var base = infoLine(); return np > 1 ? (base ? base + ' · ' : '') + 'Page ' + (p + 1) + ' of ' + np : base; }
+    /* one .idc-sheet per A4 page; pages > 1 get a "Page n" tag so staff can tell them apart */
+    function pagesHTML(L, S) {
+      var out = '', np = state.pages[state.kind];
+      for (var p = 0; p < np; p++) {
+        var start = p * L.per, slots = '';
+        for (var j = 0; j < L.per; j++) {
+          var i = start + j, name = slotName(state.kind, i), s = S[i];
+          slots += '<div class="idc-slot' + (s ? ' full' : '') + '" data-i="' + i + '" style="width:' + L.w + 'mm;height:' + L.h + 'mm" tabindex="0" role="button" aria-label="' + esc(name) + '">' +
+            (s && s.out ? '<img alt="' + esc(name) + '" src="' + s.out + '">' : s ? '<span class="idc-ph"><small>' + (s.failed ? 'Could not open the saved copy' : 'Opening saved copy…') + '</small></span>' : '<span class="idc-ph"><b>' + esc(name) + '</b><small>Drop photo here or tap</small></span>') +
+            '<span class="idc-tag">' + esc(name) + '</span>' +
+            (st && s ? '<span class="idc-st ' + (s.saving ? 'ing' : s.saved ? 'ok' : 'bad') + '">' + (s.saving ? 'Saving…' : s.saved ? 'Saved ✓' : '<button type="button" data-retry="' + i + '">Not saved · retry</button>') + '</span>' : '') +
+            (s && s.out ? '<span class="idc-tools"><span class="idc-hint">Tap to view · rotate · adjust</span></span>' : '') + '</div>';
+        }
+        out += '<div class="idc-sheet idc-' + state.kind + '"><div class="idc-page">' +
+          '<div class="idc-head"><b>Nikadi Guest House</b><span>' + esc(headText(p, np)) + '</span></div>' +
+          '<div class="idc-grid" style="grid-template-columns:repeat(' + L.cols + ',' + L.w + 'mm);column-gap:' + L.gapX + 'mm;row-gap:' + L.gapY + 'mm">' +
+          slots + '</div></div></div>';
+      }
+      return out;
+    }
     function draw() {
       if (!alive()) return;
       var L = LAYOUTS[state.kind], S = state.slots[state.kind];
       el.innerHTML = '<div class="idc-top"><div class="seg idc-kind">' + Object.keys(LAYOUTS).map(function (k) { return '<button type="button" data-kind="' + k + '" aria-pressed="' + (k === state.kind) + '">' + LAYOUTS[k].title + '</button>'; }).join('') + '</div>' +
         (st ? '<div class="idc-stay"><b>Room ' + esc(st.room) + ' · ' + esc(st.guest) + '</b><span>' + esc(opt.stayLine || '') + '</span></div>' :
         '<div class="idc-info"><input class="input" id="idc-g" placeholder="Guest name (printed on top, optional)" maxlength="60" value="' + esc(state.info.guest) + '"><input class="input" id="idc-r" placeholder="Room" maxlength="10" value="' + esc(state.info.room) + '"></div>') +
-        '<div class="idc-actions"><button class="btn btn-gold" type="button" id="idc-print">🖨 Print A4</button><button class="btn btn-line" type="button" id="idc-pdf">Download PDF</button><button class="btn btn-quiet" type="button" id="idc-clear">Clear page</button></div></div>' +
+        '<div class="idc-actions"><button class="btn btn-gold" type="button" id="idc-print">🖨 Print A4</button><button class="btn btn-line" type="button" id="idc-pdf">Download PDF</button><button class="btn btn-quiet" type="button" id="idc-clear">Clear all</button></div></div>' +
         '<p class="small">Drag a photo or PDF of the ID onto a box, or tap a box to take / choose a photo or PDF. The ID is found, cut out from the background, straightened and sharpened automatically. Tap a taken ID to <b>view it big, rotate it, fix the corners, replace or delete</b> it. ' +
-        (st ? 'Each copy is <b>saved to this stay</b> in Google Drive (Nikadi Guest House Records › year › month › check-in day), so you can open and print it again later.' : 'Photos stay on this device only and are not saved anywhere.') + '</p>' +
-        '<div class="idc-sheet idc-' + state.kind + '"><div class="idc-page">' +
-        '<div class="idc-head"><b>Nikadi Guest House</b><span>' + esc([state.info.guest, state.info.room ? 'Room ' + state.info.room : '', state.info.date].filter(Boolean).join(' · ')) + '</span></div>' +
-        '<div class="idc-grid" style="grid-template-columns:repeat(' + L.cols + ',' + L.w + 'mm);column-gap:' + L.gapX + 'mm;row-gap:' + L.gapY + 'mm">' +
-        L.slots.map(function (name, i) {
-          var s = S[i];
-          return '<div class="idc-slot' + (s ? ' full' : '') + '" data-i="' + i + '" style="width:' + L.w + 'mm;height:' + L.h + 'mm" tabindex="0" role="button" aria-label="' + esc(name) + '">' +
-            (s && s.out ? '<img alt="' + esc(name) + '" src="' + s.out + '">' : s ? '<span class="idc-ph"><small>' + (s.failed ? 'Could not open the saved copy' : 'Opening saved copy…') + '</small></span>' : '<span class="idc-ph"><b>' + esc(name) + '</b><small>Drop photo here or tap</small></span>') +
-            '<span class="idc-tag">' + esc(name) + '</span>' +
-            (st && s ? '<span class="idc-st ' + (s.saving ? 'ing' : s.saved ? 'ok' : 'bad') + '">' + (s.saving ? 'Saving…' : s.saved ? 'Saved ✓' : '<button type="button" data-retry="' + i + '">Not saved · retry</button>') + '</span>' : '') +
-            (s && s.out ? '<span class="idc-tools"><span class="idc-hint">Tap to view · rotate · adjust</span></span>' : '') + '</div>';
-        }).join('') + '</div></div></div><input type="file" accept="image/*,application/pdf,.pdf" id="idc-file" hidden>';
+        (st ? 'Each copy is <b>saved to this stay</b> in Google Drive (Nikadi Guest House Records › year › month › check-in day), so you can open and print it again later. ' : 'Photos stay on this device only and are not saved anywhere. ') +
+        'Got more than ' + (state.kind === 'id' ? '4 people' : 'one guest') + '? Tap <b>Add another page</b> below.</p>' +
+        pagesHTML(L, S) +
+        '<div class="idc-addpage-wrap"><button class="btn btn-line" type="button" id="idc-addpage">+ Add another page</button></div>' +
+        '<input type="file" accept="image/*,application/pdf,.pdf" id="idc-file" hidden>';
       fit();
       var file = el.querySelector('#idc-file');
       el.querySelectorAll('[data-kind]').forEach(function (b) { b.onclick = function () { state.kind = b.dataset.kind; draw(); }; });
-      function head() { el.querySelector('.idc-head span').textContent = [state.info.guest, state.info.room ? 'Room ' + state.info.room : '', state.info.date].filter(Boolean).join(' · '); }
       if (!st) {
-        el.querySelector('#idc-g').oninput = function () { state.info.guest = this.value; head(); };
-        el.querySelector('#idc-r').oninput = function () { state.info.room = this.value; head(); };
+        var heads = function () { var np = state.pages[state.kind]; el.querySelectorAll('.idc-head span').forEach(function (x, p) { x.textContent = headText(p, np); }); };
+        el.querySelector('#idc-g').oninput = function () { state.info.guest = this.value; heads(); };
+        el.querySelector('#idc-r').oninput = function () { state.info.room = this.value; heads(); };
       }
       var clr = el.querySelector('#idc-clear');
-      if (st) clr.remove(); else clr.onclick = function () { state.slots[state.kind] = []; draw(); };
+      if (st) clr.remove(); else clr.onclick = function () { state.slots[state.kind] = []; state.pages[state.kind] = 1; draw(); };
+      el.querySelector('#idc-addpage').onclick = function () { state.pages[state.kind]++; draw(); };
       el.querySelector('#idc-print').onclick = function () { printPage(); };
       el.querySelector('#idc-pdf').onclick = function () { pdfPage(this); };
       el.querySelectorAll('.idc-slot').forEach(function (sl) {
@@ -343,8 +366,8 @@
       if (!alive() || document.querySelector('.idc-adj')) return;
       var f = Array.prototype.slice.call((e.clipboardData && e.clipboardData.files) || []).filter(function (x) { return /^image\//.test(x.type) || isPdf(x); })[0];
       if (!f) return;
-      var S = state.slots[state.kind], L = LAYOUTS[state.kind], i = 0; while (i < L.slots.length && S[i]) i++;
-      if (i < L.slots.length) take(i, f);
+      var S = state.slots[state.kind], tot = state.pages[state.kind] * LAYOUTS[state.kind].per, i = 0; while (i < tot && S[i]) i++;
+      if (i < tot) take(i, f);
     });
     /* a saved copy has no original photo on this device: use the saved picture itself for Adjust / rotate */
     var target = -1;
@@ -360,7 +383,7 @@
     }
     /* tap a saved ID: see it big, turn it, fix the corners, replace or delete it */
     function viewer(i) {
-      var kind = state.kind, name = LAYOUTS[kind].slots[i];
+      var kind = state.kind, name = slotName(kind, i);
       var ov = document.createElement('div'); ov.className = 'idc-view';
       ov.innerHTML = '<div class="idc-view-top"><b>' + esc(name) + '</b><span class="idc-view-st"></span><button type="button" class="idc-x" data-a="close" aria-label="Close">✕</button></div>' +
         '<div class="idc-view-pic"><img alt="' + esc(name) + '"></div>' +
@@ -548,23 +571,32 @@
     /* scale the A4 preview to the screen */
     function fit() {
       if (!alive()) return;
-      var sh = el.querySelector('.idc-sheet'), pg = el.querySelector('.idc-page'); if (!sh || !pg) return;
-      var mmPx = 96 / 25.4, k = Math.min(1, (sh.clientWidth - 2) / (210 * mmPx));
-      pg.style.transform = 'scale(' + k + ')'; sh.style.height = (297 * mmPx * k + 2) + 'px';
+      var mmPx = 96 / 25.4;
+      el.querySelectorAll('.idc-sheet').forEach(function (sh) {
+        var pg = sh.querySelector('.idc-page'); if (!pg) return;
+        var k = Math.min(1, (sh.clientWidth - 2) / (210 * mmPx));
+        pg.style.transform = 'scale(' + k + ')'; sh.style.height = (297 * mmPx * k + 2) + 'px';
+      });
     }
     window.addEventListener('resize', fit);
     function pageHTML() {
-      var L = LAYOUTS[state.kind], S = state.slots[state.kind];
+      var L = LAYOUTS[state.kind], S = state.slots[state.kind], np = state.pages[state.kind], pages = '';
+      for (var p = 0; p < np; p++) {
+        var start = p * L.per, cells = '';
+        for (var j = 0; j < L.per; j++) {
+          var i = start + j, name = slotName(state.kind, i), s = S[i] && S[i].out ? S[i] : null;
+          cells += '<div class="slot' + (s ? '' : ' empty') + '">' + (s ? '<img src="' + s.out + '">' : '') + '<span class="lab">' + esc(name) + '</span></div>';
+        }
+        pages += '<div class="page"' + (p < np - 1 ? ' style="page-break-after:always"' : '') + '><div class="head"><b>Nikadi Guest House</b><span>' + esc(headText(p, np)) + '</span></div><div class="grid">' + cells + '</div></div>';
+      }
       return '<!doctype html><html><head><meta charset="utf-8"><title>ID copies · ' + esc(state.info.guest || L.title) + '</title><style>' +
         '@page{size:A4;margin:0}html,body{margin:0;background:#fff;font-family:Helvetica,Arial,sans-serif;color:#222}' +
         '.page{width:210mm;height:296mm;box-sizing:border-box;padding:12mm 14mm;display:flex;flex-direction:column;align-items:center}' +
-        '.head{width:100%;display:flex;justify-content:space-between;font-size:9pt;border-bottom:.3mm solid #999;padding-bottom:2mm;margin-bottom:' + (state.kind === 'id' ? 10 : 6) + 'mm}' +
+        '.head{width:100%;display:flex;justify-content:space-between;font-size:9pt;border-bottom:.3mm solid #999;padding-bottom:2mm;margin-bottom:' + (state.kind === 'id' ? 8 : 6) + 'mm}' +
         '.grid{display:grid;grid-template-columns:repeat(' + L.cols + ',' + L.w + 'mm);column-gap:' + L.gapX + 'mm;row-gap:' + L.gapY + 'mm}' +
         '.slot{width:' + L.w + 'mm;height:' + L.h + 'mm;position:relative}.slot img{width:100%;height:100%;display:block;border-radius:' + (state.kind === 'id' ? '3mm' : '1mm') + '}' +
         '.slot.empty{border:.2mm dashed #bbb}.lab{position:absolute;left:0;bottom:-4.2mm;font-size:7pt;color:#777}' +
-        '</style></head><body><div class="page"><div class="head"><b>Nikadi Guest House</b><span>' + esc([state.info.guest, state.info.room ? 'Room ' + state.info.room : '', state.info.date].filter(Boolean).join(' · ')) + '</span></div><div class="grid">' +
-        L.slots.map(function (name, i) { var s = S[i] && S[i].out ? S[i] : null; return '<div class="slot' + (s ? '' : ' empty') + '">' + (s ? '<img src="' + s.out + '">' : '') + '<span class="lab">' + esc(name) + '</span></div>'; }).join('') +
-        '</div></div></body></html>';
+        '</style></head><body>' + pages + '</body></html>';
     }
     function printPage() {
       var w = window.open('', '_blank'); if (!w) { if (opt.toast) opt.toast('Allow pop-ups to print'); return; }
@@ -575,16 +607,20 @@
     function pdfPage(btn) {
       var L = LAYOUTS[state.kind], S = state.slots[state.kind];
       function go() {
-        var pdf = new root.jspdf.jsPDF({ unit: 'mm', format: 'a4' }), left = (210 - (L.cols * L.w + (L.cols - 1) * L.gapX)) / 2, top = state.kind === 'id' ? 34 : 26;
-        pdf.setFontSize(9); pdf.text('Nikadi Guest House', 14, 16);
-        var info = [state.info.guest, state.info.room ? 'Room ' + state.info.room : '', state.info.date].filter(Boolean).join(' · ');
-        if (info) pdf.text(info, 196, 16, { align: 'right' });
-        pdf.setDrawColor(150); pdf.line(14, 19, 196, 19);
-        L.slots.forEach(function (name, i) {
-          var r = Math.floor(i / L.cols), c = i % L.cols, x = left + c * (L.w + L.gapX), y = top + r * (L.h + L.gapY);
-          if (S[i] && S[i].out) pdf.addImage(S[i].out, 'JPEG', x, y, L.w, L.h, undefined, 'FAST'); else { pdf.setDrawColor(190); pdf.rect(x, y, L.w, L.h); }
-          pdf.setFontSize(7); pdf.setTextColor(120); pdf.text(name, x, y + L.h + 3.5); pdf.setTextColor(0);
-        });
+        var pdf = new root.jspdf.jsPDF({ unit: 'mm', format: 'a4' }), left = (210 - (L.cols * L.w + (L.cols - 1) * L.gapX)) / 2, top = state.kind === 'id' ? 30 : 26, np = state.pages[state.kind];
+        for (var p = 0; p < np; p++) {
+          if (p > 0) pdf.addPage();
+          pdf.setFontSize(9); pdf.setTextColor(0); pdf.text('Nikadi Guest House', 14, 16);
+          var info = headText(p, np);
+          if (info) pdf.text(info, 196, 16, { align: 'right' });
+          pdf.setDrawColor(150); pdf.line(14, 19, 196, 19);
+          for (var j = 0; j < L.per; j++) {
+            var i = p * L.per + j, name = slotName(state.kind, i);
+            var r = Math.floor(j / L.cols), c = j % L.cols, x = left + c * (L.w + L.gapX), y = top + r * (L.h + L.gapY);
+            if (S[i] && S[i].out) pdf.addImage(S[i].out, 'JPEG', x, y, L.w, L.h, undefined, 'FAST'); else { pdf.setDrawColor(190); pdf.rect(x, y, L.w, L.h); }
+            pdf.setFontSize(7); pdf.setTextColor(120); pdf.text(name, x, y + L.h + 3.5); pdf.setTextColor(0);
+          }
+        }
         pdf.save('ID-copies' + (state.info.room ? '-Room-' + state.info.room : '') + (state.info.guest ? '-' + state.info.guest.replace(/[^A-Za-z0-9]+/g, '-') : '') + '.pdf');
       }
       if (root.jspdf) return go();
