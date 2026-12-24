@@ -2369,7 +2369,7 @@ function deskCore(db, hooks) {
     Staff: ['rooms', 'guest', 'inroom', 'calendar', 'housekeeping', 'add', 'stock', 'laundry'],
     Laundry: ['laundry'] };
   var AREA_OF = {}; // actions that belong to one page: refused when the role does not have that page
-  [['checkin', 'checkIn checkOut undoCheckin undoCheckout bookingCheckIn'], ['bookings', 'bookings booking bookingCreate bookingUpdate bookingConfirm bookingAdvance bookingPay bookingCancel bookingNoShow bookingRefund'],
+  [['checkin', 'checkIn checkOut undoCheckin undoCheckout bookingCheckIn'], ['bookings', 'bookings booking confirmation bookingCreate bookingUpdate bookingConfirm bookingAdvance bookingPay bookingCancel bookingNoShow bookingRefund'],
    ['calendar', 'calendar'], ['bills', 'bills bill billSolo billPdf billSchedule billSend billWhatsApp receipts receipt receiptForStay receiptSave receiptDelete'], ['whatsapp', 'waToSend waHandDone waKit waEnquiry waKitDone waKitSent waSeen waOut waSend waChats waChat waPhoto waDone waMark'],
    ['regs', 'registrations'], ['idcopy', 'idStays idList idGet idSave idRemove'], ['expenses', 'expenses expenseSave expenseRemove expenseGst expensePhoto'], ['commission', 'commissions commissionSave commissionRemove'],
    ['reports', 'report caReport'], ['housekeeping', 'housekeeping serviceDone serviceUndo'], ['add', 'charge'], ['stock', 'stock'],
@@ -2859,7 +2859,7 @@ function deskCore(db, hooks) {
   function waHandText(kind, p, link) {
     if (kind === 'welcome') return p[0] + ', Hare Krishna! Welcome to Nikadi Guest House!\nYour room is ' + p[1] + ', from ' + p[2] + ' to ' + p[3] + '. Check-out is by 9:00 AM.\nFor anything you need, just reply here or call +91 75011 01137.\n🌐 ' + DESK_WA_SITE;
     if (kind === 'membership') return p[0] + ', Hare Krishna! Thank you for choosing Nikadi Guest House.\nJoin the free Nikadi Membership and get 100 welcome points:\n⭐ Silver (on joining): 5% off every stay, 1 point per ₹100, birthday points\n⭐ Gold (15 nights in 2 years): 10% off, 1.5 points per ₹100, early check-in\n⭐ Platinum (40 nights in 2 years): 15% off, 2 points per ₹100, late check-out till 11 AM, free room upgrade, free dental kit\n⭐ Platinum Plus (100 nights, kept for 10 years): 20% off, 4 points per ₹100, late check-out till 12 noon, free extra mattress, festival booking priority\nJoin before you check out and this stay counts too. Join in one minute: ' + DESK_WA_SITE + '/app/?join=1';
-    if (kind === 'booking') return p[0] + ', Hare Krishna! 🙏 It is our pleasure to confirm your reservation ' + p[1] + ' at Nikadi Guest House: ' + p[2] + ' room(s), ' + p[3] + ' to ' + p[4] + '. Advance received: ' + p[5] + '.\nCheck-in from 11:00 AM, check-out by 9:00 AM. ' + (p[6] || deskCancelLine('')) + '\n📍 How to reach us: Bhaktisiddhanta Saraswati Marg, opposite ISKCON Gate No. 4, Mayapur. Reception is on the first floor: enter at the left corner of the building and take the stairs up, near the Mahaprabhu photo. Google Maps: https://maps.google.com/?cid=4814848157732686064\nShould you need anything at all, we are only a call or WhatsApp away: +91 75011 01137.\nOur entire team eagerly awaits your arrival. Wishing you a serene journey and a truly blessed stay in Sri Dham Mayapur. – Team Nikadi';
+    if (kind === 'booking') return p[0] + ', Hare Krishna! 🙏 It is our pleasure to confirm your reservation ' + p[1] + ' at Nikadi Guest House: ' + p[2] + ' room(s), ' + p[3] + ' to ' + p[4] + '. Advance received: ' + p[5] + '.\nCheck-in from 11:00 AM, check-out by 9:00 AM. ' + (p[6] || deskCancelLine('')) + (link ? '\n📄 Your booking confirmation with the advance receipt (view or save as PDF): ' + link : '') + '\n📍 How to reach us: Bhaktisiddhanta Saraswati Marg, opposite ISKCON Gate No. 4, Mayapur. Reception is on the first floor: enter at the left corner of the building and take the stairs up, near the Mahaprabhu photo. Google Maps: https://maps.google.com/?cid=4814848157732686064\nShould you need anything at all, we are only a call or WhatsApp away: +91 75011 01137.\nOur entire team eagerly awaits your arrival. Wishing you a serene journey and a truly blessed stay in Sri Dham Mayapur. – Team Nikadi';
     if (kind === 'bill') return p[0] + ', thank you so much for staying with us at Nikadi Guest House. Your bill ' + p[1] + ': total ' + p[2] + ' (incl. GST), ' + p[3] + '.\n🧾 See or download your bill: ' + link + '\nWe hope your time in Sri Dham Mayapur was peaceful and full of blessings, and we will be happy to welcome you again.\n⭐ Enjoyed your stay? A short Google review helps other devotees find us: https://g.page/r/CfDIGanjxtFCEAE/review';
     throw new Error('bad_kind');
   }
@@ -2889,7 +2889,7 @@ function deskCore(db, hooks) {
     var n = o.first, out = [];
     function add(kind, label, text) { out.push({ kind: kind, label: label, text: text }); }
     if (folder === 'in') {
-      if (o.booking) add('booking', 'Booking confirmed', waHandText('booking', [n, o.booking.id, String(o.rooms), dd(o.checkin), dd(o.checkout), rupees(o.advance), deskCancelLine(o.checkin, o.checkout)]));
+      if (o.booking) add('booking', 'Booking confirmed', waHandText('booking', [n, o.booking.id, String(o.rooms), dd(o.checkin), dd(o.checkout), rupees(o.advance), deskCancelLine(o.checkin, o.checkout)], confUrl(o.booking)));
       if (o.booking) add('reg', 'Registration form', n + ', Hare Krishna! Please fill our guest registration form before arrival, so check-in takes only a minute: ' + DESK_WA_SITE + '/#guest-registration');
       add('directions', 'How to reach us', n + ', Hare Krishna! Here is how to reach Nikadi Guest House:\n📍 Bhaktisiddhanta Saraswati Marg, opposite ISKCON Gate No. 4 (Namahatta Bhavan), Mayapur. Look for our lit NIKADI GUEST HOUSE sign.\nEnter at the left corner of the building, beside the picture of Sri Chaitanya Mahaprabhu, and take the stairs up to our first-floor reception.\nGoogle Maps: ' + DESK_WA_MAPS + '\nCall us any time: +91 75011 01137.');
       if (o.room) add('welcome', 'Welcome', waHandText('welcome', [n, String(o.room), dd(o.checkin), dd(o.checkout)]));
@@ -3043,6 +3043,16 @@ function deskCore(db, hooks) {
       paid: Number(b.advancePaid || 0), refunded: Number(b.refunded || 0), policy: DESK_POLICY.text, status: b.status, roomsNeeded: Number(b.roomsNeeded || 0), split: splitOf(b), fest: festNoRefund(b), freeDays: DESK_POLICY.freeCancelDays,
       daysBefore: b.closedAt ? Math.round(dayNum(b.checkin) - dayNum(String(b.closedAt).slice(0, 10))) : '',
       payments: bookingPays(b.id).map(function (p) { return { date: String(p.at).slice(0, 10), method: p.method, ref: p.ref, amount: Number(p.amount) }; }) };
+  }
+  /* the booking confirmation (with the advance receipt) a guest gets: only for a confirmed booking whose advance is with us */
+  function confFor(b) { return (b.status === 'Confirmed' || b.status === 'Checked in') && !b.comp && roomList(b.rooms).length > 0 && Number(b.advancePaid || 0) - Number(b.refunded || 0) > 0; }
+  function confUrl(b) { return confFor(b) ? DESK_STMT_URL + stmtKey(b, true) : ''; }
+  function confData(b) {
+    var sp = splitOf(b), types = bookingTypes(b);
+    if (!sp) sp = kindsOf(types).map(function (k) { return { type: k, n: types.filter(function (t) { return t === k; }).length, rate: Number(b.rate || 0) }; });
+    return { no: b.id, confirmed: String(b.confirmedAt || b.created || today()).slice(0, 10), guest: { name: b.guest }, checkin: b.checkin, checkout: b.checkout, nights: Number(b.nights), guests: Number(b.guests),
+      rooms: roomList(b.rooms), split: sp, total: Number(b.total || 0), fest: festNoRefund(b),
+      payments: bookingPays(b.id).map(function (p) { return { date: String(p.at).slice(0, 10), method: p.method, ref: p.ref || '', amount: Number(p.amount) }; }).sort(function (x, y) { return x.date < y.date ? -1 : x.date > y.date ? 1 : 0; }) };
   }
   /* WhatsApp text for a no-show: what was booked, what was paid, what was still due, and that the advance is kept under the policy */
   function noShowText(b, sal) {
@@ -4650,12 +4660,20 @@ function deskCore(db, hooks) {
     if (!stmtFor(b)) fail('booking_closed');
     return { url: DESK_STMT_URL + stmtKey(b, true), booking: bookingView(b, me) };
   };
+  /* Front desk: the booking confirmation of one booking (data for the PDF + the guest's link) */
+  api.confirmation = function (req) {
+    var me = auth(req); needMgr(me);
+    var b = find('bookings', 'id', req.id) || fail('no_booking');
+    if (!confFor(b)) fail('booking_closed');
+    return { url: confUrl(b), confirmation: confData(b) };
+  };
   /* Public: the guest opens the statement link. Only the secret key opens it, and only while the booking is a no-show. */
   api.statementView = function (req) {
     var key = String(req.id || '');
     if (!/^[A-Z0-9]{20,40}$/.test(key)) fail('no_bill');
     var m = stmtKeys(), bid = Object.keys(m).filter(function (k) { return m[k] === key; })[0];
     var b = bid ? find('bookings', 'id', bid) : null;
+    if (b && confFor(b)) return { confirmation: confData(b) }; // same link: the confirmation while the booking stands, the cancellation invoice after
     if (!b || !stmtFor(b)) fail('no_bill');
     return { statement: stmtData(b) };
   };
@@ -6831,6 +6849,44 @@ function deskCore(db, hooks) {
       '</div></body></html>';
   }
 
+  /* ---- Booking confirmation with the advance receipt (design approved by the owner, 24 Dec 2026: keep the layout) ----
+     One A4 page the guest gets after an advance booking is confirmed. Built live from the booking.
+     d: { no, confirmed, guest:{name}, checkin, checkout, nights, guests, rooms:[..], split:[{n,type,rate}], total,
+          payments:[{date,method,ref,amount}] (refunds negative), fest (no-refund festival rule) } */
+  var CONF_CSS = "*{box-sizing:border-box}body{margin:0;background:#e9ecee;color:#26302f;font:12px/1.45 \"Helvetica Neue\",Helvetica,Arial,sans-serif}.sheet{max-width:718px;margin:0 auto;background:#fff;border-top:5px solid #156b82}.pad{padding:0 26px}h1,h2,.serif{font-family:Georgia,\"Times New Roman\",serif;font-weight:400}.top{display:flex;justify-content:space-between;align-items:center;padding:10px 26px 9px}.top img{width:104px;display:block}.top .t{text-align:right}.top h1{margin:0;font-size:23px;color:#156b82}.top .no{margin-top:3px;color:#55625f}.mono{font-family:Menlo,Consolas,monospace;font-size:.95em}.photos{display:flex;gap:4px;height:186px}.photos img{display:block;height:186px;width:312px}.photos img+img{width:402px}.wel{text-align:center;padding:13px 44px 11px}.wel h2{margin:0 0 6px;font-size:25px;color:#26302f}.wel p{margin:0 auto;color:#4a5754;font-size:12.5px;line-height:1.55}.facts{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;border-top:1px solid #d8c9a3;border-bottom:1px solid #d8c9a3;background:#fbf7ee}.facts>div{padding:10px 8px 10px 14px;border-left:1px solid #eadfc4}.facts>div:first-child{border-left:0;padding-left:26px}.k{color:#8a6a24;font-size:11px;font-weight:600}.v{font-size:15px;font-weight:700;margin-top:1px}.s{color:#55625f;font-size:11px}.cols{display:grid;grid-template-columns:1fr 1.12fr;gap:26px;margin-top:15px}h3{margin:0 0 5px;font-size:13px;color:#156b82}table{width:100%;border-collapse:collapse}td,th{padding:5px 8px 5px 0;border-bottom:1px solid #e3e8e8;text-align:left;vertical-align:top}th{font-size:10.5px;color:#55625f;font-weight:600}.r,td.r,th.r{text-align:right;padding-right:0}td:first-child{white-space:nowrap}td small{display:block;color:#55625f}.tot td{font-weight:700}.bal{display:flex;justify-content:space-between;align-items:center;background:#156b82;color:#fff;padding:9px 12px;margin-top:9px;font-weight:700;font-size:13px}.bal b{font-size:17px}.stamp{display:inline-block;border:2.5px solid #c0262d;color:#c0262d;border-radius:4px;padding:4px 13px;font-weight:800;letter-spacing:.1em;font-size:12px;margin-top:11px}.pol{margin-top:14px;padding:9px 13px;border:1.5px solid #c0262d;background:#fdf3f2;color:#5c2a2a;line-height:1.5}.pol b{color:#c0262d}.pol.ok{border-color:#9fc3cc;background:#f1f7f9;color:#33494f}.pol.ok b{color:#156b82}.know{display:grid;grid-template-columns:1.2fr 1fr 92px;gap:22px;margin-top:14px}.know p{margin:0;color:#3f4b49;line-height:1.5}.know .q{text-align:center;color:#55625f;font-size:10px}.know svg{width:84px;height:84px;display:block;margin:0 auto 3px}.end{display:flex;justify-content:space-between;align-items:flex-end;margin-top:12px;padding-bottom:10px}.end .serif{font-size:15px;color:#156b82;line-height:1.35}.end img{width:158px;display:block}.end .sg{text-align:right;color:#55625f;font-size:10.5px}.foot{background:#f3f6f6;color:#55625f;text-align:center;font-size:10.5px;padding:8px 26px;line-height:1.5}@page{size:A4;margin:9mm 10mm}@media print{body{background:#fff}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}@media screen and (max-width:700px){.photos{height:auto}.photos img{height:auto;width:43.4%}.photos img+img{width:55.9%}.pad,.top{padding-left:16px;padding-right:16px}.top h1{font-size:19px}.top img{width:84px}.wel{padding-left:16px;padding-right:16px}.facts,.cols,.know{grid-template-columns:1fr 1fr}.cols,.know{gap:16px}.cols{grid-template-columns:1fr}.know{grid-template-columns:1fr}.facts>div,.facts>div:first-child{padding-left:16px;border-left:0}.foot{padding-left:16px;padding-right:16px}.mono{word-break:break-all}}.toolbar{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 16px;background:#1d2326;color:#fff;font-weight:600}.toolbar button{font:inherit;font-size:13px;border:0;border-radius:6px;padding:8px 14px;background:#156b82;color:#fff;cursor:pointer;margin-left:6px}.toolbar .tb-print{background:#3d474b}@media print{.toolbar{display:none}}";
+  var WDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  function wday(s) { return WDAY[new Date(String(s).slice(0, 10) + 'T00:00:00Z').getUTCDay()]; }
+  function plural(n, w) { return n + ' ' + w + (Number(n) === 1 ? '' : 's'); }
+  function dayPlain(s) { return day(s).replace(/^0/, ''); }
+  function confirmHTML(d, opt) {
+    opt = opt || {};
+    var logo = opt.logo || HOTEL.logo, base = String(logo).replace(/brand\/logo\.png$/, '');
+    var paid = r2((d.payments || []).reduce(function (s, p) { return s + Number(p.amount || 0); }, 0)), bal = Math.max(0, r2(d.total - paid)), rooms = d.rooms || [];
+    var back = (d.payments || []).some(function (p) { return Number(p.amount) < 0; });
+    var lines = (d.split || []).map(function (x) { return '<tr><td><b>' + esc(x.type) + '</b><small>' + plural(x.n, 'room') + ' × ' + plural(d.nights, 'night') + ' × ' + inr(x.rate) + '</small></td><td class="r">' + inr(x.n * x.rate * d.nights) + '</td></tr>'; }).join('');
+    var pays = (d.payments || []).map(function (p) { return '<tr><td>' + dayPlain(p.date) + '</td><td>' + (Number(p.amount) < 0 ? 'Refund · ' : '') + esc(p.method) + '</td><td class="mono">' + esc(p.ref || '—') + '</td><td class="r"><b>' + inr(p.amount) + '</b></td></tr>'; }).join('');
+    var bar = opt.toolbar ? '<div class="toolbar"><span>Booking ' + esc(d.no) + '</span><span><button type="button" onclick="if(window.nikadiPdf){window.nikadiPdf(this)}else{window.print()}">Download PDF</button><button type="button" class="tb-print" onclick="window.print()">Print</button></span></div>' : '';
+    return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Booking confirmation ' + esc(d.no) + ' · ' + HOTEL.name + '</title><style>' + CONF_CSS + '</style></head><body>' + bar + '<div class="sheet">' +
+      '<div class="top"><img src="' + esc(logo) + '" alt="' + HOTEL.name + '"><div class="t"><h1>Booking confirmation</h1><div class="no">Booking <b class="mono">' + esc(d.no) + '</b> · Confirmed on ' + dayPlain(d.confirmed) + '</div></div></div>' +
+      '<div class="photos"><img src="' + esc(base) + 'confirm/house.jpg" alt="Nikadi Guest House"><img src="' + esc(base) + 'confirm/room.jpg" alt="Deluxe Double room"></div>' +
+      '<div class="wel"><h2>Welcome to Nikadi Guest House</h2><p>Hare Krishna, ' + esc(d.guest && d.guest.name) + '. Thank you for choosing us. Your reservation is confirmed, and it will be our privilege to host you in Sri Dham Mayapur.</p></div>' +
+      '<div class="facts"><div><div class="k">Check-in</div><div class="v">' + dayPlain(d.checkin) + '</div><div class="s">' + wday(d.checkin) + ', from 11:00 AM</div></div>' +
+        '<div><div class="k">Check-out</div><div class="v">' + dayPlain(d.checkout) + '</div><div class="s">' + wday(d.checkout) + ', by 9:00 AM</div></div>' +
+        '<div><div class="k">Your stay</div><div class="v">' + plural(d.nights, 'night') + '</div><div class="s">' + plural(d.guests, 'guest') + '</div></div>' +
+        '<div><div class="k">' + (rooms.length > 1 ? 'Rooms' : 'Room') + ' reserved</div><div class="v">No. ' + esc(rooms.join(', ')) + '</div><div class="s">' + (d.split || []).map(function (x) { return (d.split.length > 1 ? x.n + ' ' : '') + esc(x.type); }).join(', ') + '</div></div></div>' +
+      '<div class="pad"><div class="cols"><div><h3>Your reservation</h3><table>' + lines + '<tr class="tot"><td>Total, including GST</td><td class="r">' + inr(d.total) + '</td></tr><tr><td>Advance received</td><td class="r">− ' + inr(paid) + '</td></tr></table>' +
+        '<div class="bal"><span>' + (bal ? 'Balance at check-in' : 'Paid in full') + '</span><b>' + inr(bal) + '</b></div></div>' +
+      '<div><h3>Advance payment receipt</h3><table><tr><th>Date</th><th>Paid by</th><th>Transaction no.</th><th class="r">Amount</th></tr>' + pays + '<tr class="tot"><td colspan="3">' + (back ? 'Net received' : 'Total received') + '</td><td class="r">' + inr(paid) + '</td></tr></table>' +
+        '<div class="s" style="margin-top:6px">Rupees ' + words(paid) + ' only</div><div class="stamp">' + (bal ? 'ADVANCE RECEIVED' : 'PAID IN FULL') + '</div></div></div>' +
+      (d.fest ? '<div class="pol"><b>NON-REFUNDABLE ADVANCE.</b> Your dates are in our festival months (24 December to 31 March), so the advance is not refunded if you cancel and cannot be moved to another date.</div>'
+        : '<div class="pol ok"><b>Cancellation.</b> Cancel 3 or more days before check-in for a full refund of the advance. After that the advance is not refundable.</div>') +
+      '<div class="know"><div><h3>Finding us</h3><p>We are opposite ISKCON Gate No. 4 (Namahatta Bhavan), Bhaktisiddhanta Saraswati Marg. Reception is on the first floor: enter at the left corner of the building, by the picture of Sri Chaitanya Mahaprabhu, and take the stairs up.</p></div>' +
+        '<div><h3>Please bring</h3><p>A photo ID for every guest (passport and visa for guests from abroad), and this confirmation on your phone.</p><p style="margin-top:4px">No smoking, tobacco or alcohol on the premises.</p></div>' +
+        '<div class="q">' + (root.NikadiQR ? root.NikadiQR.svg('https://maps.google.com/?cid=4814848157732686064', { cls: 'q1' }) : '') + 'Scan for directions</div></div>' +
+      '<div class="end"><div class="serif">Wishing you a serene journey<br>and a truly blessed stay.<div class="s" style="font-family:Helvetica,Arial,sans-serif;margin-top:4px">Team Nikadi · Call or WhatsApp <b>' + HOTEL.phone + '</b></div></div><div class="sg"><img src="' + esc(base) + 'brand/signature.png" alt="">Authorised signatory</div></div></div>' +
+      '<div class="foot">' + HOTEL.address.join(', ') + '<br>' + HOTEL.web + ' · Booking confirmation and advance receipt. Your GST invoice is given at check-out.</div></div></body></html>';
+  }
+
   /* WhatsApp message sent with a payment receipt. opt.link adds the online receipt link. */
   function receiptWhatsApp(d, opt) {
     opt = opt || {};
@@ -6895,7 +6951,7 @@ function deskCore(db, hooks) {
       'With warm regards,\nTeam Nikadi Guest House\n' + HOTEL.phone;
   }
 
-  root.NikadiBill = { noShowHTML: noShowHTML, receiptHTML: receiptHTML, receiptCompute: receiptCompute, receiptWhatsApp: receiptWhatsApp, billHTML: billHTML, billEmail: billEmail, billEmailSubject: billEmailSubject, greetName: greetName, TITLES: TITLES, billWhatsApp: billWhatsApp, compute: compute, words: words, inr: inr, HOTEL: HOTEL, ROOM_HSN: ROOM_HSN, ROOM_GST: ROOM_GST };
+  root.NikadiBill = { noShowHTML: noShowHTML, confirmHTML: confirmHTML, receiptHTML: receiptHTML, receiptCompute: receiptCompute, receiptWhatsApp: receiptWhatsApp, billHTML: billHTML, billEmail: billEmail, billEmailSubject: billEmailSubject, greetName: greetName, TITLES: TITLES, billWhatsApp: billWhatsApp, compute: compute, words: words, inr: inr, HOTEL: HOTEL, ROOM_HSN: ROOM_HSN, ROOM_GST: ROOM_GST };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.NikadiBill;
 })(typeof window !== 'undefined' ? window : typeof globalThis !== 'undefined' ? globalThis : this);
 

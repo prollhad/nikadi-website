@@ -389,6 +389,12 @@
 },
 {
 "cat": "Other",
+"name": "House.jpg",
+"src": "/img/confirm/house.jpg",
+"thumb": "/img/confirm/house.jpg"
+},
+{
+"cat": "Other",
 "name": "Kit 01.jpg",
 "src": "/img/rooms/kit-01.jpg",
 "thumb": "/img/rooms/t/kit-01.jpg"
@@ -416,6 +422,12 @@
 "name": "Nikadi Pay Qr.jpg",
 "src": "/img/pay/nikadi-pay-qr.jpg",
 "thumb": "/img/pay/nikadi-pay-qr.jpg"
+},
+{
+"cat": "Other",
+"name": "Room.jpg",
+"src": "/img/confirm/room.jpg",
+"thumb": "/img/confirm/room.jpg"
 }
 ]
 }

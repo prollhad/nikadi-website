@@ -56,6 +56,7 @@
               cuts.push(c); yy = c;
             }
             cuts.push(canvas.height);
+            if (opt.onePage && canvas.height > pageH) cuts = [canvas.height]; // a one-page document is made a touch smaller instead of running over
             var pages = cuts.length, pn = 0;
             while (y < canvas.height) {
               var ex = extra(y), h0 = Math.min(pageH - ex, cuts.shift() - y), h = h0 + ex, part = document.createElement('canvas');
@@ -64,7 +65,8 @@
               if (ex) { cx.drawImage(canvas, 0, 0, canvas.width, headH, 0, 0, canvas.width, headH); if (ex > headH) cx.drawImage(canvas, 0, thY, canvas.width, thH, 0, headH, canvas.width, thH); }
               cx.drawImage(canvas, 0, y, canvas.width, h0, 0, ex, canvas.width, h0);
               if (!first) pdf.addPage();
-              pdf.addImage(part.toDataURL('image/jpeg', 0.9), 'JPEG', mx, my, pw, h / pxPerMm, undefined, 'FAST');
+              var fit = opt.onePage ? Math.min(1, ph / (h / pxPerMm)) : 1;
+              pdf.addImage(part.toDataURL('image/jpeg', 0.9), 'JPEG', mx + pw * (1 - fit) / 2, my, pw * fit, h / pxPerMm * fit, undefined, 'FAST');
               pn++;
               if (pages > 1) { pdf.setFontSize(7.5); pdf.setTextColor(120); pdf.text('Invoice ' + d.no + '  ·  Page ' + pn + ' of ' + pages + (pn < pages ? '  ·  continued on the next page' : ''), mx + pw / 2, my + ph + 5, { align: 'center' }); }
               first = false; y += h0;

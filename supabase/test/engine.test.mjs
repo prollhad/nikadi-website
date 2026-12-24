@@ -786,13 +786,13 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
   // public view of the latest payment (receipt #2): cumulative doc shows both payments, balance 5000
   const v = await call('deskReceiptView', { id: rid });
   if (!v.ok || v.receipt.payments.length !== 2 || v.receipt.thisPayment !== 1) throw new Error('receipt view wrong');
-  const html = (await import('/home/claude/nikadi-website/staff/bill.js')).default.receiptHTML(Object.assign({}, v.receipt, { url: 'x' }));
+  const html = (await import('../../staff/bill.js')).default.receiptHTML(Object.assign({}, v.receipt, { url: 'x' }));
   const okHtml = /PAYMENT RECEIPT/.test(html) && /Part payment received/.test(html) && /Balance due/.test(html) && html.indexOf('452712183905') >= 0;
   // final payment settles it → paid in full, no bank box
   const r3 = await call('deskReceiptSave', { token: tok, id: rid, agreed: 10000,
     payments: [{ date: '2026-12-02', method: 'UPI', ref: '452712183905', amount: 2000 }, { date: '2026-12-10', method: 'Cash', amount: 3000 }, { date: '2026-12-20', method: 'UPI', ref: '2288', amount: 5000 }] });
   const vf = await call('deskReceiptView', { id: rid });
-  const NB = (await import('/home/claude/nikadi-website/staff/bill.js')).default;
+  const NB = (await import('../../staff/bill.js')).default;
   const hf = NB.receiptHTML(Object.assign({}, vf.receipt, { url: 'x' }));
   const settled = NB.receiptCompute(vf.receipt).settled === true && /paidimg|Paid in full/.test(hf) && !/To pay the balance/.test(hf);
   // list + delete
@@ -837,4 +837,21 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
   const okAgreed = saved.receipt.agreed === 99000 && saved.receipt.paid === p0 + 2000 && saved.receipt.payments.length === n0 + 1;
   console.log('linked receipt:', 'init', p0, 'after pay', r2.receipt.paid, 'view', okv, 'one-per-stay', only, 'agreed', okAgreed);
   if (!okv || !only || !okAgreed) throw new Error('linked receipt flow failed');
+}
+
+{ // ---- booking confirmation with the advance receipt: only once the advance is in, same link turns into the cancellation invoice ----
+  const s = await call('deskState', { token: tok }), y = +s.today.slice(0, 4) + 2;
+  const a = await call('deskBookingCreate', { token: tok, guest: 'Conf Guest', phone: '9811100777', guests: 4, roomsNeeded: 2, roomType: 'any', checkin: y + '-06-04', checkout: y + '-06-07', waOk: true, source: 'Phone' });
+  const early = await call('deskConfirmation', { token: tok, id: a.booking.id });
+  const c = await call('deskBookingConfirm', { token: tok, id: a.booking.id, rooms: [1, 2], amount: 5000, method: 'UPI', ref: '452712183905' });
+  if (!c.ok) throw new Error('confirm ' + c.error);
+  const d = await call('deskConfirmation', { token: tok, id: a.booking.id }), anon = await call('deskConfirmation', { id: a.booking.id });
+  const f = d.confirmation, key = d.url.split('?s=')[1], pub = await call('deskStatementView', { id: key });
+  const lines = f.split.reduce((n, x) => n + x.n * x.rate * f.nights, 0);
+  const html = (await import('../../staff/bill.js')).default.confirmHTML(f, {});
+  const okC = !early.ok && !anon.ok && Math.abs(lines - f.total) < 1 && f.payments.length === 1 && f.payments[0].ref === '452712183905' && !f.fest && pub.confirmation && !JSON.stringify(pub).includes('9811100777') && /Welcome to Nikadi Guest House/.test(html) && /ADVANCE RECEIVED/.test(html) && /full refund/.test(html);
+  await call('deskBookingCancel', { token: tok, id: a.booking.id, reason: 'test', note: 'test', refund: 0 });
+  const after = await call('deskStatementView', { id: key });
+  console.log('booking confirmation:', okC, 'after cancel → invoice', !!after.statement && !after.confirmation);
+  if (!okC || !after.statement || after.confirmation) throw new Error('booking confirmation failed ' + JSON.stringify({ early: early.error, f, after }));
 }

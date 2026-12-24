@@ -2516,17 +2516,46 @@
     body.innerHTML = '<div class="loading">Loading…</div>';
     api('deskBooking', { id: id }).then(function (r) { drawBooking(body, r.booking); }, function (e) { body.innerHTML = '<div class="note">' + esc(errText(e)) + '</div>'; });
   }
-  function waText(b) {
+  function waText(b, link) {
     var p = S.st.policy;
     return 'Hare Krishna ' + b.guest.split(' ')[0] + '! 🙏 Thank you for choosing us. We are delighted to confirm that your reservation at Nikadi Guest House, Mayapur is CONFIRMED.\n\n' +
       'Booking: ' + b.id + '\nRoom' + (b.rooms.length > 1 ? 's' : '') + ': ' + b.rooms.join(', ') + '\nCheck-in: ' + dLong(b.checkin) + ', from 11:00 AM\nCheck-out: ' + dLong(b.checkout) + ', by 9:00 AM\n' +
-      'Guests: ' + b.guests + (b.comp ? '\nYou are our guest: no charge for the room.\n\n' : '\n' + (b.split && b.split.length > 1 ? b.split.map(function (x) { return x.n + ' × ' + x.type + ': ' + nkInr(x.rate) + ' per room per night'; }).join('\n') : 'Rate: ' + nkInr(Math.round(b.rate)) + ' per room per night' + (b.rooms.length > 1 ? ' × ' + b.rooms.length + ' rooms' : '')) + '\nTotal' + (b.nights > 1 ? ' for ' + b.nights + ' nights' : '') + ': ' + nkInr(b.total) + '\nAdvance received: ' + nkInr(b.advancePaid) + '\nBalance at check-in: ' + nkInr(Math.max(0, b.total - b.advancePaid)) + '\n\n' +
+      'Guests: ' + b.guests + (b.comp ? '\nYou are our guest: no charge for the room.\n\n' : '\n' + (b.split && b.split.length > 1 ? b.split.map(function (x) { return x.n + ' × ' + x.type + ': ' + nkInr(x.rate) + ' per room per night'; }).join('\n') : 'Rate: ' + nkInr(Math.round(b.rate)) + ' per room per night' + (b.rooms.length > 1 ? ' × ' + b.rooms.length + ' rooms' : '')) + '\nTotal' + (b.nights > 1 ? ' for ' + b.nights + ' nights' : '') + ': ' + nkInr(b.total) + '\nAdvance received: ' + nkInr(b.advancePaid) + '\nBalance at check-in: ' + nkInr(Math.max(0, b.total - b.advancePaid + b.refunded)) + '\n\n' + (link ? '📄 Your booking confirmation with the advance receipt (view or save as PDF): ' + link + '\n\n' : '') +
       'Cancellation policy: ' + p.text + '\n\n') +
       'Reception is on the first floor: enter at the left corner of the building, by the picture of Sri Chaitanya Mahaprabhu, and take the stairs up. We are opposite ISKCON Gate No. 4.\n\nOur entire team eagerly awaits your arrival. Should you require anything before then, we are only a message away. Wishing you a serene journey and a truly blessed stay. 🙏\nTeam Nikadi · +91 75011 01137';
   }
+  /* Booking confirmation PDF: made ready in the background. On a phone "Send WhatsApp confirmation" shares the PDF with the message;
+     on a computer WhatsApp can't be handed a file, so the message opens in the guest's chat with a link to the PDF. */
+  function wireConfirmation(b, body) {
+    var wa = $('#k-wa', body), view = $('#k-cview', body), C = null, pdf = null, phone = window.matchMedia('(pointer: coarse)').matches;
+    function note(t) { var n = $('#k-cmsg', body); if (n) { n.textContent = t || ''; n.hidden = !t; } }
+    var job = api('deskConfirmation', { id: b.id }).then(function (r) {
+      C = r; if (b.phone) wa.href = 'https://wa.me/' + nkPhoneTel(b.phone).slice(1) + '?text=' + encodeURIComponent(waText(b, r.url));
+      if (!phone) return r;
+      return NikadiBillPdf.make(r.confirmation, { base: '', onePage: true, title: 'Booking confirmation', name: 'Nikadi-Booking-confirmation-' + b.id + '.pdf', html: function (o) { return NikadiBill.confirmHTML(r.confirmation, o); } }).then(function (p) { pdf = p; return r; });
+    });
+    job.catch(function () {});
+    view.onclick = function () {
+      if (demo) { job.then(function () { var w = window.open('', '_blank'); if (w) { w.document.open(); w.document.write(NikadiBill.confirmHTML(C.confirmation, { toolbar: true, logo: '../img/brand/logo.png' })); w.document.close(); } }); return; }
+      if (C) { window.open(C.url, '_blank', 'noopener'); return; }
+      var w = window.open('', '_blank'); job.then(function () { w.location = C.url; }, function (e) { if (C && w) { w.location = C.url; return; } if (w) w.close(); toast(errText(e)); });
+    };
+    wa.onclick = function (e) {
+      if (!C) { e.preventDefault(); note('Preparing the confirmation…'); job.then(function () { note('Ready. Tap “Send WhatsApp confirmation” again.'); }, function (x) { note(C ? 'Ready. Tap “Send WhatsApp confirmation” again.' : errText(x)); }); return; }
+      if (!phone) { note('WhatsApp opens with the message and a link to the PDF.'); return; } // the link opens the guest's chat
+      if (!pdf) { e.preventDefault(); note('Making the PDF…'); job.then(function () { note('The PDF is ready. Tap “Send WhatsApp confirmation” again.'); }, function () { phone = false; note('The PDF could not be made on this phone. Tap again to send the message with a link to it.'); }); return; }
+      e.preventDefault();
+      var text = waText(b, C.url);
+      try { if (navigator.clipboard) navigator.clipboard.writeText(text).catch(function () {}); } catch (x) {}
+      NikadiBillPdf.share(pdf, text).then(function (ok) {
+        if (ok === true) note('PDF shared. If WhatsApp did not add the message, paste it: it is copied.');
+        else if (ok === false) { phone = false; note('This phone can’t share the file directly. Tap “Send WhatsApp confirmation” again: the message opens with a link to the PDF.'); }
+      });
+    };
+  }
   function drawBooking(body, b) {
     var t = S.st.today, open = b.status === 'Pending' || b.status === 'Confirmed';
-    var bal = Math.max(0, b.total - b.advancePaid + b.refunded);
+    var bal = Math.max(0, b.total - b.advancePaid + b.refunded), conf = b.status === 'Confirmed' && !b.comp && mgr() && b.advancePaid - b.refunded > 0;
     var h = '<div class="hrow"><div><p class="kicker"><span class="st-pill s-' + BSTAT[b.status] + '">' + esc(b.status) + '</span> · ' + esc(b.id) + '</p><h2 style="font-size:1.9rem">' + esc(b.guest) + '</h2></div></div>' +
       '<dl class="facts"><div><dt>Check-in</dt><dd>' + esc(dLong(b.checkin)) + '</dd></div><div><dt>Check-out</dt><dd>' + esc(dLong(b.checkout)) + '</dd></div>' +
       '<div><dt>Guests · nights</dt><dd>' + b.guests + ' · ' + b.nights + '</dd></div><div><dt>Rooms</dt><dd>' + (b.rooms.length ? 'Room ' + b.rooms.join(', ') : b.roomsNeeded + ' needed · ' + esc(b.roomType)) + '</dd></div>' +
@@ -2546,7 +2575,7 @@
     if (b.status === 'Pending') h += '<div class="btns"><button class="btn btn-gold wide big-cta" id="k-conf" type="button">' + (b.comp ? 'Reserve rooms: confirm' : 'Money received: confirm') + '</button>' + (!b.comp && b.phone ? '<button class="btn btn-line" id="k-wadv" type="button">WhatsApp: ask for the advance</button>' : '') + '<button class="btn btn-quiet" id="k-edit" type="button">Edit</button><button class="btn btn-danger" id="k-cancel" type="button">Cancel booking</button></div>';
     if (b.status === 'Confirmed') {
       h += '<div class="btns">' + (b.checkin <= t ? '<button class="btn btn-gold wide big-cta" id="k-in" type="button">Guest arrived: check in</button>' : '') +
-        '<a class="btn btn-line" id="k-wa" target="_blank" rel="noopener" href="' + (b.phone ? 'https://wa.me/' + esc(nkPhoneTel(b.phone).slice(1)) + '?text=' + encodeURIComponent(waText(b)) : '#') + '">Send WhatsApp confirmation</a>' +
+        '<a class="btn btn-line" style="text-align:center" id="k-wa" target="_blank" rel="noopener" href="' + (b.phone ? 'https://wa.me/' + esc(nkPhoneTel(b.phone).slice(1)) + '?text=' + encodeURIComponent(waText(b)) : '#') + '">Send WhatsApp confirmation</a>' + (conf ? '<button class="btn btn-line" id="k-cview" type="button">View / print confirmation</button>' : '') + (conf ? '<p class="small wide" id="k-cmsg" hidden></p>' : '') +
         (b.comp ? '' : '<button class="btn btn-quiet" id="k-pay" type="button">Add payment</button>') + '<button class="btn btn-quiet" id="k-edit" type="button">Edit dates or rooms</button>' +
         (b.advancePaid - b.refunded > 0 ? '<button class="btn btn-quiet" id="k-ref" type="button">Refund part of advance</button>' : '') +
         '<button class="btn btn-danger" id="k-cancel" type="button">Cancel booking</button>' + (b.checkin <= t ? '<button class="btn btn-danger" id="k-ns" type="button">Guest did not come</button>' : '') + '</div>';
@@ -2570,6 +2599,7 @@
     if (open && !b.comp) h += '<div class="policy"><b>Cancellation policy</b>' + esc(S.st.policy.text) + '</div>';
     body.innerHTML = h;
     var q = function (sel) { return $(sel, body); };
+    if (conf && q('#k-cview')) wireConfirmation(b, body);
     if (q('#k-conf')) q('#k-conf').onclick = function () { openConfirm(b, body); };
     if (q('#k-wadv')) q('#k-wadv').onclick = function () { WK.open = b.id; openWaSend('enq'); };
     if (q('#k-wcan')) q('#k-wcan').onclick = function () { if (b.stmt) nsLink(this, function () { WK.open = b.id; openWaSend('enq'); }); else { WK.open = b.id; openWaSend('enq'); } };

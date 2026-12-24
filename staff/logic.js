@@ -340,7 +340,7 @@ function deskCore(db, hooks) {
     Staff: ['rooms', 'guest', 'inroom', 'calendar', 'housekeeping', 'add', 'stock', 'laundry'],
     Laundry: ['laundry'] };
   var AREA_OF = {}; // actions that belong to one page: refused when the role does not have that page
-  [['checkin', 'checkIn checkOut undoCheckin undoCheckout bookingCheckIn'], ['bookings', 'bookings booking bookingCreate bookingUpdate bookingConfirm bookingAdvance bookingPay bookingCancel bookingNoShow bookingRefund'],
+  [['checkin', 'checkIn checkOut undoCheckin undoCheckout bookingCheckIn'], ['bookings', 'bookings booking confirmation bookingCreate bookingUpdate bookingConfirm bookingAdvance bookingPay bookingCancel bookingNoShow bookingRefund'],
    ['calendar', 'calendar'], ['bills', 'bills bill billSolo billPdf billSchedule billSend billWhatsApp receipts receipt receiptForStay receiptSave receiptDelete'], ['whatsapp', 'waToSend waHandDone waKit waEnquiry waKitDone waKitSent waSeen waOut waSend waChats waChat waPhoto waDone waMark'],
    ['regs', 'registrations'], ['idcopy', 'idStays idList idGet idSave idRemove'], ['expenses', 'expenses expenseSave expenseRemove expenseGst expensePhoto'], ['commission', 'commissions commissionSave commissionRemove'],
    ['reports', 'report caReport'], ['housekeeping', 'housekeeping serviceDone serviceUndo'], ['add', 'charge'], ['stock', 'stock'],
@@ -830,7 +830,7 @@ function deskCore(db, hooks) {
   function waHandText(kind, p, link) {
     if (kind === 'welcome') return p[0] + ', Hare Krishna! Welcome to Nikadi Guest House!\nYour room is ' + p[1] + ', from ' + p[2] + ' to ' + p[3] + '. Check-out is by 9:00 AM.\nFor anything you need, just reply here or call +91 75011 01137.\n🌐 ' + DESK_WA_SITE;
     if (kind === 'membership') return p[0] + ', Hare Krishna! Thank you for choosing Nikadi Guest House.\nJoin the free Nikadi Membership and get 100 welcome points:\n⭐ Silver (on joining): 5% off every stay, 1 point per ₹100, birthday points\n⭐ Gold (15 nights in 2 years): 10% off, 1.5 points per ₹100, early check-in\n⭐ Platinum (40 nights in 2 years): 15% off, 2 points per ₹100, late check-out till 11 AM, free room upgrade, free dental kit\n⭐ Platinum Plus (100 nights, kept for 10 years): 20% off, 4 points per ₹100, late check-out till 12 noon, free extra mattress, festival booking priority\nJoin before you check out and this stay counts too. Join in one minute: ' + DESK_WA_SITE + '/app/?join=1';
-    if (kind === 'booking') return p[0] + ', Hare Krishna! 🙏 It is our pleasure to confirm your reservation ' + p[1] + ' at Nikadi Guest House: ' + p[2] + ' room(s), ' + p[3] + ' to ' + p[4] + '. Advance received: ' + p[5] + '.\nCheck-in from 11:00 AM, check-out by 9:00 AM. ' + (p[6] || deskCancelLine('')) + '\n📍 How to reach us: Bhaktisiddhanta Saraswati Marg, opposite ISKCON Gate No. 4, Mayapur. Reception is on the first floor: enter at the left corner of the building and take the stairs up, near the Mahaprabhu photo. Google Maps: https://maps.google.com/?cid=4814848157732686064\nShould you need anything at all, we are only a call or WhatsApp away: +91 75011 01137.\nOur entire team eagerly awaits your arrival. Wishing you a serene journey and a truly blessed stay in Sri Dham Mayapur. – Team Nikadi';
+    if (kind === 'booking') return p[0] + ', Hare Krishna! 🙏 It is our pleasure to confirm your reservation ' + p[1] + ' at Nikadi Guest House: ' + p[2] + ' room(s), ' + p[3] + ' to ' + p[4] + '. Advance received: ' + p[5] + '.\nCheck-in from 11:00 AM, check-out by 9:00 AM. ' + (p[6] || deskCancelLine('')) + (link ? '\n📄 Your booking confirmation with the advance receipt (view or save as PDF): ' + link : '') + '\n📍 How to reach us: Bhaktisiddhanta Saraswati Marg, opposite ISKCON Gate No. 4, Mayapur. Reception is on the first floor: enter at the left corner of the building and take the stairs up, near the Mahaprabhu photo. Google Maps: https://maps.google.com/?cid=4814848157732686064\nShould you need anything at all, we are only a call or WhatsApp away: +91 75011 01137.\nOur entire team eagerly awaits your arrival. Wishing you a serene journey and a truly blessed stay in Sri Dham Mayapur. – Team Nikadi';
     if (kind === 'bill') return p[0] + ', thank you so much for staying with us at Nikadi Guest House. Your bill ' + p[1] + ': total ' + p[2] + ' (incl. GST), ' + p[3] + '.\n🧾 See or download your bill: ' + link + '\nWe hope your time in Sri Dham Mayapur was peaceful and full of blessings, and we will be happy to welcome you again.\n⭐ Enjoyed your stay? A short Google review helps other devotees find us: https://g.page/r/CfDIGanjxtFCEAE/review';
     throw new Error('bad_kind');
   }
@@ -860,7 +860,7 @@ function deskCore(db, hooks) {
     var n = o.first, out = [];
     function add(kind, label, text) { out.push({ kind: kind, label: label, text: text }); }
     if (folder === 'in') {
-      if (o.booking) add('booking', 'Booking confirmed', waHandText('booking', [n, o.booking.id, String(o.rooms), dd(o.checkin), dd(o.checkout), rupees(o.advance), deskCancelLine(o.checkin, o.checkout)]));
+      if (o.booking) add('booking', 'Booking confirmed', waHandText('booking', [n, o.booking.id, String(o.rooms), dd(o.checkin), dd(o.checkout), rupees(o.advance), deskCancelLine(o.checkin, o.checkout)], confUrl(o.booking)));
       if (o.booking) add('reg', 'Registration form', n + ', Hare Krishna! Please fill our guest registration form before arrival, so check-in takes only a minute: ' + DESK_WA_SITE + '/#guest-registration');
       add('directions', 'How to reach us', n + ', Hare Krishna! Here is how to reach Nikadi Guest House:\n📍 Bhaktisiddhanta Saraswati Marg, opposite ISKCON Gate No. 4 (Namahatta Bhavan), Mayapur. Look for our lit NIKADI GUEST HOUSE sign.\nEnter at the left corner of the building, beside the picture of Sri Chaitanya Mahaprabhu, and take the stairs up to our first-floor reception.\nGoogle Maps: ' + DESK_WA_MAPS + '\nCall us any time: +91 75011 01137.');
       if (o.room) add('welcome', 'Welcome', waHandText('welcome', [n, String(o.room), dd(o.checkin), dd(o.checkout)]));
@@ -1014,6 +1014,16 @@ function deskCore(db, hooks) {
       paid: Number(b.advancePaid || 0), refunded: Number(b.refunded || 0), policy: DESK_POLICY.text, status: b.status, roomsNeeded: Number(b.roomsNeeded || 0), split: splitOf(b), fest: festNoRefund(b), freeDays: DESK_POLICY.freeCancelDays,
       daysBefore: b.closedAt ? Math.round(dayNum(b.checkin) - dayNum(String(b.closedAt).slice(0, 10))) : '',
       payments: bookingPays(b.id).map(function (p) { return { date: String(p.at).slice(0, 10), method: p.method, ref: p.ref, amount: Number(p.amount) }; }) };
+  }
+  /* the booking confirmation (with the advance receipt) a guest gets: only for a confirmed booking whose advance is with us */
+  function confFor(b) { return (b.status === 'Confirmed' || b.status === 'Checked in') && !b.comp && roomList(b.rooms).length > 0 && Number(b.advancePaid || 0) - Number(b.refunded || 0) > 0; }
+  function confUrl(b) { return confFor(b) ? DESK_STMT_URL + stmtKey(b, true) : ''; }
+  function confData(b) {
+    var sp = splitOf(b), types = bookingTypes(b);
+    if (!sp) sp = kindsOf(types).map(function (k) { return { type: k, n: types.filter(function (t) { return t === k; }).length, rate: Number(b.rate || 0) }; });
+    return { no: b.id, confirmed: String(b.confirmedAt || b.created || today()).slice(0, 10), guest: { name: b.guest }, checkin: b.checkin, checkout: b.checkout, nights: Number(b.nights), guests: Number(b.guests),
+      rooms: roomList(b.rooms), split: sp, total: Number(b.total || 0), fest: festNoRefund(b),
+      payments: bookingPays(b.id).map(function (p) { return { date: String(p.at).slice(0, 10), method: p.method, ref: p.ref || '', amount: Number(p.amount) }; }).sort(function (x, y) { return x.date < y.date ? -1 : x.date > y.date ? 1 : 0; }) };
   }
   /* WhatsApp text for a no-show: what was booked, what was paid, what was still due, and that the advance is kept under the policy */
   function noShowText(b, sal) {
@@ -2621,12 +2631,20 @@ function deskCore(db, hooks) {
     if (!stmtFor(b)) fail('booking_closed');
     return { url: DESK_STMT_URL + stmtKey(b, true), booking: bookingView(b, me) };
   };
+  /* Front desk: the booking confirmation of one booking (data for the PDF + the guest's link) */
+  api.confirmation = function (req) {
+    var me = auth(req); needMgr(me);
+    var b = find('bookings', 'id', req.id) || fail('no_booking');
+    if (!confFor(b)) fail('booking_closed');
+    return { url: confUrl(b), confirmation: confData(b) };
+  };
   /* Public: the guest opens the statement link. Only the secret key opens it, and only while the booking is a no-show. */
   api.statementView = function (req) {
     var key = String(req.id || '');
     if (!/^[A-Z0-9]{20,40}$/.test(key)) fail('no_bill');
     var m = stmtKeys(), bid = Object.keys(m).filter(function (k) { return m[k] === key; })[0];
     var b = bid ? find('bookings', 'id', bid) : null;
+    if (b && confFor(b)) return { confirmation: confData(b) }; // same link: the confirmation while the booking stands, the cancellation invoice after
     if (!b || !stmtFor(b)) fail('no_bill');
     return { statement: stmtData(b) };
   };
