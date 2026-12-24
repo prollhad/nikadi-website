@@ -383,9 +383,45 @@
 },
 {
 "cat": "Other",
+"name": "Deluxe Double 1.jpg",
+"src": "/img/confirm/double-1.jpg",
+"thumb": "/img/confirm/double-1.jpg"
+},
+{
+"cat": "Other",
+"name": "Deluxe Double 2.jpg",
+"src": "/img/confirm/double-2.jpg",
+"thumb": "/img/confirm/double-2.jpg"
+},
+{
+"cat": "Other",
 "name": "Deluxe Twin 01.jpg",
 "src": "/img/rooms/c/twin-01.jpg",
 "thumb": "/img/rooms/c/twin-01.jpg"
+},
+{
+"cat": "Other",
+"name": "Deluxe Twin 1.jpg",
+"src": "/img/confirm/twin-1.jpg",
+"thumb": "/img/confirm/twin-1.jpg"
+},
+{
+"cat": "Other",
+"name": "Deluxe Twin 2.jpg",
+"src": "/img/confirm/twin-2.jpg",
+"thumb": "/img/confirm/twin-2.jpg"
+},
+{
+"cat": "Other",
+"name": "House S.jpg",
+"src": "/img/confirm/house-s.jpg",
+"thumb": "/img/confirm/house-s.jpg"
+},
+{
+"cat": "Other",
+"name": "House W.jpg",
+"src": "/img/confirm/house-w.jpg",
+"thumb": "/img/confirm/house-w.jpg"
 },
 {
 "cat": "Other",
@@ -401,9 +437,21 @@
 },
 {
 "cat": "Other",
+"name": "Large T.jpg",
+"src": "/img/confirm/large-t.jpg",
+"thumb": "/img/confirm/large-t.jpg"
+},
+{
+"cat": "Other",
 "name": "Large Twin 01.jpg",
 "src": "/img/rooms/c/large-01.jpg",
 "thumb": "/img/rooms/c/large-01.jpg"
+},
+{
+"cat": "Other",
+"name": "Large.jpg",
+"src": "/img/confirm/large.jpg",
+"thumb": "/img/confirm/large.jpg"
 },
 {
 "cat": "Other",
