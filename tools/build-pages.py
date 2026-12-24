@@ -86,6 +86,10 @@ def banner(b):
             '<p class="kicker rule">' + k + '</p><h1>' + h + '</h1><p>' + t + '</p></div>'
             '<a class="pg-show" href="/#rooms" aria-label="See our rooms">' + imgs + '<span class="pg-show-tag">Our deluxe rooms ›</span></a></div></section>\n')
 
+LOGO_HOME = """(function(){var a=document.querySelector('header.top a.brand');if(!a)return;a.addEventListener('click',function(e){if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button)return;
+try{if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;sessionStorage.setItem('nk_intro','play');}catch(x){return;}
+e.preventDefault();var c=document.createElement('div');c.style.cssText='position:fixed;inset:0;z-index:9999;background:#0a0f1f;opacity:0;transition:opacity .2s';document.body.appendChild(c);c.offsetWidth;c.style.opacity=1;setTimeout(function(){location.href=a.href;},210);
+window.addEventListener('pageshow',function(p){if(p.persisted)c.remove();});});})();"""
 for name, p in PAGES.items():
     h = head
     h = re.sub(r'<title>.*?</title>', '<title>' + p['title'] + '</title>', h)
@@ -97,6 +101,7 @@ for name, p in PAGES.items():
     hd = hd.replace('<a class="brand" href="#home">', '<a class="brand" href="/">')
     main = (banner(p['banner']) if p.get('banner') else '') + ''.join(secs[s] for s in p['sections'] if s in secs)
     if name == 'index.html': hd = hd.replace('</header>', '</header>\n<script>' + (root / 'site/intro.js').read_text(encoding='utf-8') + '</script>', 1)  # logo opening, home page only
+    else: hd = hd.replace('</header>', '</header>\n<script>' + LOGO_HOME + '</script>', 1)  # logo tapped on another page: the page dims, then the home page opens with the logo being built
     out = h + hd + main + tail
     out = out.replace('<body class="', '<body data-page="' + name.replace('.html', '') + '" class="') if '<body class="' in out else out.replace('<body>', '<body data-page="' + name.replace('.html', '') + '">')
     def fix(m):
