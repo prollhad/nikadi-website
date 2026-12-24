@@ -3722,5 +3722,40 @@
 "Для остальных дат вы получаете полный возврат при отмене за 3 или более дней до заезда.",
 "其他日期，入住前3天或更早取消可全额退款。",
 "Para otras fechas recibe el reembolso completo si cancela 3 o más días antes de la llegada."
+],
+"{0} reviews on Google": [
+"Google-এ {0}টি রিভিউ",
+"Google पर {0} समीक्षाएँ",
+"Отзывов в Google: {0}",
+"Google 上 {0} 条评价",
+"{0} reseñas en Google"
+],
+"{0} Google reviews": [
+"{0}টি Google রিভিউ",
+"{0} Google समीक्षाएँ",
+"Отзывов в Google: {0}",
+"{0} 条 Google 评价",
+"{0} reseñas en Google"
+],
+"Rated {0} out of {1} from {2} Google reviews. Open on Google Maps": [
+"{2}টি Google রিভিউতে {1}-এর মধ্যে {0}। Google Maps-এ খুলুন",
+"{2} Google समीक्षाओं में {1} में से {0}। Google Maps पर खोलें",
+"Рейтинг {0} из {1}, отзывов в Google: {2}. Открыть в Google Maps",
+"{2} 条 Google 评价，评分 {0}/{1}。在 Google 地图中打开",
+"Valoración de {0} sobre {1} en {2} reseñas de Google. Abrir en Google Maps"
+],
+"Rated {0} out of {1} from {2} Google reviews. Read what our guests say": [
+"{2}টি Google রিভিউতে {1}-এর মধ্যে {0}। অতিথিরা কী বলছেন পড়ুন",
+"{2} Google समीक्षाओं में {1} में से {0}। पढ़ें, हमारे अतिथि क्या कहते हैं",
+"Рейтинг {0} из {1}, отзывов в Google: {2}. Читать отзывы гостей",
+"{2} 条 Google 评价，评分 {0}/{1}。查看住客评价",
+"Valoración de {0} sobre {1} en {2} reseñas de Google. Lea lo que dicen nuestros huéspedes"
+],
+"Trusted by <b>{0}+</b> guests": [
+"<b>{0}+</b> অতিথির আস্থা",
+"<b>{0}+</b> अतिथियों का भरोसा",
+"Нам доверяют более <b>{0}</b> гостей",
+"<b>{0}+</b> 位住客的信赖",
+"La confianza de más de <b>{0}</b> huéspedes"
 ]
 }
