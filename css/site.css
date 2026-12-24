@@ -364,7 +364,9 @@ html.sky-day .s:not(.alt) .head p,html.sky-sunset .s:not(.alt) .head p,html.sky-
 /* the moon keeps clear of the words: on computers it sits in the open sky between the heading and the photos, on phones at the right of the heading, so no empty band is needed above the words */
 @media (min-width:1001px){.moon{top:236px;left:35vw}}
 @media (max-width:1000px){.moon{top:184px;left:auto;right:max(18px,env(safe-area-inset-right,0px))}.hero-grid{padding-top:16px}}
-.moon canvas{position:static;width:100%;height:100%}
+.moon canvas{position:static;width:100%;height:100%;transition:opacity .4s}
+/* full moon only beside the opening heading; a faint glow behind words everywhere else */
+html.moon-far .moon canvas{opacity:.16}
 @media (prefers-reduced-motion:reduce){.fx-sun,.fx-sun::after,.fx-hz,.fx-flash.go,.fx-bolt.go{animation:none}}
 .gal figure[data-more]{display:none}.gal.all figure[data-more]{display:block}.paybox{grid-column:1/-1;border:1px solid rgba(217,173,85,.45);border-radius:var(--r);background:var(--panel);overflow:hidden}.paybox>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 24px}.paybox>summary::-webkit-details-marker{display:none}.paybox>summary span{display:grid;gap:4px}.paybox>summary b{font-size:1.1rem}.paybox>summary small{color:var(--muted);font-size:.84rem}.paybox>summary i{font-style:normal;font-size:1.6rem;color:var(--gold-hi);transition:transform .2s}.paybox[open]>summary i{transform:rotate(45deg)}.paybox>.upi{margin:0 24px 24px}
 .gal-more{display:flex;justify-content:center;margin-top:18px}.gal.all+.gal-more{display:none}
@@ -1447,6 +1449,12 @@ header.top nav.main{flex:1 1 auto;justify-content:center;min-width:0;gap:18px;fo
 .ov{position:relative;overflow:hidden}
 .ov::before{content:"";position:absolute;inset:-10% -10% auto;height:70%;pointer-events:none;background:radial-gradient(50% 60% at 50% 0%,rgba(217,173,85,.13),transparent 70%)}
 .ov .wrap{position:relative}
+/* About us: open since March 2023, guests welcomed */
+.since{margin:26px 0;padding:22px 24px;border:1px solid rgba(217,173,85,.4);border-radius:18px;background:linear-gradient(135deg,rgba(217,173,85,.13),rgba(10,15,31,.35))}
+.since-n{display:flex;align-items:center;gap:14px 28px}.since-n>div{flex:1 1 0;min-width:0}.since-n i{width:1px;align-self:stretch;background:rgba(217,173,85,.45)}
+.since-n b{display:block;font-family:var(--display);font-weight:600;font-size:clamp(1.35rem,3.4vw,2.1rem);line-height:1.15;color:var(--gold-hi);white-space:nowrap}.since-n span{display:block;margin-top:5px;font-size:.88rem;color:#d6d9e4}
+.since>p{margin:16px 0 0;padding-top:14px;border-top:1px solid rgba(217,173,85,.22);font-size:.98rem}
+@media (max-width:420px){.since{padding:18px 16px}.since-n{gap:12px 16px}}
 /* one line above "Everything at Nikadi": Google rating and how many guests have stayed */
 .trustline{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 14px;width:fit-content;max-width:100%;margin:0 auto 44px;padding:12px 26px;border:1px solid rgba(217,173,85,.4);border-radius:99px;background:rgba(10,15,31,.55);color:var(--ink);text-decoration:none;transition:border-color .2s}
 .trustline:hover{border-color:var(--gold)}.trustline .tl-g{width:24px;height:24px;flex:none}.trustline .tl-n{font-family:var(--display);font-size:1.5rem;font-weight:600;line-height:1}

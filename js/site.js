@@ -385,6 +385,8 @@ try{
   document.addEventListener('visibilitychange',wxAudio);
   var wxSeqI=Math.random()*12|0;
   window.nkWxAmb=wxAmbient;window.nkWxStrike=function(){if(wxEl)wxStrike(performance.now());};
+  function moonFar(){document.documentElement.classList.toggle('moon-far',window.scrollY>70||!document.getElementById('home'));}
+  window.addEventListener('scroll',moonFar,{passive:true});moonFar();
   function ambient(ph){if(!ns){ns=document.createElement('div');ns.id='nightsky';ns.setAttribute('aria-hidden','true');ns.innerHTML='<canvas></canvas><div class="moon"><canvas width="200" height="200"></canvas></div>';document.body.insertBefore(ns,document.body.firstChild);
       addEventListener('resize',function(){if(cur)paint(cur);});drawMoon(ns.querySelector('.moon canvas'),moonPhase());}
     if(ph!=='night'&&ph!=='dusk')dayClouds();
@@ -1715,7 +1717,7 @@ try{
   if(cur!=='en')document.addEventListener('click',function(e){var a=e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href');if(/^\/(?:[\w-]+\.html)?(?:#.*)?$/.test(h)){var u=new URL(h,location.href);u.searchParams.set('lang',cur);a.href=u.pathname+u.search+u.hash;}},true);
   if(cur==='en')return;
   var done=function(){document.documentElement.classList.remove('i18n-wait');};
-  fetch('/data/i18n/'+cur+'.json?v=4').then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(D){try{apply(D);}catch(e){console.error(e);}done();try{document.dispatchEvent(new Event('nk:lang'));}catch(e){}}).catch(done);
+  fetch('/data/i18n/'+cur+'.json?v=5').then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(D){try{apply(D);}catch(e){console.error(e);}done();try{document.dispatchEvent(new Event('nk:lang'));}catch(e){}}).catch(done);
 })();
 
 }catch(e){console.error("[nikadi part 27]",e);}

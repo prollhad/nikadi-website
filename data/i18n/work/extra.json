@@ -3751,11 +3751,53 @@
 "{2} 条 Google 评价，评分 {0}/{1}。查看住客评价",
 "Valoración de {0} sobre {1} en {2} reseñas de Google. Lea lo que dicen nuestros huéspedes"
 ],
-"Trusted by <b>{0}+</b> guests": [
-"<b>{0}+</b> অতিথির আস্থা",
-"<b>{0}+</b> अतिथियों का भरोसा",
-"Нам доверяют более <b>{0}</b> гостей",
-"<b>{0}+</b> 位住客的信赖",
-"La confianza de más de <b>{0}</b> huéspedes"
+"Trusted by <b>{0}+</b> guests since March {1}": [
+"মার্চ {1} থেকে <b>{0}+</b> অতিথির আস্থা",
+"मार्च {1} से <b>{0}+</b> अतिथियों का भरोसा",
+"С марта {1} года нам доверяют более <b>{0}</b> гостей",
+"自 {1} 年 3 月以来，<b>{0}+</b> 位住客的信赖",
+"La confianza de más de <b>{0}</b> huéspedes desde marzo de {1}"
+],
+"Welcoming guests since March {0}": [
+"মার্চ {0} থেকে অতিথিদের সেবায়",
+"मार्च {0} से अतिथियों की सेवा में",
+"Принимаем гостей с марта {0} года",
+"自 {0} 年 3 月起接待住客",
+"Recibiendo huéspedes desde marzo de {0}"
+],
+"March {0}": [
+"মার্চ {0}",
+"मार्च {0}",
+"Март {0}",
+"{0} 年 3 月",
+"Marzo de {0}"
+],
+"Our doors opened": [
+"আমাদের দরজা খুলল",
+"हमारे द्वार खुले",
+"Мы открыли двери",
+"开门迎客",
+"Abrimos nuestras puertas"
+],
+"Guests welcomed since": [
+"তারপর থেকে স্বাগত অতিথি",
+"तब से स्वागत किए गए अतिथि",
+"Гостей принято с тех пор",
+"至今接待的住客",
+"Huéspedes recibidos desde entonces"
+],
+"Every one of them came as a guest, and we hope each left feeling a little more at home in the Dham.": [
+"প্রত্যেকেই এসেছিলেন অতিথি হয়ে, আর আমরা আশা করি ধামে একটু বেশি আপন বোধ করে ফিরেছেন।",
+"हर कोई अतिथि बनकर आया, और हमें आशा है कि सभी धाम में थोड़ा और अपनापन महसूस करके लौटे।",
+"Каждый приезжал как гость, и мы надеемся, что уезжал, чувствуя себя в Дхаме чуть больше как дома.",
+"每一位都以客人的身份到来，我们希望他们离开时，都在圣地多了一份家的感觉。",
+"Cada uno llegó como huésped, y esperamos que todos se fueran sintiéndose un poco más en casa en el Dham."
+],
+"Close by": [
+"খুব কাছে",
+"बहुत पास",
+"Рядом",
+"近在咫尺",
+"Muy cerca"
 ]
 }
