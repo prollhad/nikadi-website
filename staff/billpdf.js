@@ -59,7 +59,7 @@
             if (opt.onePage && canvas.height > pageH) cuts = [canvas.height]; // a one-page document is made a touch smaller instead of running over
             var pages = cuts.length, pn = 0;
             while (y < canvas.height) {
-              var ex = extra(y), h0 = Math.min(pageH - ex, cuts.shift() - y), h = h0 + ex, part = document.createElement('canvas');
+              var ex = extra(y), h0 = opt.onePage ? canvas.height : Math.min(pageH - ex, cuts.shift() - y), h = h0 + ex, part = document.createElement('canvas');
               part.width = canvas.width; part.height = h;
               var cx = part.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, part.width, h);
               if (ex) { cx.drawImage(canvas, 0, 0, canvas.width, headH, 0, 0, canvas.width, headH); if (ex > headH) cx.drawImage(canvas, 0, thY, canvas.width, thH, 0, headH, canvas.width, thH); }
