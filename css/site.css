@@ -269,7 +269,7 @@ section.alt{background:var(--band)}
    it glows softly through the cards instead of sitting on top of them. No hard disc edge, low brightness, off to one side. */
 #fxb{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
 #fxb>*{position:absolute}
-.fx-sun{width:min(36vw,320px);aspect-ratio:1;border-radius:50%;opacity:0;margin-left:calc(-.5 * min(36vw,320px));
+.fx-sun{width:min(26vw,230px);aspect-ratio:1;border-radius:50%;opacity:0;margin-left:calc(-.5 * min(26vw,230px));
   background:radial-gradient(circle,rgba(255,244,214,.9) 0 18%,rgba(255,214,140,.55) 32%,rgba(255,170,100,.22) 50%,rgba(255,150,90,.07) 64%,transparent 72%);filter:blur(2px)}
 .fx-sun::after{content:"";position:absolute;inset:0;border-radius:50%;opacity:0;
   background:radial-gradient(circle,rgba(255,150,90,.85) 0 17%,rgba(240,96,70,.5) 31%,rgba(214,70,90,.2) 50%,rgba(180,60,120,.06) 64%,transparent 72%)}
@@ -283,11 +283,11 @@ section.alt{background:var(--band)}
 .fx-dusk .fx-sun::after{animation:fxRed 12s ease forwards}
 .fx-dusk .fx-hz{background:radial-gradient(80% 75% at 68% 100%,rgba(255,150,80,.5),rgba(236,84,110,.24) 40%,rgba(150,70,190,.1) 62%,transparent 78%);animation:fxHzDown 12s ease forwards}
 /* the setting sun comes in over the very top edge of the screen and goes out through the very bottom edge */
-@keyframes fxDown{0%{opacity:.85;transform:translateY(-100%) scale(.92)}50%{opacity:.88}100%{opacity:.88;transform:translateY(100vh) scale(1.12)}}
+@keyframes fxDown{0%{opacity:.5;transform:translateY(-100%) scale(.92)}50%{opacity:.52}100%{opacity:.52;transform:translateY(100vh) scale(1.12)}}
 @keyframes fxRed{0%,15%{opacity:0}75%{opacity:1}100%{opacity:1}}
 @keyframes fxHzDown{0%{opacity:0}25%{opacity:.5}72%{opacity:1}100%{opacity:.55}}
 /* the rising sun comes up from the very bottom edge of the screen and leaves through the very top edge */
-@keyframes fxUp{0%{opacity:.8;transform:translateY(0) scale(1.05)}50%{opacity:.82}100%{opacity:.82;transform:translateY(calc(-100vh - 100%)) scale(.94)}}
+@keyframes fxUp{0%{opacity:.5;transform:translateY(0) scale(1.05)}50%{opacity:.52}100%{opacity:.52;transform:translateY(calc(-100vh - 100%)) scale(.94)}}
 @keyframes fxHzUp{0%{opacity:0}30%{opacity:1}100%{opacity:0}}
 @keyframes fxSet{0%{opacity:0;transform:translateY(-6vh)}15%{opacity:.95}80%{opacity:.85}100%{opacity:0;transform:translateY(26vh)}}
 @keyframes fxRise{0%{opacity:0;transform:translateY(0)}20%{opacity:.95}85%{opacity:.85}100%{opacity:0;transform:translateY(-34vh)}}

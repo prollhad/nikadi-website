@@ -133,14 +133,14 @@ try{
   function sunVis(){return typeof wxMode==='string'&&wxMode!=='clear'?0:1;}
   var ns=null,cur=null;
   /* the rising and setting sun is drawn in front of the page (it only adds light), so it is seen all the way from the very top edge of the screen to the very bottom edge, over the header and the bars too */
-  var sunEl=null;function sunFx(xp,yp,rp,css){if(xp==null){if(sunEl){sunEl.style.opacity='0';sunEl.dataset.on='';}return;}
+  var sunEl=null;function sunFx(xp,yp,rp,css){if(rp)rp*=.7; /* owner, 24 Dec 2026: smaller and fainter sun */if(xp==null){if(sunEl){sunEl.style.opacity='0';sunEl.dataset.on='';}return;}
     if(!sunEl){sunEl=document.createElement('div');sunEl.id='sunfx';sunEl.setAttribute('aria-hidden','true');document.body.appendChild(sunEl);}
-    var fresh=sunEl.dataset.on!=='1';if(fresh)sunEl.style.transition='none';sunEl.style.width=sunEl.style.height=(rp*2)+'px';sunEl.style.background=css;sunEl.style.transform='translate('+(xp-rp)+'px,'+(yp-rp)+'px)';sunEl.style.opacity='1';
+    var fresh=sunEl.dataset.on!=='1';if(fresh)sunEl.style.transition='none';sunEl.style.width=sunEl.style.height=(rp*2)+'px';sunEl.style.background=css;sunEl.style.transform='translate('+(xp-rp)+'px,'+(yp-rp)+'px)';sunEl.style.opacity='.45';
     if(fresh){void sunEl.offsetWidth;sunEl.style.transition='';sunEl.dataset.on='1';}}
   function paint(ph){sunFx(null);var c=ns.querySelector('canvas'),x=c.getContext('2d'),dpr=Math.min(2,window.devicePixelRatio||1),W=c.width=innerWidth*dpr,H=c.height=innerHeight*dpr;
     var seed=7;function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647;}
     /* on computers the photos fill the right side, so the sun stays in the open sky on the left; phones keep it on the right, clear of the words */
-    var wide=innerWidth>1000,SX=wide?.43:.78,SX2=wide?.43:.64;
+    var wide=innerWidth>1000,SX=wide?.43:.89,SX2=wide?.43:.64;
     function grad(st){var g=x.createLinearGradient(0,0,0,H);st.forEach(function(q){g.addColorStop(q[0],q[1]);});x.fillStyle=g;x.fillRect(0,0,W,H);}
     function blob(cx,cy,rx,ry,col){x.save();x.translate(cx*W,cy*H);x.scale(1,ry/rx);var g=x.createRadialGradient(0,0,0,0,0,rx*W);g.addColorStop(0,col);g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.beginPath();x.arc(0,0,rx*W,0,7);x.fill();x.restore();}
     function stars(k){var n=Math.round(innerWidth*innerHeight/2600*k);for(var i=0;i<n;i++){var r=rnd(),sz=r<.92?.5+rnd()*.6:1+rnd()*.9;x.fillStyle='rgba('+(r<.1?'255,236,214':r<.2?'214,226,255':'240,244,255')+','+((.25+rnd()*.6)*Math.min(1,k*1.4)).toFixed(2)+')';x.beginPath();x.arc(rnd()*W,rnd()*H*(k<1?.7:1),sz*dpr,0,7);x.fill();}}
@@ -155,8 +155,8 @@ try{
       var dx=.36*W,dy=(up>0?1.07-(1.07-TOP)*up:1.09)*H,dr=Math.min(W,H)*(.056-.01*up);
       x.globalCompositeOperation='screen';blob(.36,Math.min(hzd,dy/H),.4,.3,'rgba(255,214,150,'+((.16+.2*pre)*(.35+.65*vis)).toFixed(2)+')');blob(.36,Math.min(hzd,dy/H),.18,.18,'rgba(255,226,170,'+((.2+.3*pre)*vis).toFixed(2)+')');x.globalCompositeOperation='source-over';
       if(vis>.5)sunFx(dx/dpr,dy/dpr,dr*1.5/dpr,'radial-gradient(circle,'+(up<.35?'#ffe9a8':'#fffbe6')+' 0,'+(up<.35?'#ffd070':'#fff0b8')+' 50%,'+(up<.35?'#ffb04a':'#ffe08a')+' 66%,rgba(255,200,110,.45) 72%,rgba(255,200,110,0) 100%)');}
-    else if(ph==='day'){grad([[0,'#2d5cad'],[.4,'#27508f'],[.75,'#1d3a6c'],[1,'#16294f']]);var sx=SX*W,sy=(wide?.165:.2)*H,sr=Math.min(W,H)*.042;blob(SX,wide?.165:.2,.5,.5,'rgba(255,228,170,.3)');blob(SX,wide?.165:.2,.16,.16,'rgba(255,240,205,.45)');
-      if(sunVis()>.5){var sd=x.createRadialGradient(sx,sy,0,sx,sy,sr*1.5);sd.addColorStop(0,'#fffdf2');sd.addColorStop(.62,'#fff1c4');sd.addColorStop(.8,'rgba(255,226,150,.55)');sd.addColorStop(1,'rgba(255,220,140,0)');x.fillStyle=sd;x.beginPath();x.arc(sx,sy,sr*1.5,0,7);x.fill();}
+    else if(ph==='day'){grad([[0,'#2d5cad'],[.4,'#27508f'],[.75,'#1d3a6c'],[1,'#16294f']]);var sx=SX*W,sy=(wide?.165:.27)*H,sr=Math.min(W,H)*.034;blob(SX,wide?.165:.27,.5,.5,'rgba(255,228,170,.3)');blob(SX,wide?.165:.27,.14,.14,'rgba(255,240,205,.28)');
+      if(sunVis()>.5){var sd=x.createRadialGradient(sx,sy,0,sx,sy,sr*1.5);sd.addColorStop(0,'#fffdf2');sd.addColorStop(.62,'#fff1c4');sd.addColorStop(.8,'rgba(255,226,150,.55)');sd.addColorStop(1,'rgba(255,220,140,0)');x.fillStyle=sd;x.globalAlpha=.6;x.beginPath();x.arc(sx,sy,sr*1.5,0,7);x.fill();x.globalAlpha=1;}
       for(var i=0;i<6;i++)blob(.1+rnd()*.8,.08+rnd()*.5,.12+rnd()*.12,.04,'rgba(220,230,255,.05)');}
     else {/* sunset: violet top, purple, pink, red and gold at the horizon, with the sun itself sinking. pr runs 0 (70 min before sunset) to 1 (35 min after);
          the sun reaches the horizon line at the real sunset minute and then slips behind it, while the sky deepens. */
@@ -165,7 +165,7 @@ try{
       blob(.2,.7,.26,.07,'rgba(255,190,190,.2)');blob(.84,.66,.22,.06,'rgba(255,200,190,.18)');
       /* glow round the sun: gold close in, then red, then pink-purple further out */
       /* the glow only ever adds light (screen), so it can never leave a muddy dark ring where it crosses the blue of the sky */
-      x.globalCompositeOperation='screen';blob(SX2,sy2/H,.36,.3,'rgba(255,170,110,'+(.34-.14*late).toFixed(2)+')');blob(SX2,sy2/H,.17,.17,'rgba(255,190,120,'+(.46-.2*late).toFixed(2)+')');blob(SX2,sy2/H,.08,.08,'rgba(255,210,150,.5)');x.globalCompositeOperation='source-over';
+      x.globalCompositeOperation='screen';blob(SX2,sy2/H,.36,.3,'rgba(255,170,110,'+(.24-.1*late).toFixed(2)+')');blob(SX2,sy2/H,.14,.14,'rgba(255,190,120,'+(.26-.11*late).toFixed(2)+')');blob(SX2,sy2/H,.06,.06,'rgba(255,210,150,.2)');x.globalCompositeOperation='source-over';
       if(vis>.5){var c0=k<.5?'#ffb766':'#ffa655',c1=k<.5?'#ff9344':'#ff7e3a',c2=k<.5?'#fb6f30':'#f25c2c';/* one plain reddish-orange disc, a touch redder as it gets low */sunFx(sx2/dpr,sy2/dpr,sr2*1.5/dpr,'radial-gradient(circle,'+c0+' 0,'+c1+' 40%,'+c2+' 64%,rgba(240,84,44,.45) 70%,rgba(240,84,44,0) 100%)');}
       if(late>0){x.fillStyle='rgba(18,14,52,'+(.34*late).toFixed(2)+')';x.fillRect(0,0,W,H);}}
   }
