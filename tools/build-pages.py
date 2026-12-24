@@ -96,6 +96,7 @@ for name, p in PAGES.items():
     hd = re.sub(r'(<nav class="main" aria-label="Sections">\s*).*?(\s*</nav>)', lambda m: m.group(1) + nav + m.group(2), header, count=1, flags=re.S)
     hd = hd.replace('<a class="brand" href="#home">', '<a class="brand" href="/">')
     main = (banner(p['banner']) if p.get('banner') else '') + ''.join(secs[s] for s in p['sections'] if s in secs)
+    if name == 'index.html': hd = hd.replace('</header>', '</header>\n<script>' + (root / 'site/intro.js').read_text(encoding='utf-8') + '</script>', 1)  # logo opening, home page only
     out = h + hd + main + tail
     out = out.replace('<body class="', '<body data-page="' + name.replace('.html', '') + '" class="') if '<body class="' in out else out.replace('<body>', '<body data-page="' + name.replace('.html', '') + '">')
     def fix(m):
