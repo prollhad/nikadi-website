@@ -803,3 +803,38 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
   console.log('receipts:', 'create/add', r2.receipt.paid === 5000, 'view', v.ok, 'html', okHtml, 'no', rno, 'settled', settled, 'listed', listed, 'deleted', del.ok && gone);
   if (!okHtml || !settled || !listed || !(del.ok && gone)) throw new Error('receipt flow failed');
 }
+
+{ // ---- Payment receipt auto-linked to a stay: mirrors Take payment, one per stay, live cumulative ----
+  const s = await call('deskState', { token: tok });
+  const occ = s.rooms.find(r => /occupied/i.test(r.status||'') && r.stay && r.stay.id);
+  if (!occ) throw new Error('no occupied room for linked receipt test');
+  const sid = occ.stay.id;
+  const r1 = await call('deskReceiptForStay', { token: tok, id: sid });
+  if (!r1.ok || !r1.receipt.linked) throw new Error('linked receipt wrong ' + (r1.error || JSON.stringify(r1.receipt)));
+  const p0 = r1.receipt.paid, n0 = r1.receipt.payments.length;
+  await call('deskPay', { token: tok, id: sid, amount: 2000, method: 'Cash' });
+  const r2 = await call('deskReceiptForStay', { token: tok, id: sid });
+  if (r2.receipt.paid !== p0 + 2000 || r2.receipt.payments.length !== n0 + 1) throw new Error('linked receipt did not auto-update ' + r2.receipt.paid + ' vs ' + (p0+2000));
+  const v = await call('deskReceiptView', { id: r2.receipt.id });
+  const okv = v.ok && v.receipt.payments.length === n0 + 1 && v.receipt.thisPayment === n0;
+  const only = r1.receipt.id === r2.receipt.id && (await call('deskReceipts', { token: tok })).receipts.filter(x => x.id === r1.receipt.id).length === 1;
+  // opening / sending must not freeze the total: an item added later still raises it
+  await call('deskReceiptSave', { token: tok, id: r2.receipt.id, guest: r2.receipt.guest, room: String(r2.receipt.room), agreed: r2.receipt.agreed });
+  const stv = (await call('deskStay', { token: tok, id: sid })).stay;
+  await call('deskCharge', { token: tok, room: occ.room, item: 'Water bottle', qty: 1 });
+  const r3 = (await call('deskReceiptForStay', { token: tok, id: sid })).receipt, stv2 = (await call('deskStay', { token: tok, id: sid })).stay;
+  const bal = r => r.agreed - r.paid + r.refunded;
+  if (!(stv2.balance > stv.balance) || Math.abs(bal(r3) - stv2.balance) > 0.5) throw new Error('receipt balance does not follow the room ' + bal(r3) + ' vs ' + stv2.balance);
+  const rf = await call('deskRefund', { token: tok, id: sid, amount: 300, method: 'Cash', reason: 'test' });
+  const r4 = (await call('deskReceiptForStay', { token: tok, id: sid })).receipt, stv3 = (await call('deskStay', { token: tok, id: sid })).stay;
+  if (!rf.ok || r4.refunded < 300 || Math.abs(bal(r4) - stv3.balance) > 0.5) throw new Error('refund not on receipt ' + (rf.error || bal(r4) + ' vs ' + stv3.balance));
+  // every paid guest in the house has a receipt whose balance equals the room's
+  const all = (await call('deskReceipts', { token: tok })).receipts, st5 = await call('deskState', { token: tok });
+  for (const r of st5.rooms.filter(r => r.stay && r.stay.id && !r.stay.comp)) { const v = (await call('deskStay', { token: tok, id: r.stay.id })).stay; const x = (await call('deskReceiptForStay', { token: tok, id: r.stay.id })).receipt;
+    if (v.payments.some(p => p.amount > 0) && !all.some(a => a.id === x.id)) throw new Error('no automatic receipt for room ' + r.room);
+    if (Math.abs(bal(x) - v.balance) > 0.5) throw new Error('room ' + r.room + ' receipt ' + bal(x) + ' vs ' + v.balance); }
+  const saved = await call('deskReceiptSave', { token: tok, id: r2.receipt.id, guest: { name: r2.receipt.guest.name || 'Guest' }, agreed: 99000, dueBy: '2027-01-05' });
+  const okAgreed = saved.receipt.agreed === 99000 && saved.receipt.paid === p0 + 2000 && saved.receipt.payments.length === n0 + 1;
+  console.log('linked receipt:', 'init', p0, 'after pay', r2.receipt.paid, 'view', okv, 'one-per-stay', only, 'agreed', okAgreed);
+  if (!okv || !only || !okAgreed) throw new Error('linked receipt flow failed');
+}

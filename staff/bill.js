@@ -355,8 +355,9 @@
     var upto = pays.slice(0, ti + 1);
     var paidSoFar = r2(upto.reduce(function (s, p) { return s + Number(p.amount || 0); }, 0));
     var agreed = r2(Number(d.agreed || 0));
-    var balance = r2(agreed - paidSoFar);
-    return { ti: ti, upto: upto, paidSoFar: paidSoFar, agreed: agreed, thisPay: upto[ti] || {}, balance: balance, settled: balance < 0.5 };
+    var refunded = ti === pays.length - 1 ? r2(Number(d.refunded || 0)) : 0; // money given back counts on the latest receipt
+    var balance = r2(agreed - paidSoFar + refunded);
+    return { ti: ti, upto: upto, paidSoFar: paidSoFar, agreed: agreed, refunded: refunded, thisPay: upto[ti] || {}, balance: balance, settled: balance < 0.5 };
   }
 
   function receiptHTML(d, opt) {
@@ -424,6 +425,7 @@
           '<div class="srow"><span>Agreed total</span><span>' + inr(c.agreed) + '</span></div>' +
           '<div class="srow"><span>Paid so far</span><span>' + inr(c.paidSoFar) + '</span></div>' +
           (c.thisPay.amount ? '<div class="srow"><span>— incl. this payment</span><span>' + inr(c.thisPay.amount) + '</span></div>' : '') +
+          (c.refunded ? '<div class="srow"><span>Refunded to guest</span><span>' + inr(c.refunded) + '</span></div>' : '') +
           '<div class="srow tot"><span>' + (c.settled ? 'Fully paid' : 'Balance due') + '</span><span>₹' + num(Math.abs(c.balance)) + '</span></div>' +
           (!c.settled && dueBy ? '<div class="srow bal"><span>To be paid by</span><span>' + dueBy + '</span></div>' :
             c.settled ? '<div class="srow bal ok"><span>Status</span><span>Paid in full ✓</span></div>' : '') +

@@ -3351,18 +3351,18 @@
     var pays = rec.payments || [], idx = n == null ? pays.length - 1 : Math.max(0, Math.min(n, pays.length - 1));
     return { id: rec.id, no: rec.no + (pays.length > 1 ? '-' + (idx + 1) : ''), date: (pays[idx] && pays[idx].date) || '',
       guest: rec.guest || {}, room: { no: rec.room, type: rec.roomType }, booking: rec.booking || '', checkin: rec.checkin || '', checkout: rec.checkout || '',
-      guests: rec.guests || '', agreed: Number(rec.agreed || 0), dueBy: rec.dueBy || '', payments: pays, thisPayment: idx, staff: rec.by || '', url: rec.url || '' };
+      guests: rec.guests || '', agreed: Number(rec.agreed || 0), dueBy: rec.dueBy || '', payments: pays, refunded: Number(rec.refunded || 0), thisPayment: idx, staff: rec.by || '', url: rec.url || '' };
   }
   function openReceipt(opt) {
     opt = opt || {};
     var body = openSheet('Payment receipt'), sel = 0;
-    var D = { id: '', no: '', by: '', url: '', stay: opt.stay || '', booking: opt.booking || '', guest: { name: '', phone: '', email: '', title: '' }, room: '', roomType: '', agreed: '', dueBy: '', checkin: '', checkout: '', guests: '', payments: [] };
+    var D = { id: '', no: '', by: '', url: '', stay: opt.stay || '', booking: opt.booking || '', guest: { name: '', phone: '', email: '', title: '' }, room: '', roomType: '', agreed: '', dueBy: '', checkin: '', checkout: '', guests: '', linked: !!opt.stay, payments: [] };
     function paid() { return D.payments.reduce(function (s, p) { return s + (Number(p.amount) || 0); }, 0); }
-    function recOf() { return { id: D.id, no: D.no, url: D.url, by: D.by, guest: D.guest, room: D.room, roomType: D.roomType, booking: D.booking, checkin: D.checkin, checkout: D.checkout, guests: D.guests, agreed: Number(D.agreed) || 0, dueBy: D.dueBy, payments: D.payments }; }
+    function recOf() { return { id: D.id, no: D.no, url: D.url, by: D.by, guest: D.guest, room: D.room, roomType: D.roomType, booking: D.booking, checkin: D.checkin, checkout: D.checkout, guests: D.guests, agreed: Number(D.agreed) || 0, dueBy: D.dueBy, payments: D.payments, refunded: D.refunded }; }
     function fill(rec) {
       D.id = rec.id; D.no = rec.no || ''; D.by = rec.by || ''; D.url = rec.url || ''; D.stay = rec.stay || D.stay; D.booking = rec.booking || '';
       D.guest = rec.guest || { name: '' }; D.room = rec.room || ''; D.roomType = rec.roomType || ''; D.agreed = rec.agreed || ''; D.dueBy = rec.dueBy || '';
-      D.checkin = rec.checkin || ''; D.checkout = rec.checkout || ''; D.guests = rec.guests || '';
+      D.checkin = rec.checkin || ''; D.checkout = rec.checkout || ''; D.guests = rec.guests || ''; D.linked = !!rec.linked; D.refunded = Number(rec.refunded || 0);
       D.payments = (rec.payments || []).map(function (p) { return { date: (p.date || '').slice(0, 10), method: p.method, ref: p.ref, amount: p.amount, note: p.note }; });
       sel = Math.max(0, D.payments.length - 1);
     }
@@ -3370,20 +3370,35 @@
       return { id: D.id || undefined, stay: D.stay || undefined, booking: D.booking || undefined,
         guest: { name: D.guest.name, phone: D.guest.phone, email: D.guest.email, title: D.guest.title }, room: D.room, roomType: D.roomType, guests: D.guests,
         agreed: Number(D.agreed) || 0, dueBy: D.dueBy, checkin: D.checkin, checkout: D.checkout,
-        payments: D.payments.filter(function (p) { return Number(p.amount) > 0; }).map(function (p) { return { date: p.date, method: p.method, ref: p.ref, amount: Number(p.amount) || 0, note: p.note }; }) };
+        payments: D.linked ? undefined : D.payments.filter(function (p) { return Number(p.amount) > 0; }).map(function (p) { return { date: p.date, method: p.method, ref: p.ref, amount: Number(p.amount) || 0, note: p.note }; }) };
+    }
+    function reloadLinked(then) { if (!D.stay) { if (then) then(); return; } api('deskReceiptForStay', { id: D.stay }).then(function (r) { fill(r.receipt); RCPT.list = null; draw(); if (then) then(); }, function (e) { toast(errText(e)); }); }
+    function addLinkedPay(btn) {
+      var er = $('#rp-err', body), amt = ($('#rp-amt', body).value || '').replace(/[^\d]/g, '');
+      er.textContent = '';
+      if (!(Number(amt) > 0)) { er.textContent = 'Enter the amount received.'; return; }
+      busy(btn, true);
+      api('deskPay', { id: D.stay, amount: amt, method: segVal(body, 'rpm'), ref: ($('#rp-ref', body) ? $('#rp-ref', body).value : ''), note: ($('#rp-note', body) ? $('#rp-note', body).value : '') })
+        .then(function () { busy(btn, false); toast('Payment saved'); reloadLinked(); }, function (e) { busy(btn, false); er.textContent = errText(e); });
     }
     function liveSums() {
-      var agreed = Number(D.agreed) || 0, bal = agreed - paid(), due = $$('.bl.due .a', body);
+      var agreed = Number(D.agreed) || 0, bal = agreed - paid() + (D.refunded || 0), due = $$('.bl.due .a', body);
       if (due[0]) due[0].textContent = inr(paid());
       if (due[1]) { due[1].textContent = inr(Math.abs(bal)); due[1].parentNode.querySelector('.t').textContent = bal <= 0 && agreed ? 'Fully paid' : 'Balance'; }
     }
     function drawPays() {
       var wrap = $('#r-pays', body);
+      if (D.linked) { /* payments come from "Take payment" — shown read-only, newest kept in step automatically */
+        wrap.innerHTML = D.payments.length ? '<div class="rlist">' + D.payments.map(function (p, i) {
+          return '<div class="bl"><span class="t"><b>' + inr(Number(p.amount) || 0) + '</b> · ' + esc(/cash/i.test(p.method || '') ? 'Cash' : (p.method || 'UPI')) + (p.ref ? ' · ' + esc(p.ref) : '') + '</span><span class="d">' + esc(p.date ? dShort(p.date) : '') + (p.note ? ' · ' + esc(p.note) : '') + '</span></div>';
+        }).join('') + '</div>' : '<p class="small">No payment recorded yet. Take a payment below (or from the room), and it appears here automatically.</p>';
+        return;
+      }
       wrap.innerHTML = D.payments.length ? D.payments.map(function (p, i) {
         var upi = !/cash/i.test(p.method || 'Cash');
         return '<div class="rpay" data-i="' + i + '"><div class="frow"><label class="field"><span>Date</span><input class="input rp-date" type="date" value="' + esc((p.date || '').slice(0, 10)) + '"></label>' +
           '<label class="field"><span>Amount ₹</span><input class="input rp-amt" inputmode="numeric" value="' + esc(p.amount) + '"></label></div>' +
-          '<div class="seg rp-method">' + ['Cash', 'UPI'].map(function (mth) { return '<button type="button" data-m="' + mth + '" aria-pressed="' + (String(p.method) === mth) + '">' + mth + '</button>'; }).join('') + '</div>' +
+          '<div class="seg rp-method">' + S.st.methods.map(function (mth) { return '<button type="button" data-m="' + mth + '" aria-pressed="' + (String(p.method) === mth) + '">' + mth + '</button>'; }).join('') + '</div>' +
           '<label class="field rp-ref-wrap"' + (upi ? '' : ' hidden') + '><span>UTR / Reference no.</span><input class="input rp-ref" maxlength="40" value="' + esc(p.ref) + '"></label>' +
           '<label class="field"><span>Note (optional)</span><input class="input rp-note" maxlength="60" value="' + esc(p.note) + '"></label>' +
           '<button class="btn btn-quiet rp-del" type="button">Remove</button></div>';
@@ -3399,16 +3414,24 @@
       });
     }
     function draw() {
-      var agreed = Number(D.agreed) || 0, bal = agreed - paid();
+      var agreed = Number(D.agreed) || 0, bal = agreed - paid() + (D.refunded || 0);
       body.innerHTML = '<div class="rcpt">' +
-        '<p class="small">Money a guest pays towards a room — by UPI (with UTR) or cash. Each payment can be printed; the receipt lists every payment so far and the balance still due. This is not a GST bill.</p>' +
+        '<p class="small">' + (D.linked ? 'This receipt fills in from <b>Take payment</b> automatically — every payment on this room appears below. Just send, print or view it; add a payment here if you like.' : 'Money a guest pays towards a room — by UPI (with UTR) or cash. The receipt lists every payment so far and the balance still due.') + ' This is not a GST bill.</p>' +
         field('Guest name', '<input class="input" id="r-name" maxlength="80" value="' + esc(D.guest.name) + '">', true) +
         field('Phone', '<input class="input" id="r-phone" inputmode="tel" maxlength="20" value="' + esc(D.guest.phone) + '">') +
         '<div class="frow">' + field('Room', '<input class="input" id="r-room" maxlength="20" value="' + esc(D.room) + '">') +
           field('Agreed total ₹', '<input class="input" id="r-agreed" inputmode="numeric" value="' + esc(D.agreed) + '">') + '</div>' +
         field('Balance due by (optional)', '<input class="input" id="r-due" type="date" value="' + esc(D.dueBy) + '">') +
-        '<h3 class="rcpt-h">Payments</h3><div id="r-pays"></div>' +
-        '<button class="btn btn-line" type="button" id="r-addpay">＋ Add a payment</button>' +
+        '<h3 class="rcpt-h">Payments' + (D.linked ? ' · from Take payment' : '') + '</h3><div id="r-pays"></div>' +
+        (D.linked ? (can('money') ? '<details class="rcpt-add"><summary>＋ Take a payment</summary><div class="rcpt-add-in">' +
+            '<div class="calc">Balance due: <b>' + inr(Math.max(0, (Number(D.agreed) || 0) - paid() + (D.refunded || 0))) + '</b></div>' +
+            field('Amount (₹)', '<input class="input" id="rp-amt" inputmode="numeric">', true) +
+            '<div class="field"><span>Paid by</span>' + seg('rpm', S.st.methods, 'Cash') + '</div>' + refField('rp-ref') +
+            field('Note (optional)', '<input class="input" id="rp-note" maxlength="120">') +
+            '<p class="err" id="rp-err" role="alert"></p><button class="btn btn-gold" type="button" id="rp-save">Save payment</button></div></details>'
+          : '') +
+          '<p class="small">To change or remove a payment already recorded, tap it in the room’s payment list.</p>'
+          : '<button class="btn btn-line" type="button" id="r-addpay">＋ Add a payment</button>') +
         '<div class="bl due"><span class="t">Received so far</span><span class="a">' + inr(paid()) + '</span></div>' +
         '<div class="bl due"><span class="t">' + (bal <= 0 && agreed ? 'Fully paid' : 'Balance') + '</span><span class="a">' + inr(Math.abs(bal)) + '</span></div>' +
         (D.payments.length > 1 ? field('Make the receipt for', '<select class="input" id="r-which">' + D.payments.map(function (p, i) { return '<option value="' + i + '"' + (i === sel ? ' selected' : '') + '>Payment ' + (i + 1) + ' · ' + inr(Number(p.amount) || 0) + (p.date ? ' · ' + dShort(p.date) : '') + '</option>'; }).join('') + '</select>') : '') +
@@ -3423,7 +3446,8 @@
       $('#r-agreed', body).oninput = function () { D.agreed = this.value; liveSums(); };
       $('#r-due', body).oninput = function () { D.dueBy = this.value; };
       var wsel = $('#r-which', body); if (wsel) wsel.onchange = function () { sel = +this.value; };
-      $('#r-addpay', body).onclick = function () { D.payments.push({ date: S.st ? S.st.today : '', method: 'Cash', ref: '', amount: '', note: '' }); sel = D.payments.length - 1; draw(); };
+      var addp = $('#r-addpay', body); if (addp) addp.onclick = function () { D.payments.push({ date: S.st ? S.st.today : '', method: 'Cash', ref: '', amount: '', note: '' }); sel = D.payments.length - 1; draw(); };
+      if (D.linked) { wireSegs(body); var rps = $('#rp-save', body); if (rps) rps.onclick = function () { addLinkedPay(this); }; }
       $('#r-save', body).onclick = function () { save(this); };
       if (D.id) { $('#r-view', body).onclick = function () { out('view', this); }; $('#r-pdf', body).onclick = function () { out('pdf', this); }; $('#r-wa', body).onclick = function () { out('wa', this); }; $('#r-print', body).onclick = function () { out('print', this); }; }
     }
@@ -3431,11 +3455,13 @@
     function validate() {
       var er = $('#r-err', body); er.textContent = '';
       if (!D.guest.name.trim()) { er.textContent = 'Please enter the guest name.'; return false; }
+      if (D.linked) { if (!D.payments.length) { er.textContent = 'No payment recorded yet — take a payment first.'; return false; } return true; }
       if (!payload().payments.length) { er.textContent = 'Add at least one payment (amount more than 0).'; return false; }
       return true;
     }
     function save(btn, then) {
-      if (!validate()) return;
+      var er = $('#r-err', body); er.textContent = '';
+      if (!D.guest.name.trim()) { er.textContent = 'Please enter the guest name.'; return; }
       busy(btn, true);
       api('deskReceiptSave', payload()).then(function (r) { busy(btn, false); fill(r.receipt); RCPT.list = null; toast('Receipt saved'); draw(); if (then) then(); },
         function (e) { busy(btn, false); $('#r-err', body).textContent = errText(e); });
@@ -3466,20 +3492,15 @@
     /* load */
     body.innerHTML = '<div class="loading">Loading…</div>';
     if (opt.id) api('deskReceipt', { id: opt.id }).then(function (r) { fill(r.receipt); draw(); }, function (e) { body.innerHTML = '<p class="err">' + esc(errText(e)) + '</p>'; });
-    else if (opt.stay) api('deskStay', { id: opt.stay }).then(function (r) {
-      var s = r.stay || {}; D.guest = { name: s.guest || '', phone: s.phone || '', email: s.email || '', title: s.title || '' }; D.room = String(s.room || ''); D.roomType = s.type || s.roomType || '';
-      D.guests = s.guests || ''; D.checkin = s.checkin || ''; D.checkout = s.checkout || ''; D.booking = s.booking || '';
-      D.agreed = (Number(s.roomTotal || 0) + Number(s.extras || 0)) || (Number(s.rate || 0) * Number(s.nights || 0)) || '';
-      D.payments = [{ date: S.st ? S.st.today : '', method: 'UPI', ref: '', amount: '', note: '' }]; draw();
-    }, function (e) { D.payments = [{ date: S.st ? S.st.today : '', method: 'UPI', ref: '', amount: '', note: '' }]; draw(); toast(errText(e)); });
-    else { D.payments = [{ date: S.st ? S.st.today : '', method: 'UPI', ref: '', amount: '', note: '' }]; draw(); }
+    else if (opt.stay) api('deskReceiptForStay', { id: opt.stay }).then(function (r) { fill(r.receipt); draw(); }, function (e) { body.innerHTML = '<p class="err">' + esc(errText(e)) + '</p>'; });
+    else { D.linked = false; D.payments = [{ date: S.st ? S.st.today : '', method: 'UPI', ref: '', amount: '', note: '' }]; draw(); }
   }
   var RCPT = { list: null };
   function receiptsBox() {
     if (!can('bills')) return '';
     if (!RCPT.list) { api('deskReceipts').then(function (r) { RCPT.list = r.receipts; if (S.tab === 'bills') render(); }, function () {}); return '<div class="own-box"><div class="hrow"><div><p class="kicker">Front desk</p><h2>Payment receipts</h2></div></div><div class="loading">Loading…</div></div>'; }
     return '<div class="own-box"><div class="hrow"><div><p class="kicker">Money a guest pays towards a room · UPI or cash</p><h2>Payment receipts</h2></div><button class="btn btn-gold" type="button" id="rcpt-new">＋ New receipt</button></div>' +
-      (RCPT.list.length ? '<div class="list">' + RCPT.list.map(function (r, i) { var bal = (r.agreed || 0) - (r.paid || 0);
+      (RCPT.list.length ? '<div class="list">' + RCPT.list.map(function (r, i) { var bal = (r.agreed || 0) - (r.paid || 0) + (r.refunded || 0);
         return '<button type="button" class="bl bl-btn" data-rcpt="' + i + '"><span class="t"><b>' + esc(r.guest || '—') + '</b><small>' + esc(r.no) + (r.room ? ' · Room ' + esc(r.room) : '') + ' · ' + esc(dShort(r.at)) + ' · ' + r.n + ' payment' + (r.n === 1 ? '' : 's') + '</small></span><span class="a">' + inr(r.paid || 0) + (bal > 0 ? ' / ' + inr(r.agreed || 0) : ' ✓') + '</span></button>'; }).join('') + '</div>'
         : '<p class="small">No receipts yet. Tap “New receipt” for a walk-in, or use the “Payment receipt” button on a room.</p>') + '</div>';
   }
