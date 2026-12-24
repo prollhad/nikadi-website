@@ -362,8 +362,8 @@ html.sky-day .moon,html.sky-dawn .moon,html.sky-sunset .moon{display:none}
 html.sky-day .s:not(.alt) .head p,html.sky-sunset .s:not(.alt) .head p,html.sky-dawn .s:not(.alt) .head p{text-shadow:0 1px 12px rgba(5,8,22,.7)}
 .moon{position:absolute;top:118px;left:6vw;width:clamp(54px,7vw,96px);aspect-ratio:1}
 /* the moon keeps clear of the words: on computers it sits in the open sky between the heading and the photos, on phones at the right of the heading, so no empty band is needed above the words */
-@media (min-width:1001px){.moon{top:236px;left:35vw}}
-@media (max-width:1000px){.moon{top:184px;left:auto;right:max(18px,env(safe-area-inset-right,0px))}.hero-grid{padding-top:16px}}
+@media (min-width:1001px){.moon{top:278px;left:35vw}}
+@media (max-width:1000px){.moon{top:220px;left:auto;right:max(18px,env(safe-area-inset-right,0px))}.hero-grid{padding-top:16px}}
 .moon canvas{position:static;width:100%;height:100%;transition:opacity .4s}
 /* full moon only beside the opening heading; a faint glow behind words everywhere else */
 html.moon-far .moon canvas{opacity:.16}
@@ -1455,11 +1455,19 @@ header.top nav.main{flex:1 1 auto;justify-content:center;min-width:0;gap:18px;fo
 .since-n b{display:block;font-family:var(--display);font-weight:600;font-size:clamp(1.35rem,3.4vw,2.1rem);line-height:1.15;color:var(--gold-hi);white-space:nowrap}.since-n span{display:block;margin-top:5px;font-size:.88rem;color:#d6d9e4}
 .since>p{margin:16px 0 0;padding-top:14px;border-top:1px solid rgba(217,173,85,.22);font-size:.98rem}
 @media (max-width:420px){.since{padding:18px 16px}.since-n{gap:12px 16px}}
-/* one line above "Everything at Nikadi": Google rating and how many guests have stayed */
-.trustline{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 14px;width:fit-content;max-width:100%;margin:0 auto 44px;padding:12px 26px;border:1px solid rgba(217,173,85,.4);border-radius:99px;background:rgba(10,15,31,.55);color:var(--ink);text-decoration:none;transition:border-color .2s}
-.trustline:hover{border-color:var(--gold)}.trustline .tl-g{width:24px;height:24px;flex:none}.trustline .tl-n{font-family:var(--display);font-size:1.5rem;font-weight:600;line-height:1}
-.trustline .tl-t{font-size:.95rem;color:#d6d9e4}.trustline .tl-b b{color:var(--gold-hi);font-weight:700}.trustline i{width:1px;height:20px;background:rgba(217,173,85,.5)}
-@media (max-width:600px){.trustline{border-radius:20px;padding:12px 18px;margin-bottom:34px}.trustline i{width:100%;height:1px;opacity:.5}}
+/* one long line right under the header: Google score and guests since opening. Phones: it glides past like a ribbon */
+.hero{flex-direction:column}.hero>.wrap{width:100%}
+.trustline{position:relative;z-index:3;display:block;overflow:hidden;color:var(--ink);text-decoration:none;border-bottom:1px solid rgba(217,173,85,.38);background:linear-gradient(90deg,rgba(217,173,85,.04),rgba(217,173,85,.2) 50%,rgba(217,173,85,.04)),rgba(10,15,31,.72)}
+.trustline::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 40%,rgba(255,236,190,.22) 50%,transparent 60%);transform:translateX(-100%);animation:tlShine 7s ease-in-out 3.5s infinite;pointer-events:none}
+@keyframes tlShine{0%{transform:translateX(-100%)}30%,100%{transform:translateX(100%)}}
+.tl-in{display:flex;justify-content:center}.tl-one{display:flex;align-items:center;justify-content:center;gap:12px;padding:9px 20px;white-space:nowrap;font-size:.92rem;line-height:1.2}
+.tl-two{display:none}.tl-one .tl-g{width:20px;height:20px;flex:none}.tl-one .tl-n{font-family:var(--display);font-size:1.25rem;font-weight:600;line-height:1}.tl-one .stars{font-size:1rem}
+.tl-one .tl-t{color:#dfe2ec}.tl-one .tl-b b{color:var(--gold-hi);font-weight:700}.tl-one i{width:1px;height:18px;margin:0 10px;background:rgba(217,173,85,.55)}
+.trustline:hover .tl-t{color:#fff}
+@media (max-width:700px){.tl-in{justify-content:flex-start;width:max-content;animation:tlGlide 17s linear infinite}.trustline:active .tl-in{animation-play-state:paused}.tl-two{display:flex}
+.tl-one{gap:9px;padding:8px 0;font-size:.86rem}.tl-one::after{content:"✦";color:var(--gold);font-size:.7rem;margin:0 14px 0 9px}.tl-one i{margin:0 7px}.tl-one .tl-g{width:18px;height:18px}.tl-one .tl-n{font-size:1.1rem}.tl-one .stars{font-size:.92rem}}
+@keyframes tlGlide{to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){.trustline::after{display:none}.tl-in{animation:none!important}}
 .ov-head{text-align:center;margin-inline:auto;max-width:640px}.ov-head .kicker{justify-content:center}
 .ov-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:8px}
 @media (max-width:1100px){.ov-g{grid-template-columns:repeat(3,minmax(0,1fr))}}
@@ -1472,7 +1480,7 @@ header.top nav.main{flex:1 1 auto;justify-content:center;min-width:0;gap:18px;fo
 .ov-go{color:var(--gold);font-size:1.3rem;transition:transform .25s}.ov-i:hover .ov-go{transform:translateX(3px)}
 @media (max-width:760px){.ov-i{grid-template-columns:minmax(0,1fr);align-content:start;gap:10px;padding:14px}.ov-go{display:none}.ov-ic{width:40px;height:40px}.ov-t b{font-size:1rem}.ov-t small{font-size:.72rem}}
 /* walk on the moon (desktop) */
-.moon-hit{display:none;position:fixed;top:236px;left:35vw;width:clamp(54px,7vw,96px);aspect-ratio:1;border:0;border-radius:50%;background:transparent;cursor:pointer;z-index:14;padding:0}
+.moon-hit{display:none;position:fixed;top:278px;left:35vw;width:clamp(54px,7vw,96px);aspect-ratio:1;border:0;border-radius:50%;background:transparent;cursor:pointer;z-index:14;padding:0}
 @media (min-width:900px) and (pointer:fine){html.sky-night .moon-hit,html.sky-dusk .moon-hit{display:block}}
 .moon-hit:hover,.moon-hit:focus-visible{box-shadow:0 0 0 2px rgba(240,236,220,.35),0 0 40px rgba(230,236,255,.35)}
 .mw{position:fixed;inset:0;z-index:120;background:#000;color:#eef0f6;overflow:hidden;user-select:none;-webkit-user-select:none}

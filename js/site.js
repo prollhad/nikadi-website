@@ -155,7 +155,7 @@ try{
       var dx=.36*W,dy=(up>0?1.07-(1.07-TOP)*up:1.09)*H,dr=Math.min(W,H)*(.056-.01*up);
       x.globalCompositeOperation='screen';blob(.36,Math.min(hzd,dy/H),.4,.3,'rgba(255,214,150,'+((.16+.2*pre)*(.35+.65*vis)).toFixed(2)+')');blob(.36,Math.min(hzd,dy/H),.18,.18,'rgba(255,226,170,'+((.2+.3*pre)*vis).toFixed(2)+')');x.globalCompositeOperation='source-over';
       if(vis>.5)sunFx(dx/dpr,dy/dpr,dr*1.5/dpr,'radial-gradient(circle,'+(up<.35?'#ffe9a8':'#fffbe6')+' 0,'+(up<.35?'#ffd070':'#fff0b8')+' 50%,'+(up<.35?'#ffb04a':'#ffe08a')+' 66%,rgba(255,200,110,.45) 72%,rgba(255,200,110,0) 100%)');}
-    else if(ph==='day'){grad([[0,'#2d5cad'],[.4,'#27508f'],[.75,'#1d3a6c'],[1,'#16294f']]);var sx=SX*W,sy=(wide?.165:.27)*H,sr=Math.min(W,H)*.034;blob(SX,wide?.165:.27,.5,.5,'rgba(255,228,170,.3)');blob(SX,wide?.165:.27,.14,.14,'rgba(255,240,205,.28)');
+    else if(ph==='day'){grad([[0,'#2d5cad'],[.4,'#27508f'],[.75,'#1d3a6c'],[1,'#16294f']]);var sx=SX*W,sy=(wide?.2:.315)*H,sr=Math.min(W,H)*.034;blob(SX,wide?.2:.315,.5,.5,'rgba(255,228,170,.3)');blob(SX,wide?.2:.315,.14,.14,'rgba(255,240,205,.28)');
       if(sunVis()>.5){var sd=x.createRadialGradient(sx,sy,0,sx,sy,sr*1.5);sd.addColorStop(0,'#fffdf2');sd.addColorStop(.62,'#fff1c4');sd.addColorStop(.8,'rgba(255,226,150,.55)');sd.addColorStop(1,'rgba(255,220,140,0)');x.fillStyle=sd;x.globalAlpha=.6;x.beginPath();x.arc(sx,sy,sr*1.5,0,7);x.fill();x.globalAlpha=1;}
       for(var i=0;i<6;i++)blob(.1+rnd()*.8,.08+rnd()*.5,.12+rnd()*.12,.04,'rgba(220,230,255,.05)');}
     else {/* sunset: violet top, purple, pink, red and gold at the horizon, with the sun itself sinking. pr runs 0 (70 min before sunset) to 1 (35 min after);
