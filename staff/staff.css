@@ -975,3 +975,9 @@ button,a,[role=button],.btn,.idc-slot{touch-action:manipulation;-webkit-user-sel
 .here-p .callb{margin-left:auto}
 .tbl.att .visits{display:block;color:var(--muted);margin-top:2px;font-size:.72rem}
 .here-reception{border-color:var(--gold);background:rgba(201,163,90,.06)}.here-reception i{background:var(--gold);box-shadow:0 0 0 3px rgba(201,163,90,.18)}
+
+/* WhatsApp beside the staff app */
+.side-wa{display:flex;align-items:center;gap:10px;margin:0;padding:11px 14px;border:1px solid rgba(72,199,116,.45);border-radius:10px;background:rgba(72,199,116,.1);color:#8fe0aa;font:inherit;font-size:.9rem;cursor:pointer}.side-wa:hover{background:rgba(72,199,116,.18)}.side-wa svg{flex:none}
+.wac-card{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0 0 16px;padding:14px 16px;border:1px solid rgba(72,199,116,.4);border-radius:12px;background:rgba(72,199,116,.07)}.wac-card>svg{color:#8fe0aa;flex:none;width:26px;height:26px}.wac-card>div{flex:1 1 170px;min-width:0}.wac-card small{display:block;color:var(--muted)}
+.wac-h{margin:22px 0 4px;font-size:1.05rem}.wac-h em{font-style:normal;font-size:.72rem;color:#8fe0aa;border:1px solid rgba(72,199,116,.45);border-radius:99px;padding:2px 9px;margin-left:6px;vertical-align:middle}.wac-s{margin:10px 0 16px;padding-left:22px;display:grid;gap:9px;line-height:1.5}
+@media (min-width:700px){.wac-card .btn{width:auto;flex:none}}

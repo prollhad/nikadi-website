@@ -338,6 +338,7 @@
     return n ? '<em class="badge">' + n + '</em>' : '';
   }
   function nav() {
+    waSide();
     var side = $('#side-nav'), tabs = $('#tabs');
     if (side) side.innerHTML = navFor(true).map(function (t) { return '<button type="button" class="side-item" data-tab="' + t + '" aria-current="' + (S.tab === t) + '">' + ICON[t] + '<span>' + navName(t) + '</span>' + badge(t) + '</button>'; }).join('');
     if (tabs) { var list = navFor(false); tabs.className = 'tabs t' + list.length; tabs.innerHTML = list.map(function (t) { return '<button class="tab" role="tab" type="button" data-tab="' + t + '" aria-selected="' + (S.tab === t) + '">' + ICON[t] + navName(t) + badge(t) + '</button>'; }).join(''); }
@@ -380,7 +381,7 @@
     if (!S.st) S.tab = S.me && S.me.role === 'Laundry' ? 'laundry' : mgr() ? (isDesk() && can('today') ? 'today' : 'rooms') : 'rooms';
     app.innerHTML = '<div class="app-frame">' +
       '<aside class="side" aria-label="Menu"><a class="brand brand-row" href="./"><img class="brand-logo" src="../img/brand/lockup-light.png" alt="Nikadi Guest House"><span>Staff</span></a>' + (demo ? '<p class="side-demo">Demo · sample data</p>' : '') +
-      '<nav id="side-nav"></nav><div class="side-me"><div class="chip-me"><b>' + esc(S.me.name) + '</b>' + roleChip() + '</div><button class="iconbtn" id="help2" type="button">Help</button><button class="iconbtn" id="out2" type="button">Log out</button></div></aside>' +
+      '<button type="button" class="side-wa" id="side-wa" hidden></button><nav id="side-nav"></nav><div class="side-me"><div class="chip-me"><b>' + esc(S.me.name) + '</b>' + roleChip() + '</div><button class="iconbtn" id="help2" type="button">Help</button><button class="iconbtn" id="out2" type="button">Log out</button></div></aside>' +
       '<div class="shell">' + (demo ? '<div class="demo-flag">Demo mode · sample data on this device only</div>' : '') + (typeof NIKADI_TEST_DB !== 'undefined' && NIKADI_TEST_DB ? '<div class="demo-flag test-db">Test copy on the new fast server · changes here are NOT real · open with ?api=old to go back</div>' : '') +
       '<header class="bar pad"><a class="brand brand-row" href="./"><img class="brand-logo" src="../img/brand/lockup-light.png" alt="Nikadi Guest House"><span>Staff</span></a><div class="who"><div class="chip-me"><b>' + esc(S.me.name) + '</b>' + roleChip() + '</div>' +
       '<button class="iconbtn" id="help1" type="button">Help</button><button class="iconbtn" id="out" type="button">Log out</button></div></header>' +
@@ -511,6 +512,57 @@
     v.insertBefore(bar, v.firstChild);
   }
   function waHref(phone, text) { return 'https://wa.me/' + nkPhoneTel(phone).slice(1) + '?text=' + encodeURIComponent(text); }
+  /* ---------- WhatsApp beside the staff app (owner, 24 Dec 2026) ----------
+     The guest house number, on WhatsApp's own app or website (linked device). Nothing is read or sent by us.
+     On a computer the free WhatsApp app is best: one window that stays connected, and every message from this app opens in it.
+     (WhatsApp Web cannot be shown inside another website, and it opens a new window each time.) Chosen once per computer. */
+  var WA_LOGO = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 20.5l1.3-4.2A8.4 8.4 0 1 1 8 19.3z"/><path d="M9 8.6c0 3.4 3 6.4 6.4 6.4l1-1.7-2-1.1-1 .8a5.4 5.4 0 0 1-2.4-2.4l.8-1-1.1-2z"/></svg>';
+  function waSees() { return !!S.me && navFor(true).indexOf('whatsapp') >= 0; }
+  function onPhone() { return isIOS() || /android/i.test(navigator.userAgent); }
+  function waVia(v) { try { if (v != null) localStorage.setItem('nk-wa-via', v); return localStorage.getItem('nk-wa-via') || ''; } catch (e) { return v || ''; } }
+  function waApp(url) { var q = String(url).split('?')[1] || '', ph = (String(url).match(/wa\.me\/(\d+)/) || [])[1]; return 'whatsapp://send?' + (ph ? 'phone=' + ph + (q ? '&' : '') : '') + q; }
+  /* open a wa.me link: in the WhatsApp app on computers that use it, else as before */
+  function waOpen(url) { if (!onPhone() && waVia() === 'app') location.href = waApp(url); else window.open(url, '_blank', 'noopener'); }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href^="https://wa.me/"]');
+    if (!a || e.defaultPrevented || e.button || onPhone() || waVia() !== 'app') return;
+    e.preventDefault(); location.href = waApp(a.href);
+  });
+  function waOpenBeside() {
+    if (onPhone()) { // the WhatsApp Business app on this phone
+      location.href = isIOS() ? 'whatsapp-smb://' : 'intent://send#Intent;scheme=whatsapp;package=com.whatsapp.w4b;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;S.browser_fallback_url=' + encodeURIComponent('https://play.google.com/store/apps/details?id=com.whatsapp.w4b') + ';end';
+      return;
+    }
+    var via = waVia();
+    if (via === 'app') { location.href = 'whatsapp://'; return; }
+    if (via === 'web') {
+      var sw = screen.availWidth, sh = screen.availHeight, w = Math.max(780, Math.round(sw * 0.45));
+      if (!window.open('https://web.whatsapp.com/', 'nkwa', 'popup=yes,width=' + w + ',height=' + sh + ',left=' + ((screen.availLeft || 0) + sw - w) + ',top=' + (screen.availTop || 0))) toast('Allow pop-ups for this site to open WhatsApp');
+      return;
+    }
+    openWaConnect();
+  }
+  function openWaConnect() {
+    var body = openSheet('Connect WhatsApp'), ph = onPhone();
+    function steps(a) { return '<ol class="wac-s">' + a.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol>'; }
+    var link = 'On the <b>main guest house phone</b>: WhatsApp Business → Settings (or ⋮) → <b>Linked devices</b> → Link a device.';
+    var via = waVia();
+    body.innerHTML = '<p class="small">This connects our number, +91 75011 01137. You do it once on each device, and it stays connected.</p>' + (ph ?
+      steps(['Install <b>WhatsApp Business</b> on this phone. If it already has your own number, do not use it here: ask the owner first.', 'Open it and choose <b>Link as companion device</b> (in the ⋮ menu on the first page). It shows a QR code.', link + ' Scan the code.']) +
+      '<button class="btn btn-gold big-cta" type="button" id="wac-open">Open WhatsApp</button>' :
+      '<h3 class="wac-h">Best: the free WhatsApp app' + (via === 'app' ? ' <em>in use here</em>' : '') + '</h3><p class="small">One window that stays open next to the staff app. Every message you tap here opens in it.</p>' +
+      steps(['<a href="https://www.whatsapp.com/download" target="_blank" rel="noopener">Download WhatsApp</a> on this computer and open it. It shows a QR code.', link + ' Scan the code.', 'Tap the button below. If the browser asks, tick <b>Always allow</b> and choose <b>Open WhatsApp</b>.', 'Put the two windows side by side: on Windows press <b>Windows key + →</b>; on a Mac hold the green button.']) +
+      '<button class="btn btn-gold big-cta" type="button" id="wac-app">The app is ready: open it</button>' +
+      '<h3 class="wac-h">Or: WhatsApp Web, nothing to install' + (via === 'web' ? ' <em>in use here</em>' : '') + '</h3><p class="small">Opens in its own window on the right side of the screen. Messages you tap here open in a new tab, and WhatsApp may ask you to press “Use here”.</p>' +
+      '<button class="btn btn-line" type="button" id="wac-web">Use WhatsApp Web</button>') +
+      '<div class="note"><b>Good to know</b>Up to 4 devices can be linked besides the main phone. Everyone on a linked device sees all guest chats. Use the main phone at least once every 14 days, or the others are logged out. When someone leaves, remove their device in Linked devices.</div>';
+    var o = $('#wac-open', body), a = $('#wac-app', body), w = $('#wac-web', body);
+    if (o) o.onclick = waOpenBeside;
+    if (a) a.onclick = function () { waVia('app'); waOpenBeside(); waSide(); };
+    if (w) w.onclick = function () { waVia('web'); waOpenBeside(); waSide(); };
+  }
+  function waCard() { return '<div class="wac-card">' + WA_LOGO + '<div><b>+91 75011 01137</b><small>' + (onPhone() ? 'The guest house WhatsApp, on this phone' : waVia() ? 'Opens next to the staff app and stays connected' : 'Connect it once on this computer; it stays connected') + '</small></div><button class="btn btn-gold sm" type="button" id="wac-go">' + (onPhone() || waVia() ? 'Open WhatsApp' : 'Connect') + '</button><button class="linkbtn" type="button" id="wac-how">' + (onPhone() || waVia() ? 'How to connect' : 'How it works') + '</button></div>'; }
+  function waSide() { var b = $('#side-wa'); if (b) { b.hidden = !waSees(); b.innerHTML = WA_LOGO + '<span>' + (waVia() ? 'Open WhatsApp' : 'Connect WhatsApp') + '</span>'; b.onclick = waOpenBeside; } }
   function openWaSend(folder) {
     if (folder) WK.folder = folder;
     var body = openSheet('Ready WhatsApp messages');
@@ -1243,7 +1295,7 @@
     WA_TABS.forEach(function (t) { cnt[t[0]] = 0; hot[t[0]] = 0; });
     L.forEach(function (c) { c.lists.forEach(function (k) { cnt[k]++; if (c.unread || c.important) hot[k]++; }); });
     var rows = L.filter(function (c) { return c.lists.indexOf(WA.tab) >= 0; });
-    v.innerHTML = '<div class="hrow"><div><p class="kicker">Guest chats on +91 75011 01137 · filed automatically</p><h1>WhatsApp</h1></div><div class="upd"><button class="refresh gold" id="wakit" type="button">Ready messages</button><button class="refresh" id="warf" type="button">Refresh</button></div></div>' +
+    v.innerHTML = '<div class="hrow"><div><p class="kicker">Guest chats on +91 75011 01137 · filed automatically</p><h1>WhatsApp</h1></div><div class="upd"><button class="refresh gold" id="wakit" type="button">Ready messages</button><button class="refresh" id="warf" type="button">Refresh</button></div></div>' + waCard() +
       '<div class="wa-tabs" role="tablist">' + WA_TABS.map(function (t) {
         return '<button type="button" role="tab" data-wt="' + t[0] + '" aria-selected="' + (WA.tab === t[0]) + '"><span>' + t[1] + '</span><b>' + cnt[t[0]] + '</b>' + (hot[t[0]] ? '<i class="wa-dot blink" aria-label="needs attention"></i>' : '') + '</button>';
       }).join('') + '</div>' +
@@ -1258,6 +1310,7 @@
       '<p class="small">Chats are filed by themselves: <b>New enquiry</b> (no paid booking yet) · <b>Advance paid</b> (advance received, or a payment screenshot sent for a booking) · <b>Checked in</b> (staying now) · <b>Member</b> (Nikadi members). Blinking = unread or needs checking. Opening a chat marks it read.</p>';
     $('#warf', v).onclick = function () { refresh(this); waLoad(); };
     $('#wakit', v).onclick = function () { openWaSend(); };
+    $('#wac-go', v).onclick = waOpenBeside; $('#wac-how', v).onclick = openWaConnect;
     $$('[data-wt]', v).forEach(function (b) { b.onclick = function () { WA.tab = b.dataset.wt; render(); }; });
     $$('[data-ph]', v).forEach(function (b) { b.onclick = function () { openWaChat(b.dataset.ph); }; });
   }
@@ -3343,7 +3396,7 @@
             if (ok === true) note(pre + 'Shared from this phone. If WhatsApp did not add the message, paste it: it is copied.');
             else if (ok === false) {
               NikadiBillPdf.download(pdf);
-              window.open('https://wa.me/' + nkPhoneTel(ph).slice(1) + '?text=' + encodeURIComponent(text), '_blank', 'noopener');
+              waOpen(waHref(ph, text));
               note(pre + 'WhatsApp is open with the message and a link to the bill. The PDF is also downloaded if you want to attach it (📎).');
             }
           });
@@ -3512,7 +3565,7 @@
             busy(x2, false);
             NikadiBillPdf.share(rr, text).then(function (ok) {
               if (ok === true) note('Shared from this phone. If WhatsApp did not add the message, paste it — it is copied.');
-              else if (ok === false) { NikadiBillPdf.download(rr); if (D.guest.phone) window.open(waHref(D.guest.phone, text), '_blank', 'noopener'); note('WhatsApp is open with the message and the receipt link. The PDF is also downloaded if you want to attach it (📎).'); }
+              else if (ok === false) { NikadiBillPdf.download(rr); if (D.guest.phone) waOpen(waHref(D.guest.phone, text)); note('WhatsApp is open with the message and the receipt link. The PDF is also downloaded if you want to attach it (📎).'); }
             });
           }, function (e) { busy(x2, false); toast(errText(e)); });
           return;
@@ -3743,6 +3796,7 @@
       ['Photos of GH', 'More → Photos of GH: the website photos in folders (Deluxe Double, Deluxe Twin, Reception, Common spaces, Building & views). On a phone: tap photos to select, tap Share and choose WhatsApp. On a computer: tap a photo → Copy → paste it in WhatsApp Web, or select several and Download. The same photos are also in Google Drive → Photos of GH.'],
       ['Dummy bookings', 'Rooms screen → the small Dummy switch next to To clean (front desk only). Green = on: tap any free room and it shows as Booked in pink; tap it again to free it. No details to fill. Only the screen changes; real bookings, the website and prices are not affected. Turn the switch off to show the real rooms again.'],
       ['Ready WhatsApp messages', 'WhatsApp → Ready messages (or the gold bar). Folder 1 “Welcome & check-in”: booking confirmed, how to reach us, welcome, anything you need, membership. Folder 2 “Check-out, bill & review”: check-out reminder, bill + review, bill only, thank you + Google review, come again. Tap a message: WhatsApp opens with it written, press send. Edit changes the words first. A tick shows who sent it and when.'],
+      ['WhatsApp next to the staff app', 'On a computer: Open WhatsApp in the left menu. The first time, follow the steps to connect our number (scan the code with the main guest house phone). After that it stays connected, and every message you tap in this app opens in that window. On a phone: More → WhatsApp → Open WhatsApp.'],
       ['WhatsApp', 'WhatsApp → lists: New enquiry, Advance paid (check the screenshot, then Confirm booking), Checked in, Member. Reply from the app inside 24 hours of the guest\'s last message.'],
       ['Expenses & commission', 'More → Expenses (with bill photo) and Commission (drivers / brokers with phone number).'],
       ['Needs approval', 'Changing a rate, refunds and payment corrections go to the manager / owner: write the reason and wait for "Approved".']]],
