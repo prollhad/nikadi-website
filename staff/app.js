@@ -345,7 +345,7 @@
   }
   function go(tab) {
     closeAllSheetsQuiet();
-    S.tab = tab; if (tab === 'approvals') REQ = null; if (tab === 'reports') REP.data = null; if (tab === 'bills') BILLS.list = null; if (tab === 'attendance') ATT.data = null; if (tab === 'housekeeping') HK.data = null; if (tab === 'expenses') EXP.data = null; if (tab === 'commission') COM.data = null; if (tab === 'idcopy') { IDC.stay = null; IDC.list = null; } if (tab === 'whatsapp') WA.list = null; if (tab === 'regs') REGS.list = null; if (tab === 'changelog') CL.rows = null; if (tab === 'laundry') LAU.data = null; nav(); render(); window.scrollTo(0, 0);
+    S.tab = tab; if (tab === 'approvals') REQ = null; if (tab === 'reports') REP.data = null; if (tab === 'bills') { BILLS.list = null; RCPT.list = null; } if (tab === 'attendance') ATT.data = null; if (tab === 'housekeeping') HK.data = null; if (tab === 'expenses') EXP.data = null; if (tab === 'commission') COM.data = null; if (tab === 'idcopy') { IDC.stay = null; IDC.list = null; } if (tab === 'whatsapp') WA.list = null; if (tab === 'regs') REGS.list = null; if (tab === 'changelog') CL.rows = null; if (tab === 'laundry') LAU.data = null; nav(); render(); window.scrollTo(0, 0);
     if (tab === 'calendar' || tab === 'bookings') loadExtra();
   }
 
@@ -880,6 +880,7 @@
         '<p class="small">Tap an extra to change or remove it. Tap a payment to correct a mistake.' + (rcp() ? ' Changes to recorded money go to the manager for approval.' : '') + '</p>';
       h += '<div class="btns">' + (inHouse ? '<button class="btn btn-gold" id="b-add" type="button">Add item</button>' : '') +
         '<button class="btn btn-line" id="b-pay" type="button">Take payment</button>' +
+        (can('bills') ? '<button class="btn btn-line" id="b-rcpt" type="button">Payment receipt</button>' : '') +
         (S.st.fine && (inHouse || approver()) ? '<button class="btn btn-danger" id="b-fine" type="button">Add fine ' + inr(S.st.fine.amount) + '</button>' : '') +
         (s.paid > 0 ? '<button class="btn btn-quiet" id="b-ref" type="button">' + (s.balance < 0 ? 'Refund ' + inr(-s.balance) : 'Refund money') + '</button>' : '') +
         (inHouse ? '<button class="btn btn-quiet" id="b-edit" type="button">Edit / extend</button><button class="btn btn-quiet" id="b-out" type="button">Check out</button>' : '') + '</div>';
@@ -911,6 +912,7 @@
     if ((b = $('#b-ids', body))) b.onclick = function () { openIds(s); };
     if ((b = $('#b-kit', body))) b.onclick = function () { openKit(s, body); };
     if ((b = $('#b-pay', body))) b.onclick = function () { openPay(s, body); };
+    if ((b = $('#b-rcpt', body))) b.onclick = function () { openReceipt({ stay: s.id }); };
     if ((b = $('#b-fine', body))) b.onclick = function () { openFine(s, body); };
     if ((b = $('#b-edit', body))) b.onclick = function () { openEdit(s, body); };
     if ((b = $('#b-ref', body))) b.onclick = function () { openRefund('stay', s, body); };
@@ -3344,6 +3346,147 @@
     if (o.auto) savePdf(b).then(function (nb) { draw(nb, nb.status === 'Scheduled' ? 'Bill saved. It goes to the guest by email automatically, 12 hours after check-out.' : 'Bill saved.'); },
       function (e) { draw(b, ''); toast(errText(e)); });
   }
+  /* ---------- Payment receipts (NOT tax invoices): cumulative money a guest pays towards a room, by UPI (UTR) or cash ---------- */
+  function rcptDoc(rec, n) {
+    var pays = rec.payments || [], idx = n == null ? pays.length - 1 : Math.max(0, Math.min(n, pays.length - 1));
+    return { id: rec.id, no: rec.no + (pays.length > 1 ? '-' + (idx + 1) : ''), date: (pays[idx] && pays[idx].date) || '',
+      guest: rec.guest || {}, room: { no: rec.room, type: rec.roomType }, booking: rec.booking || '', checkin: rec.checkin || '', checkout: rec.checkout || '',
+      guests: rec.guests || '', agreed: Number(rec.agreed || 0), dueBy: rec.dueBy || '', payments: pays, thisPayment: idx, staff: rec.by || '', url: rec.url || '' };
+  }
+  function openReceipt(opt) {
+    opt = opt || {};
+    var body = openSheet('Payment receipt'), sel = 0;
+    var D = { id: '', no: '', by: '', url: '', stay: opt.stay || '', booking: opt.booking || '', guest: { name: '', phone: '', email: '', title: '' }, room: '', roomType: '', agreed: '', dueBy: '', checkin: '', checkout: '', guests: '', payments: [] };
+    function paid() { return D.payments.reduce(function (s, p) { return s + (Number(p.amount) || 0); }, 0); }
+    function recOf() { return { id: D.id, no: D.no, url: D.url, by: D.by, guest: D.guest, room: D.room, roomType: D.roomType, booking: D.booking, checkin: D.checkin, checkout: D.checkout, guests: D.guests, agreed: Number(D.agreed) || 0, dueBy: D.dueBy, payments: D.payments }; }
+    function fill(rec) {
+      D.id = rec.id; D.no = rec.no || ''; D.by = rec.by || ''; D.url = rec.url || ''; D.stay = rec.stay || D.stay; D.booking = rec.booking || '';
+      D.guest = rec.guest || { name: '' }; D.room = rec.room || ''; D.roomType = rec.roomType || ''; D.agreed = rec.agreed || ''; D.dueBy = rec.dueBy || '';
+      D.checkin = rec.checkin || ''; D.checkout = rec.checkout || ''; D.guests = rec.guests || '';
+      D.payments = (rec.payments || []).map(function (p) { return { date: (p.date || '').slice(0, 10), method: p.method, ref: p.ref, amount: p.amount, note: p.note }; });
+      sel = Math.max(0, D.payments.length - 1);
+    }
+    function payload() {
+      return { id: D.id || undefined, stay: D.stay || undefined, booking: D.booking || undefined,
+        guest: { name: D.guest.name, phone: D.guest.phone, email: D.guest.email, title: D.guest.title }, room: D.room, roomType: D.roomType, guests: D.guests,
+        agreed: Number(D.agreed) || 0, dueBy: D.dueBy, checkin: D.checkin, checkout: D.checkout,
+        payments: D.payments.filter(function (p) { return Number(p.amount) > 0; }).map(function (p) { return { date: p.date, method: p.method, ref: p.ref, amount: Number(p.amount) || 0, note: p.note }; }) };
+    }
+    function liveSums() {
+      var agreed = Number(D.agreed) || 0, bal = agreed - paid(), due = $$('.bl.due .a', body);
+      if (due[0]) due[0].textContent = inr(paid());
+      if (due[1]) { due[1].textContent = inr(Math.abs(bal)); due[1].parentNode.querySelector('.t').textContent = bal <= 0 && agreed ? 'Fully paid' : 'Balance'; }
+    }
+    function drawPays() {
+      var wrap = $('#r-pays', body);
+      wrap.innerHTML = D.payments.length ? D.payments.map(function (p, i) {
+        var upi = !/cash/i.test(p.method || 'Cash');
+        return '<div class="rpay" data-i="' + i + '"><div class="frow"><label class="field"><span>Date</span><input class="input rp-date" type="date" value="' + esc((p.date || '').slice(0, 10)) + '"></label>' +
+          '<label class="field"><span>Amount ₹</span><input class="input rp-amt" inputmode="numeric" value="' + esc(p.amount) + '"></label></div>' +
+          '<div class="seg rp-method">' + ['Cash', 'UPI'].map(function (mth) { return '<button type="button" data-m="' + mth + '" aria-pressed="' + (String(p.method) === mth) + '">' + mth + '</button>'; }).join('') + '</div>' +
+          '<label class="field rp-ref-wrap"' + (upi ? '' : ' hidden') + '><span>UTR / Reference no.</span><input class="input rp-ref" maxlength="40" value="' + esc(p.ref) + '"></label>' +
+          '<label class="field"><span>Note (optional)</span><input class="input rp-note" maxlength="60" value="' + esc(p.note) + '"></label>' +
+          '<button class="btn btn-quiet rp-del" type="button">Remove</button></div>';
+      }).join('') : '<p class="small">No payment added yet. Tap “Add a payment”.</p>';
+      $$('.rpay', wrap).forEach(function (row) {
+        var i = +row.dataset.i;
+        $('.rp-date', row).oninput = function () { D.payments[i].date = this.value; };
+        $('.rp-amt', row).oninput = function () { D.payments[i].amount = this.value; liveSums(); };
+        var rf = $('.rp-ref', row); rf.oninput = function () { D.payments[i].ref = this.value; };
+        $('.rp-note', row).oninput = function () { D.payments[i].note = this.value; };
+        $$('.rp-method button', row).forEach(function (btn) { btn.onclick = function () { D.payments[i].method = btn.dataset.m; $$('.rp-method button', row).forEach(function (b2) { b2.setAttribute('aria-pressed', String(b2 === btn)); }); $('.rp-ref-wrap', row).hidden = /cash/i.test(btn.dataset.m); }; });
+        $('.rp-del', row).onclick = function () { D.payments.splice(i, 1); if (sel >= D.payments.length) sel = Math.max(0, D.payments.length - 1); draw(); };
+      });
+    }
+    function draw() {
+      var agreed = Number(D.agreed) || 0, bal = agreed - paid();
+      body.innerHTML = '<div class="rcpt">' +
+        '<p class="small">Money a guest pays towards a room — by UPI (with UTR) or cash. Each payment can be printed; the receipt lists every payment so far and the balance still due. This is not a GST bill.</p>' +
+        field('Guest name', '<input class="input" id="r-name" maxlength="80" value="' + esc(D.guest.name) + '">', true) +
+        field('Phone', '<input class="input" id="r-phone" inputmode="tel" maxlength="20" value="' + esc(D.guest.phone) + '">') +
+        '<div class="frow">' + field('Room', '<input class="input" id="r-room" maxlength="20" value="' + esc(D.room) + '">') +
+          field('Agreed total ₹', '<input class="input" id="r-agreed" inputmode="numeric" value="' + esc(D.agreed) + '">') + '</div>' +
+        field('Balance due by (optional)', '<input class="input" id="r-due" type="date" value="' + esc(D.dueBy) + '">') +
+        '<h3 class="rcpt-h">Payments</h3><div id="r-pays"></div>' +
+        '<button class="btn btn-line" type="button" id="r-addpay">＋ Add a payment</button>' +
+        '<div class="bl due"><span class="t">Received so far</span><span class="a">' + inr(paid()) + '</span></div>' +
+        '<div class="bl due"><span class="t">' + (bal <= 0 && agreed ? 'Fully paid' : 'Balance') + '</span><span class="a">' + inr(Math.abs(bal)) + '</span></div>' +
+        (D.payments.length > 1 ? field('Make the receipt for', '<select class="input" id="r-which">' + D.payments.map(function (p, i) { return '<option value="' + i + '"' + (i === sel ? ' selected' : '') + '>Payment ' + (i + 1) + ' · ' + inr(Number(p.amount) || 0) + (p.date ? ' · ' + dShort(p.date) : '') + '</option>'; }).join('') + '</select>') : '') +
+        '<p class="err" id="r-err" role="alert"></p>' +
+        '<button class="btn btn-gold" type="button" id="r-save">' + (D.id ? 'Save changes' : 'Save receipt') + '</button>' +
+        (D.id ? '<div class="btns"><button class="btn btn-line" id="r-view" type="button">View</button><button class="btn btn-line" id="r-pdf" type="button">PDF</button><button class="btn btn-line" id="r-wa" type="button">WhatsApp</button><button class="btn btn-quiet" id="r-print" type="button">Print</button></div><p class="small" id="r-msg" hidden></p>' : '') +
+        '</div>';
+      drawPays();
+      $('#r-name', body).oninput = function () { D.guest.name = this.value; };
+      $('#r-phone', body).oninput = function () { D.guest.phone = this.value; };
+      $('#r-room', body).oninput = function () { D.room = this.value; };
+      $('#r-agreed', body).oninput = function () { D.agreed = this.value; liveSums(); };
+      $('#r-due', body).oninput = function () { D.dueBy = this.value; };
+      var wsel = $('#r-which', body); if (wsel) wsel.onchange = function () { sel = +this.value; };
+      $('#r-addpay', body).onclick = function () { D.payments.push({ date: S.st ? S.st.today : '', method: 'Cash', ref: '', amount: '', note: '' }); sel = D.payments.length - 1; draw(); };
+      $('#r-save', body).onclick = function () { save(this); };
+      if (D.id) { $('#r-view', body).onclick = function () { out('view', this); }; $('#r-pdf', body).onclick = function () { out('pdf', this); }; $('#r-wa', body).onclick = function () { out('wa', this); }; $('#r-print', body).onclick = function () { out('print', this); }; }
+    }
+    function note(t) { var n = $('#r-msg', body); if (n) { n.textContent = t || ''; n.hidden = !t; } }
+    function validate() {
+      var er = $('#r-err', body); er.textContent = '';
+      if (!D.guest.name.trim()) { er.textContent = 'Please enter the guest name.'; return false; }
+      if (!payload().payments.length) { er.textContent = 'Add at least one payment (amount more than 0).'; return false; }
+      return true;
+    }
+    function save(btn, then) {
+      if (!validate()) return;
+      busy(btn, true);
+      api('deskReceiptSave', payload()).then(function (r) { busy(btn, false); fill(r.receipt); RCPT.list = null; toast('Receipt saved'); draw(); if (then) then(); },
+        function (e) { busy(btn, false); $('#r-err', body).textContent = errText(e); });
+    }
+    function out(what, btn) {
+      if (!validate()) return;
+      busy(btn, true); note('');
+      api('deskReceiptSave', payload()).then(function (r) {
+        busy(btn, false); fill(r.receipt); RCPT.list = null;
+        var d = rcptDoc(recOf(), sel);
+        if (what === 'view') { if (demo) { var w = window.open('', '_blank'); if (w) { w.document.open(); w.document.write(NikadiBill.receiptHTML(d, { toolbar: true, logo: '../img/brand/logo.png' })); w.document.close(); } } else { var w2 = window.open(D.url + '&n=' + sel, '_blank', 'noopener'); if (!w2) toast('Allow pop-ups to view the receipt'); } return; }
+        if (what === 'print') { if (demo) { var wp = window.open('', '_blank'); if (wp) { wp.document.open(); wp.document.write(NikadiBill.receiptHTML(d, { logo: '../img/brand/logo.png' })); wp.document.close(); setTimeout(function () { try { wp.focus(); wp.print(); } catch (e) {} }, 700); } } else { var wp2 = window.open(D.url + '&n=' + sel + '&print=1', '_blank'); if (!wp2) toast('Allow pop-ups to print'); } return; }
+        if (what === 'pdf') { var x = btn; busy(x, true); NikadiBillPdf.make(d, { base: '', title: 'Payment receipt', name: 'Nikadi-Payment-receipt-' + String(d.no).replace(/[^A-Za-z0-9-]+/g, '-') + '.pdf', html: function (o) { return NikadiBill.receiptHTML(d, o); } }).then(function (rr) { busy(x, false); NikadiBillPdf.download(rr); }, function (e) { busy(x, false); toast(errText(e)); }); return; }
+        if (what === 'wa') {
+          var x2 = btn, text = NikadiBill.receiptWhatsApp(d, { link: true }); busy(x2, true);
+          try { if (navigator.clipboard) navigator.clipboard.writeText(text).catch(function () {}); } catch (e) {}
+          NikadiBillPdf.make(d, { base: '', title: 'Payment receipt', name: 'Nikadi-Payment-receipt-' + String(d.no).replace(/[^A-Za-z0-9-]+/g, '-') + '.pdf', html: function (o) { return NikadiBill.receiptHTML(d, o); } }).then(function (rr) {
+            busy(x2, false);
+            NikadiBillPdf.share(rr, text).then(function (ok) {
+              if (ok === true) note('Shared from this phone. If WhatsApp did not add the message, paste it — it is copied.');
+              else if (ok === false) { NikadiBillPdf.download(rr); if (D.guest.phone) window.open(waHref(D.guest.phone, text), '_blank', 'noopener'); note('WhatsApp is open with the message and the receipt link. The PDF is also downloaded if you want to attach it (📎).'); }
+            });
+          }, function (e) { busy(x2, false); toast(errText(e)); });
+          return;
+        }
+      }, function (e) { busy(btn, false); $('#r-err', body).textContent = errText(e); });
+    }
+    /* load */
+    body.innerHTML = '<div class="loading">Loading…</div>';
+    if (opt.id) api('deskReceipt', { id: opt.id }).then(function (r) { fill(r.receipt); draw(); }, function (e) { body.innerHTML = '<p class="err">' + esc(errText(e)) + '</p>'; });
+    else if (opt.stay) api('deskStay', { id: opt.stay }).then(function (r) {
+      var s = r.stay || {}; D.guest = { name: s.guest || '', phone: s.phone || '', email: s.email || '', title: s.title || '' }; D.room = String(s.room || ''); D.roomType = s.type || s.roomType || '';
+      D.guests = s.guests || ''; D.checkin = s.checkin || ''; D.checkout = s.checkout || ''; D.booking = s.booking || '';
+      D.agreed = (Number(s.roomTotal || 0) + Number(s.extras || 0)) || (Number(s.rate || 0) * Number(s.nights || 0)) || '';
+      D.payments = [{ date: S.st ? S.st.today : '', method: 'UPI', ref: '', amount: '', note: '' }]; draw();
+    }, function (e) { D.payments = [{ date: S.st ? S.st.today : '', method: 'UPI', ref: '', amount: '', note: '' }]; draw(); toast(errText(e)); });
+    else { D.payments = [{ date: S.st ? S.st.today : '', method: 'UPI', ref: '', amount: '', note: '' }]; draw(); }
+  }
+  var RCPT = { list: null };
+  function receiptsBox() {
+    if (!can('bills')) return '';
+    if (!RCPT.list) { api('deskReceipts').then(function (r) { RCPT.list = r.receipts; if (S.tab === 'bills') render(); }, function () {}); return '<div class="own-box"><div class="hrow"><div><p class="kicker">Front desk</p><h2>Payment receipts</h2></div></div><div class="loading">Loading…</div></div>'; }
+    return '<div class="own-box"><div class="hrow"><div><p class="kicker">Money a guest pays towards a room · UPI or cash</p><h2>Payment receipts</h2></div><button class="btn btn-gold" type="button" id="rcpt-new">＋ New receipt</button></div>' +
+      (RCPT.list.length ? '<div class="list">' + RCPT.list.map(function (r, i) { var bal = (r.agreed || 0) - (r.paid || 0);
+        return '<button type="button" class="bl bl-btn" data-rcpt="' + i + '"><span class="t"><b>' + esc(r.guest || '—') + '</b><small>' + esc(r.no) + (r.room ? ' · Room ' + esc(r.room) : '') + ' · ' + esc(dShort(r.at)) + ' · ' + r.n + ' payment' + (r.n === 1 ? '' : 's') + '</small></span><span class="a">' + inr(r.paid || 0) + (bal > 0 ? ' / ' + inr(r.agreed || 0) : ' ✓') + '</span></button>'; }).join('') + '</div>'
+        : '<p class="small">No receipts yet. Tap “New receipt” for a walk-in, or use the “Payment receipt” button on a room.</p>') + '</div>';
+  }
+  function wireReceiptsBox(v) {
+    var b = $('#rcpt-new', v); if (b) b.onclick = function () { openReceipt({}); };
+    $$('[data-rcpt]', v).forEach(function (x) { x.onclick = function () { openReceipt({ id: RCPT.list[+x.dataset.rcpt].id }); }; });
+  }
   var BILLS = { list: null };
   function viewBills(v) {
     if (!BILLS.list) {
@@ -3352,13 +3495,13 @@
       return;
     }
     var L = BILLS.list;
-    v.innerHTML = '<div class="hrow"><div><p class="kicker">Front desk · last ' + L.length + '</p><h1>Bills</h1></div><button class="btn btn-quiet" type="button" id="brf">Refresh</button></div>' + ownBox() +
+    v.innerHTML = '<div class="hrow"><div><p class="kicker">Front desk · last ' + L.length + '</p><h1>Bills</h1></div><button class="btn btn-quiet" type="button" id="brf">Refresh</button></div>' + receiptsBox() + ownBox() +
       (L.length ? '<div class="list">' + L.map(function (b, i) {
         if (/^Cancelled/.test(b.status || '')) return '<div class="bl" style="opacity:.6"><span class="t"><b>' + esc(b.guest) + '</b><small>' + esc(b.no) + ' · ' + esc(b.status) + '</small></span></div>';
         return '<button type="button" class="bl bl-btn" data-i="' + i + '"><span class="t"><b>' + esc(b.guest) + '</b><small>' + esc(b.no) + (b.rooms ? ' · Rooms ' + esc(b.rooms) : ' · Room ' + esc(b.room)) + ' · ' + esc(dShort(b.at)) + (b.status === 'Scheduled' ? ' · emails ' + whenText(b.sendAt) : b.status === 'Sent' ? ' · emailed' : b.status ? ' · ' + b.status.toLowerCase() : '') + '</small></span><span class="a">' + inr(b.total) + '</span></button>';
       }).join('') + '</div>' : '<p class="small">No bills yet. A bill is made automatically when a guest checks out (from 13 Nov 2026 onwards). Open it here to view, send or edit it.</p>');
-    $('#brf', v).onclick = function () { BILLS.list = null; OWN.list = null; render(); };
-    wireOwnBox(v);
+    $('#brf', v).onclick = function () { BILLS.list = null; OWN.list = null; RCPT.list = null; render(); };
+    wireOwnBox(v); wireReceiptsBox(v);
     $$('[data-i]', v).forEach(function (x) { x.onclick = function () { openBill({ stay: L[+x.dataset.i].stay, no: L[+x.dataset.i].no }); }; });
   }
 

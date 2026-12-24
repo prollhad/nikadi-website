@@ -145,6 +145,9 @@ var DESK_SCHEMA = {
   service: { sheet: 'Housekeeping log', lazy: true, cols: [['id', 'ID'], ['date', 'Date', 'd'], ['room', 'Room', 'n'], ['stay', 'Stay ID'], ['items', 'Given'], ['by', 'Done by'], ['at', 'Time', 't'], ['charges', 'Charge IDs (system)', 's'], ['undone', 'Undone']] },
   bills: { sheet: 'Bills', cols: [['id', 'Bill link ID', 's'], ['no', 'Invoice no.'], ['at', 'Date', 't'], ['stay', 'Stay ID'], ['room', 'Room', 'n'], ['stays', 'All stay IDs on this bill', 's'], ['rooms', 'All rooms on this bill', 's'], ['guest', 'Guest name'],
     ['phone', 'Phone', 's'], ['email', 'Email'], ['total', 'Total (₹)', 'n'], ['by', 'Made by'], ['sent', 'Emailed'], ['data', 'Bill (system)', 's'], ['sendAt', 'Email at', 't'], ['status', 'Email status'], ['pdf', 'PDF saved'], ['edited', 'Last changed'], ['wa', 'WhatsApp']] },
+  receipts: { sheet: 'Payment receipts', lazy: true, cols: [['id', 'Receipt link ID', 's'], ['no', 'Receipt no.'], ['at', 'Created', 't'], ['by', 'Made by'],
+    ['stay', 'Stay ID'], ['booking', 'Booking ID'], ['room', 'Room', 'n'], ['guest', 'Guest name'], ['phone', 'Phone', 's'], ['email', 'Email'],
+    ['agreed', 'Agreed total (₹)', 'n'], ['dueBy', 'Balance due by', 'd'], ['paid', 'Received so far (₹)', 'n'], ['data', 'Receipt (system)', 's'], ['edited', 'Last changed'], ['removed', 'Removed']] },
   expenses: { sheet: 'Expenses', lazy: true, cols: [['id', 'ID'], ['date', 'Date', 'd'], ['group', 'Group'], ['category', 'Category'], ['item', 'What was bought / paid for'], ['qty', 'Qty', 'n'],
     ['amount', 'Amount (₹)', 'n'], ['method', 'Paid by'], ['ref', 'Transaction / bill no.', 's'], ['shop', 'Shop / payee'], ['note', 'Note'], ['photos', 'Bill photos (Drive file IDs)', 's'],
     ['stockItem', 'Added to stock: item'], ['stockQty', 'Added to stock: qty', 'n'], ['by', 'Entered by'], ['at', 'Entered at', 't'], ['edited', 'Last changed'], ['removed', 'Removed'],
@@ -344,7 +347,7 @@ function deskCore(db, hooks) {
     Laundry: ['laundry'] };
   var AREA_OF = {}; // actions that belong to one page: refused when the role does not have that page
   [['checkin', 'checkIn checkOut undoCheckin undoCheckout bookingCheckIn'], ['bookings', 'bookings booking bookingCreate bookingUpdate bookingConfirm bookingAdvance bookingPay bookingCancel bookingNoShow bookingRefund'],
-   ['calendar', 'calendar'], ['bills', 'bills bill billSolo billPdf billSchedule billSend billWhatsApp'], ['whatsapp', 'waToSend waHandDone waKit waEnquiry waKitDone waKitSent waSeen waOut waSend waChats waChat waPhoto waDone waMark'],
+   ['calendar', 'calendar'], ['bills', 'bills bill billSolo billPdf billSchedule billSend billWhatsApp receipts receipt receiptSave receiptDelete'], ['whatsapp', 'waToSend waHandDone waKit waEnquiry waKitDone waKitSent waSeen waOut waSend waChats waChat waPhoto waDone waMark'],
    ['regs', 'registrations'], ['idcopy', 'idStays idList idGet idSave idRemove'], ['expenses', 'expenses expenseSave expenseRemove expenseGst expensePhoto'], ['commission', 'commissions commissionSave commissionRemove'],
    ['reports', 'report caReport'], ['housekeeping', 'housekeeping serviceDone serviceUndo'], ['add', 'charge'], ['stock', 'stock'],
    ['attendance', 'attendance live attendanceExit attendanceWifi'], ['employees', 'employees employee employeeSave employeeRemove empWebSet empDocSave empDocGet empDocRemove payrollMonth payrollSave payslipSign empPay payrollReopen payslipData'],
@@ -2644,6 +2647,86 @@ function deskCore(db, hooks) {
     return { bill: d };
   };
 
+  /* ---- Payment receipts (NOT tax invoices): money a guest pays towards a room, by UPI (UTR) or cash, cumulative.
+     One record per guest/booking holds the agreed total and every payment; each payment can be printed as a receipt that
+     lists all payments so far and the balance still due. Standalone (walk-in) or filled from a stay / booking. Lives under the 'bills' page. */
+  var DESK_RECEIPT_URL = DESK_BILL_URL.replace('?id=', '?r=');
+  function newReceiptNo() {
+    var pre = DESK_BILL_PREFIX + '/R/' + fyOf(today()) + '/', n = Number(cfgGet('rcptMax ' + pre)) || 0;
+    db.all('receipts').forEach(function (r) { var s = String(r.no); if (s.indexOf(pre) === 0) n = Math.max(n, Number(s.slice(pre.length)) || 0); });
+    var x = String(n + 1); while (x.length < 4) x = '0' + x;
+    return pre + x;
+  }
+  function rMoney(v) { v = Math.round((Number(v) || 0) * 100) / 100; if (v < 0 || v > 1e8) fail('invalid_amount'); return v; }
+  function rPays(list) {
+    return (list || []).filter(function (p) { return p && Number(p.amount) > 0; }).map(function (p) {
+      var cash = /cash/i.test(String(p.method || ''));
+      return { date: isYmd(String(p.date || '').slice(0, 10)) ? String(p.date).slice(0, 10) : today(), method: cash ? 'Cash' : 'UPI',
+        ref: cash ? '' : text(p.ref, 40), amount: rMoney(p.amount), note: text(p.note, 60) };
+    });
+  }
+  function rGuest(g) { g = g || {}; return { title: text(g.title, 8), name: text(g.name, 80), phone: text(g.phone, 20), email: text(g.email, 80) }; }
+  function receiptData(r) { var d = {}; try { d = JSON.parse(r.data || '{}') || {}; } catch (e) { d = {}; } d.payments = d.payments || []; return d; }
+  function receiptPaid(d) { return rMoney((d.payments || []).reduce(function (s, p) { return s + Number(p.amount || 0); }, 0)); }
+  function receiptFull(r) {
+    var d = receiptData(r);
+    return { id: r.id, no: r.no, at: r.at, by: r.by, stay: r.stay || '', booking: r.booking || '',
+      room: (d.room && d.room.no) || r.room || '', roomType: (d.room && d.room.type) || '', guest: d.guest || { name: r.guest }, guests: d.guests || '',
+      agreed: Number(d.agreed || r.agreed || 0), dueBy: d.dueBy || '', checkin: d.checkin || '', checkout: d.checkout || '',
+      payments: d.payments, paid: receiptPaid(d), url: DESK_RECEIPT_URL + r.id };
+  }
+  function receiptDoc(r, n) {
+    var d = receiptData(r), pays = d.payments || [], idx = n == null ? pays.length - 1 : Math.max(0, Math.min(n, pays.length - 1));
+    return { id: r.id, no: r.no + (pays.length > 1 ? '-' + (idx + 1) : ''), date: (pays[idx] && pays[idx].date) || String(r.at).slice(0, 10),
+      guest: d.guest || { name: r.guest }, room: d.room || { no: r.room }, booking: r.booking || '', checkin: d.checkin || '', checkout: d.checkout || '',
+      guests: d.guests || '', agreed: Number(d.agreed || 0), dueBy: d.dueBy || '', payments: pays, thisPayment: idx, staff: r.by };
+  }
+  api.receipts = function (req) {
+    var me = auth(req); needArea(me, 'bills');
+    var list = db.all('receipts').filter(function (r) { return !r.removed; }).sort(function (a, b) { return String(a.at) < String(b.at) ? 1 : -1; }).slice(0, 80)
+      .map(function (r) { var d = receiptData(r); return { id: r.id, no: r.no, at: r.at, guest: r.guest, phone: r.phone, room: r.room, agreed: Number(d.agreed || r.agreed || 0), paid: receiptPaid(d), n: (d.payments || []).length }; });
+    return { receipts: list };
+  };
+  api.receipt = function (req) {
+    var me = auth(req); needArea(me, 'bills');
+    var r = find('receipts', 'id', String(req.id || '')); if (!r || r.removed) fail('not_found');
+    return { receipt: receiptFull(r) };
+  };
+  api.receiptSave = function (req) {
+    var me = auth(req); needArea(me, 'bills');
+    var r = req.id ? find('receipts', 'id', String(req.id)) : null;
+    var pre = {};
+    if (!r && req.stay) { var s = find('stays', 'id', String(req.stay)); if (s) { var rm = find('rooms', 'room', s.room) || {};
+      pre = { guest: { title: s.title || '', name: s.guest, phone: s.phone, email: s.email || '' }, room: { no: s.room, type: rm.type || '' }, guests: s.guests || '',
+        agreed: (Number(s.roomTotal || 0) + Number(s.extras || 0)) || (Number(s.rate || 0) * Number(s.nights || 0)), checkin: s.checkin, checkout: s.checkout, booking: s.booking || '' }; } }
+    else if (!r && req.booking) { var bk = find('bookings', 'id', String(req.booking)); if (bk) {
+      pre = { guest: { name: bk.guest, phone: bk.phone, email: bk.email || '' }, room: { no: text(bk.rooms, 20), type: bk.roomType || '' }, guests: bk.guests || '',
+        agreed: Number(bk.total || 0), checkin: bk.checkin, checkout: bk.checkout, booking: bk.id }; } }
+    var guest = rGuest(req.guest || pre.guest || {});
+    var room = { no: text(req.room != null ? req.room : (pre.room && pre.room.no), 20), type: text(req.roomType != null ? req.roomType : (pre.room && pre.room.type), 60) };
+    var payments = rPays(req.payments != null ? req.payments : (r ? receiptData(r).payments : []));
+    var d = { guest: guest, room: room, booking: text(req.booking || pre.booking, 40), guests: Number(req.guests || pre.guests || 0) || '',
+      checkin: isYmd(String(req.checkin || pre.checkin || '')) ? String(req.checkin || pre.checkin).slice(0, 10) : '',
+      checkout: isYmd(String(req.checkout || pre.checkout || '')) ? String(req.checkout || pre.checkout).slice(0, 10) : '',
+      agreed: rMoney(req.agreed != null ? req.agreed : pre.agreed), dueBy: isYmd(String(req.dueBy || '')) ? String(req.dueBy).slice(0, 10) : '', payments: payments };
+    var flat = { stay: text(req.stay || (r && r.stay), 40), booking: d.booking, room: room.no, guest: guest.name, phone: guest.phone, email: guest.email,
+      agreed: d.agreed, dueBy: d.dueBy, paid: receiptPaid(d), data: JSON.stringify(d), edited: stamp() + ' · ' + me.name };
+    if (r) db.set('receipts', r, flat);
+    else { flat.id = newBillId(); flat.no = newReceiptNo(); flat.at = stamp(); flat.by = me.name; flat.removed = ''; r = db.add('receipts', flat); }
+    return { receipt: receiptFull(r), view: DESK_RECEIPT_URL + r.id };
+  };
+  api.receiptDelete = function (req) {
+    var me = auth(req); needArea(me, 'bills');
+    var r = find('receipts', 'id', String(req.id || '')); if (!r) fail('not_found');
+    db.set('receipts', r, { removed: stamp() + ' · ' + me.name });
+    return { ok: true };
+  };
+  api.receiptView = function (req) { // public: opened from the QR / link on the receipt
+    var key = String(req.id || ''); if (!/^[A-Za-z0-9]{12,40}$/.test(key)) fail('no_receipt');
+    var r = find('receipts', 'id', key); if (!r && db.findOld) r = db.findOld('receipts', key); if (!r || r.removed) fail('no_receipt');
+    return { receipt: receiptDoc(r, req.n != null ? Number(req.n) : null) };
+  };
+
   api.roomStatus = function (req) {
     var me = auth(req), r = room(req.room);
     if (req.status === 'Ready') { if (r.status !== 'Needs cleaning') fail('bad_status'); }
@@ -4240,7 +4323,10 @@ function deskCore(db, hooks) {
     web: 'www.nikadiguesthouse.com',
     logo: 'https://www.nikadiguesthouse.com/img/brand/logo.png',
     sign: 'https://www.nikadiguesthouse.com/img/brand/signature.png',
-    paid: 'https://www.nikadiguesthouse.com/img/brand/paid.png'
+    paid: 'https://www.nikadiguesthouse.com/img/brand/paid.png',
+    /* Where guests pay (temporary partner account until Nikadi's own company account opens). Keep in step with company.md + logic.js DESK_UPI/DESK_BANK. */
+    pay: { who: 'Gourdham Enterprise', note: 'Payment partner of Nikadi Guest House',
+      upi: 'Vyapar.173921652511@hdfcbank', bank: 'HDFC Bank', acc: '50200005796177', ifsc: 'HDFC0009856', branch: 'Bamanpukur, Sri Dham Mayapur 741313' }
   };
   /* Government codes. Rooms: SAC 996311 "Room or unit accommodation services" (5% GST up to ₹7,500 a night). */
   var ROOM_HSN = '996311', ROOM_GST = 5;
@@ -4556,6 +4642,135 @@ function deskCore(db, hooks) {
       '</div></body></html>';
   }
 
+  /* ---- Payment receipt (NOT a tax invoice) ----
+     Acknowledges money a guest has paid towards a room/stay, by UPI (with UTR / reference) or cash.
+     It is cumulative: each receipt lists every payment made so far for the booking, then the balance still due and the date it is due by.
+     So the 2nd receipt shows payment 1 and 2, the 4th shows all four, etc. A red stamp marks the receipt: "PAID IN FULL" once nothing is left,
+     otherwise "PART PAYMENT RECEIVED". Bank / UPI details are shown while a balance remains, so the guest can pay the rest.
+     d: { no, date, url,
+          guest:{name, phone, email},
+          room:{no, type}, booking, checkin, checkout, guests, nights,
+          agreed,                                   // total agreed amount for the room / stay (incl. everything)
+          dueBy,                                    // date the balance should be paid by (optional)
+          payments:[{date, method, ref, amount, note}],   // every payment so far, oldest first; method 'Cash' or 'UPI' (ref = UTR for UPI)
+          thisPayment,                              // index (0-based) of the payment this receipt is being issued for; default = the last one
+          staff } */
+  function receiptCompute(d) {
+    var pays = d.payments || [];
+    var ti = d.thisPayment == null ? pays.length - 1 : Math.max(0, Math.min(d.thisPayment, pays.length - 1));
+    var upto = pays.slice(0, ti + 1);
+    var paidSoFar = r2(upto.reduce(function (s, p) { return s + Number(p.amount || 0); }, 0));
+    var agreed = r2(Number(d.agreed || 0));
+    var balance = r2(agreed - paidSoFar);
+    return { ti: ti, upto: upto, paidSoFar: paidSoFar, agreed: agreed, thisPay: upto[ti] || {}, balance: balance, settled: balance < 0.5 };
+  }
+
+  function receiptHTML(d, opt) {
+    opt = opt || {};
+    var c = receiptCompute(d), g = d.guest || {}, pay = HOTEL.pay;
+    var qr = d.url && root.NikadiQR ? root.NikadiQR.svg(d.url, { cls: 'qr-svg' }) : '';
+    var meth = function (p) { return /cash/i.test(p.method || '') ? 'Cash' : (p.method || 'UPI'); };
+    var isCash = function (p) { return /cash/i.test(p.method || ''); };
+
+    /* cumulative payment rows; the row this receipt is for is highlighted */
+    var rows = c.upto.map(function (p, i) {
+      return '<tr' + (i === c.ti ? ' class="thisrow"' : '') + '><td class="c">' + (i + 1) + '</td><td>' + day(p.date) +
+        '</td><td>' + esc(meth(p)) + (p.note ? ' · ' + esc(p.note) : '') + '</td><td class="mono">' + (isCash(p) ? '—' : esc(p.ref || '—')) + '</td>' +
+        '<td class="r">' + num(p.amount) + '</td></tr>';
+    }).join('');
+
+    var dueBy = d.dueBy ? day(d.dueBy) : '';
+    var thisLine = 'Received with thanks ' + inr(c.thisPay.amount || 0) + ' by ' + meth(c.thisPay) +
+      (isCash(c.thisPay) ? '' : (c.thisPay.ref ? ' (UTR / Ref. ' + esc(c.thisPay.ref) + ')' : '')) + ' on ' + day(c.thisPay.date) + '.';
+
+    var bar = opt.toolbar ? '<div class="toolbar"><span>Receipt ' + esc(d.no) + '</span><span class="tb-btns">' +
+      '<button type="button" onclick="if(window.nikadiPdf){window.nikadiPdf(this)}else{window.print()}">Download PDF</button>' +
+      '<button type="button" class="tb-print" onclick="window.print()">Print</button>' +
+      '<button type="button" class="tb-share" onclick="if(navigator.share){navigator.share({title:document.title,url:location.href}).catch(function(){})}else{navigator.clipboard&&navigator.clipboard.writeText(location.href);this.textContent=\'Link copied\'}">Share</button></span></div>' : '';
+
+    var RCSS = '.rhead{margin-top:16px;border:1.5px solid #156b82;background:#eef6f8;padding:11px 16px;color:#1d2326;font-size:13.5px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.rhead b{color:#0f5668}' +
+      '.ptab tr.thisrow td{background:#fff7e6;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+      '.bankbox{margin-top:16px;border:1px dashed #a9823c;background:#fbf7ef;padding:11px 14px;color:#4a3d28;line-height:1.6;-webkit-print-color-adjust:exact;print-color-adjust:exact}.bankbox .lbl{color:#9a6a1a}.bankbox .grid{display:grid;grid-template-columns:1fr 1fr;gap:2px 22px}.bankbox b{color:#1d2326}' +
+      '.rstamp{margin:10px 0 0 auto;width:max-content;border:2.5px solid #c0262d;color:#c0262d;padding:4px 16px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;font-size:13px;transform:rotate(-5deg);border-radius:4px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.rstamp.ok{border-color:#1b7a43;color:#1b7a43}' +
+      '.srow.bal{background:#fdecec;color:#c0262d}.srow.bal.ok{background:#e8f3ee;color:#1e6b46}';
+
+    return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+      '<meta name="robots" content="noindex,nofollow"><title>Payment Receipt ' + esc(d.no) + ' · ' + HOTEL.name + '</title>' +
+      '<style>' + CSS + (opt.pdf ? PRINT : '') + RCSS + '</style></head><body' + (opt.pdf ? ' class="pdf"' : '') + '>' + bar + '<div class="sheet">' +
+      '<img class="wm" src="' + esc(opt.logo || HOTEL.logo) + '" alt="" aria-hidden="true">' +
+
+      '<header class="top">' +
+        '<div class="brand"><img class="logo" src="' + esc(opt.logo || HOTEL.logo) + '" alt="' + HOTEL.name + '" width="150"></div>' +
+        (qr ? '<div class="qr">' + qr + '<span>Scan to view this receipt online</span></div>' : '<div></div>') +
+        '<div class="doc"><h1>PAYMENT RECEIPT</h1><div class="orig">Acknowledgement of payment received</div><table class="kv">' +
+          kv('Receipt No.', '<b class="mono">' + esc(d.no) + '</b>') + kv('Receipt Date', day(d.date || c.thisPay.date)) +
+          kv('Payment ' + (c.ti + 1) + ' of', (d.payments || []).length) +
+          kv('Room No.', esc(d.room && d.room.no)) + kv('Stay', d.checkin ? day(d.checkin) + ' to ' + day(d.checkout) : '') +
+          kv('Booking Ref.', d.booking ? '<span class="mono">' + esc(d.booking) + '</span>' : '') +
+        '</table></div>' +
+      '</header>' +
+
+      '<section class="parties">' +
+        '<div class="party"><div class="lbl">Received from</div><div class="who">' + esc(fullName(g)) + '</div>' +
+          (g.phone ? '<div>Mobile: ' + esc(g.phone) + '</div>' : '') + (g.email ? '<div>Email: ' + esc(g.email) + '</div>' : '') +
+          (d.room && d.room.type ? '<div>' + esc(d.room.type) + (d.guests ? ' · ' + d.guests + (d.guests > 1 ? ' guests' : ' guest') : '') + '</div>' : '') + '</div>' +
+        '<div class="party"><div class="lbl">Received by</div><div class="who">' + esc(pay.who) + '</div><div>' + esc(pay.note) + '</div>' +
+          '<div>' + HOTEL.name + '</div>' + HOTEL.address.map(function (l) { return '<div>' + l + '</div>'; }).join('') +
+          '<div>' + HOTEL.phone + '</div></div>' +
+      '</section>' +
+
+      '<div class="rhead">This receipt is for <b>' + inr(c.thisPay.amount || 0) + '</b> — ' + thisLine + '</div>' +
+
+      '<section class="split">' +
+        '<div><div class="lbl">All payments for this booking</div><div class="tbl-wrap"><table class="ptab"><thead><tr><th class="c">#</th><th>Date</th><th>Mode</th><th>UTR / Reference</th><th class="r">Amount (₹)</th></tr></thead>' +
+          '<tbody>' + rows + '</tbody><tfoot><tr><td colspan="4" class="r">Total received so far</td><td class="r">' + num(c.paidSoFar) + '</td></tr></tfoot></table></div>' +
+          '<div class="words"><b>This payment in words:</b> Indian Rupees ' + words(c.thisPay.amount || 0) + ' Only</div>' +
+          (c.settled ? '<img class="paidimg" alt="Paid in full" src="' + esc(opt.paid || HOTEL.paid) + '">' : '<div class="rstamp">Part payment received</div>') + '</div>' +
+        '<div class="totals">' +
+          '<div class="srow"><span>Agreed total</span><span>' + inr(c.agreed) + '</span></div>' +
+          '<div class="srow"><span>Paid so far</span><span>' + inr(c.paidSoFar) + '</span></div>' +
+          (c.thisPay.amount ? '<div class="srow"><span>— incl. this payment</span><span>' + inr(c.thisPay.amount) + '</span></div>' : '') +
+          '<div class="srow tot"><span>' + (c.settled ? 'Fully paid' : 'Balance due') + '</span><span>₹' + num(Math.abs(c.balance)) + '</span></div>' +
+          (!c.settled && dueBy ? '<div class="srow bal"><span>To be paid by</span><span>' + dueBy + '</span></div>' :
+            c.settled ? '<div class="srow bal ok"><span>Status</span><span>Paid in full ✓</span></div>' : '') +
+        '</div>' +
+      '</section>' +
+
+      (!c.settled ? '<section class="bankbox"><div class="lbl">To pay the balance of ' + inr(c.balance) + '</div><div class="grid">' +
+          '<div>UPI ID: <b class="mono">' + esc(pay.upi) + '</b></div><div>Pay to: <b>' + esc(pay.who) + '</b></div>' +
+          '<div>Bank: <b>' + esc(pay.bank) + '</b></div><div>A/C No.: <b class="mono">' + esc(pay.acc) + '</b></div>' +
+          '<div>IFSC: <b class="mono">' + esc(pay.ifsc) + '</b></div><div>Branch: ' + esc(pay.branch) + '</div>' +
+        '</div><div class="small">After paying, please send the screenshot / UTR on WhatsApp ' + HOTEL.phone + ' so we can issue your next receipt.</div></section>' : '') +
+
+      '<section class="sign"><div class="gsig"><div class="line"></div>Guest signature<small>&nbsp;</small></div>' +
+        '<div class="r"><img class="sig" src="' + esc(opt.sign || HOTEL.sign) + '" alt="Signed for ' + HOTEL.company + '"><div class="line"></div>Authorised signatory' +
+        (d.staff ? '<small>Received by ' + esc(d.staff) + '</small>' : '') + '</div></section>' +
+
+      '<footer class="foot"><div>' + HOTEL.company + ' · ' + HOTEL.name + ', ' + HOTEL.address.join(', ') + '</div>' +
+        '<div>' + HOTEL.phone + ' · ' + HOTEL.email + ' · ' + HOTEL.web + '</div>' +
+        '<div class="gen">This is a payment receipt acknowledging money received. It is not a GST tax invoice; the tax invoice is issued at check-out.</div>' +
+        '<div class="thanks">Thank you. Hare Krishna.</div></footer>' +
+      '</div></body></html>';
+  }
+
+  /* WhatsApp message sent with a payment receipt. opt.link adds the online receipt link. */
+  function receiptWhatsApp(d, opt) {
+    opt = opt || {};
+    var c = receiptCompute(d), g = d.guest || {};
+    var cash = /cash/i.test(c.thisPay.method || '');
+    return 'Dear ' + greetName(g) + ',\n\n' +
+      'Hare Krishna! 🙏\n\n' +
+      'We gratefully acknowledge your payment at *Nikadi Guest House*.\n\n' +
+      '*Payment Receipt ' + d.no + '*\n' +
+      'Received: *' + inr(c.thisPay.amount || 0) + '* by ' + (cash ? 'Cash' : (c.thisPay.method || 'UPI')) + (cash ? '' : (c.thisPay.ref ? ' (UTR ' + c.thisPay.ref + ')' : '')) + ' on ' + day(c.thisPay.date) + '\n' +
+      (d.room && d.room.no ? 'Room ' + d.room.no + (d.checkin ? ' · ' + day(d.checkin) + ' to ' + day(d.checkout) : '') + '\n' : '') +
+      'Paid so far: ' + inr(c.paidSoFar) + ' of ' + inr(c.agreed) + '\n' +
+      (c.settled ? '*Paid in full ✅*\n' : 'Balance due: *' + inr(c.balance) + '*' + (d.dueBy ? ' by ' + day(d.dueBy) : '') + '\n') +
+      (opt.link && d.url ? '\nYour receipt: ' + d.url + '\n' : '') +
+      (!c.settled ? '\nTo pay the balance by UPI: ' + HOTEL.pay.upi + ' (' + HOTEL.pay.who + '). Please send the screenshot / UTR here and we will issue your next receipt.\n' : '') +
+      '\nWith warm regards,\nTeam Nikadi Guest House\n' + HOTEL.phone;
+  }
+
   /* Email body: plain tables + inline styles so it looks right in Gmail and Outlook. The PDF bill is attached. */
   function billEmail(d) {
     var c = compute(d), g = d.guest || {}, m = d.member, paid = Math.abs(c.due) < .5;
@@ -4602,7 +4817,7 @@ function deskCore(db, hooks) {
       'With warm regards,\nTeam Nikadi Guest House\n' + HOTEL.phone;
   }
 
-  root.NikadiBill = { noShowHTML: noShowHTML, billHTML: billHTML, billEmail: billEmail, billEmailSubject: billEmailSubject, greetName: greetName, TITLES: TITLES, billWhatsApp: billWhatsApp, compute: compute, words: words, inr: inr, HOTEL: HOTEL, ROOM_HSN: ROOM_HSN, ROOM_GST: ROOM_GST };
+  root.NikadiBill = { noShowHTML: noShowHTML, receiptHTML: receiptHTML, receiptCompute: receiptCompute, receiptWhatsApp: receiptWhatsApp, billHTML: billHTML, billEmail: billEmail, billEmailSubject: billEmailSubject, greetName: greetName, TITLES: TITLES, billWhatsApp: billWhatsApp, compute: compute, words: words, inr: inr, HOTEL: HOTEL, ROOM_HSN: ROOM_HSN, ROOM_GST: ROOM_GST };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.NikadiBill;
 })(typeof window !== 'undefined' ? window : typeof globalThis !== 'undefined' ? globalThis : this);
 

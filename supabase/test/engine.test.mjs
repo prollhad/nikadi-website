@@ -771,3 +771,35 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
   const st = (await call('deskState', { token: tok })).typeRates;
   if (st !== true) throw new Error('state has no typeRates flag');
 }
+
+{ // ---- Payment receipts: standalone, cumulative, with the cumulative document ----
+  const r1 = await call('deskReceiptSave', { token: tok, guest: { name: 'Walkin Guest', phone: '9800012345' }, room: '7', roomType: 'Deluxe Double', agreed: 10000, dueBy: '2027-01-10',
+    payments: [{ date: '2026-12-02', method: 'UPI', ref: '452712183905', amount: 2000 }] });
+  if (!r1.ok || !r1.receipt.id || r1.receipt.paid !== 2000) throw new Error('receipt create failed ' + (r1.error || r1.receipt.paid));
+  const rid = r1.receipt.id, rno = r1.receipt.no;
+  // add a 2nd (cash) and a 3rd (UPI) payment by saving the full list back
+  const r2 = await call('deskReceiptSave', { token: tok, id: rid, guest: { name: 'Walkin Guest', phone: '9800012345' }, room: '7', agreed: 10000, dueBy: '2027-01-10',
+    payments: [{ date: '2026-12-02', method: 'UPI', ref: '452712183905', amount: 2000 }, { date: '2026-12-10', method: 'Cash', amount: 3000 }] });
+  if (!r2.ok || r2.receipt.paid !== 5000 || r2.receipt.payments.length !== 2) throw new Error('receipt add payment failed ' + (r2.error || r2.receipt.paid));
+  // cash payment must carry no reference; balance = agreed - paid
+  if (r2.receipt.payments[1].method !== 'Cash' || r2.receipt.payments[1].ref !== '') throw new Error('cash ref not blank');
+  // public view of the latest payment (receipt #2): cumulative doc shows both payments, balance 5000
+  const v = await call('deskReceiptView', { id: rid });
+  if (!v.ok || v.receipt.payments.length !== 2 || v.receipt.thisPayment !== 1) throw new Error('receipt view wrong');
+  const html = (await import('/home/claude/nikadi-website/staff/bill.js')).default.receiptHTML(Object.assign({}, v.receipt, { url: 'x' }));
+  const okHtml = /PAYMENT RECEIPT/.test(html) && /Part payment received/.test(html) && /Balance due/.test(html) && html.indexOf('452712183905') >= 0;
+  // final payment settles it → paid in full, no bank box
+  const r3 = await call('deskReceiptSave', { token: tok, id: rid, agreed: 10000,
+    payments: [{ date: '2026-12-02', method: 'UPI', ref: '452712183905', amount: 2000 }, { date: '2026-12-10', method: 'Cash', amount: 3000 }, { date: '2026-12-20', method: 'UPI', ref: '2288', amount: 5000 }] });
+  const vf = await call('deskReceiptView', { id: rid });
+  const NB = (await import('/home/claude/nikadi-website/staff/bill.js')).default;
+  const hf = NB.receiptHTML(Object.assign({}, vf.receipt, { url: 'x' }));
+  const settled = NB.receiptCompute(vf.receipt).settled === true && /paidimg|Paid in full/.test(hf) && !/To pay the balance/.test(hf);
+  // list + delete
+  const lst = await call('deskReceipts', { token: tok });
+  const listed = (lst.receipts || []).some(x => x.id === rid && x.paid === 10000);
+  const del = await call('deskReceiptDelete', { token: tok, id: rid });
+  const gone = (await call('deskReceiptView', { id: rid })).error === 'no_receipt';
+  console.log('receipts:', 'create/add', r2.receipt.paid === 5000, 'view', v.ok, 'html', okHtml, 'no', rno, 'settled', settled, 'listed', listed, 'deleted', del.ok && gone);
+  if (!okHtml || !settled || !listed || !(del.ok && gone)) throw new Error('receipt flow failed');
+}

@@ -25,7 +25,7 @@
 </div>
 <script>var NIKADI_API_URL = "https://ebwdrqdsexjterbxyeoa.supabase.co/functions/v1/api";</script>
 <script src="../staff/qr.js"></script>
-<script src="../staff/bill.js?v=107"></script>
+<script src="../staff/bill.js?v=108"></script>
 <script src="../staff/billpdf.js?v=104"></script>
 <script>
 (function () {
@@ -70,6 +70,32 @@
       .then(function (r) { return r.json(); })
       .then(function (j) { if (j && j.ok && j.statement) showStatement(j.statement); else fail('Statement not found', 'We could not find a statement for this link. Please check the latest link we sent you.'); },
         function () { fail('Could not open the statement', 'Please check your internet connection and try again.'); });
+  }
+  /* ?r=<id>: a payment receipt (cumulative, not a tax invoice), in the same style as a bill */
+  var rk = (q.get('r') || '').trim();
+  function showReceipt(d) {
+    d.url = location.origin + location.pathname + '?r=' + encodeURIComponent(d.id);
+    var html = NikadiBill.receiptHTML(d, { toolbar: true, logo: '../img/brand/logo.png' });
+    window.nikadiPdf = function (btn) {
+      var t = btn.textContent; btn.textContent = 'Making PDF…'; btn.disabled = true;
+      NikadiBillPdf.make(d, { base: '../staff/', title: 'Payment receipt', name: 'Nikadi-Payment-receipt-' + String(d.no).replace(/[^A-Za-z0-9-]+/g, '-') + '.pdf', html: function (o) { return NikadiBill.receiptHTML(d, o); } })
+        .then(function (r) { btn.textContent = t; btn.disabled = false; NikadiBillPdf.download(r); }, function () { btn.textContent = t; btn.disabled = false; window.print(); });
+    };
+    var go = function () {
+      document.open(); document.write(html); document.close();
+      if (q.get('print') === '1') { var imgs = Array.prototype.slice.call(document.images);
+        Promise.all(imgs.map(function (im) { return im.complete ? 0 : new Promise(function (r) { im.onload = im.onerror = r; }); })).then(function () { setTimeout(function () { window.print(); }, 300); }); }
+    };
+    if (document.readyState === 'complete') go(); else window.addEventListener('load', function () { setTimeout(go, 0); });
+  }
+  if (rk) {
+    if (!/^[A-Za-z0-9]{12,40}$/.test(rk)) return fail('Receipt not found', 'This link is incomplete. Please use the link we sent you.');
+    document.querySelector('#msg h1').textContent = 'Opening your receipt…';
+    var body = { action: 'deskReceiptView', id: rk }; if (q.get('n')) body.n = +q.get('n');
+    return void fetch(NIKADI_API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), redirect: 'follow' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { if (j && j.ok && j.receipt) showReceipt(j.receipt); else fail('Receipt not found', 'We could not find a receipt for this link. Please check the latest link we sent you.'); },
+        function () { fail('Could not open the receipt', 'Please check your internet connection and try again.'); });
   }
   if (q.get('demo') === '1') return show(SAMPLE());
   if (!/^[A-Za-z0-9]{12,40}$/.test(id)) return fail('Bill not found', 'This link is incomplete. Please scan the QR code on your bill again, or use the link we sent you.');

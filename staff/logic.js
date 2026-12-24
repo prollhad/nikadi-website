@@ -139,6 +139,9 @@ var DESK_SCHEMA = {
   service: { sheet: 'Housekeeping log', lazy: true, cols: [['id', 'ID'], ['date', 'Date', 'd'], ['room', 'Room', 'n'], ['stay', 'Stay ID'], ['items', 'Given'], ['by', 'Done by'], ['at', 'Time', 't'], ['charges', 'Charge IDs (system)', 's'], ['undone', 'Undone']] },
   bills: { sheet: 'Bills', cols: [['id', 'Bill link ID', 's'], ['no', 'Invoice no.'], ['at', 'Date', 't'], ['stay', 'Stay ID'], ['room', 'Room', 'n'], ['stays', 'All stay IDs on this bill', 's'], ['rooms', 'All rooms on this bill', 's'], ['guest', 'Guest name'],
     ['phone', 'Phone', 's'], ['email', 'Email'], ['total', 'Total (₹)', 'n'], ['by', 'Made by'], ['sent', 'Emailed'], ['data', 'Bill (system)', 's'], ['sendAt', 'Email at', 't'], ['status', 'Email status'], ['pdf', 'PDF saved'], ['edited', 'Last changed'], ['wa', 'WhatsApp']] },
+  receipts: { sheet: 'Payment receipts', lazy: true, cols: [['id', 'Receipt link ID', 's'], ['no', 'Receipt no.'], ['at', 'Created', 't'], ['by', 'Made by'],
+    ['stay', 'Stay ID'], ['booking', 'Booking ID'], ['room', 'Room', 'n'], ['guest', 'Guest name'], ['phone', 'Phone', 's'], ['email', 'Email'],
+    ['agreed', 'Agreed total (₹)', 'n'], ['dueBy', 'Balance due by', 'd'], ['paid', 'Received so far (₹)', 'n'], ['data', 'Receipt (system)', 's'], ['edited', 'Last changed'], ['removed', 'Removed']] },
   expenses: { sheet: 'Expenses', lazy: true, cols: [['id', 'ID'], ['date', 'Date', 'd'], ['group', 'Group'], ['category', 'Category'], ['item', 'What was bought / paid for'], ['qty', 'Qty', 'n'],
     ['amount', 'Amount (₹)', 'n'], ['method', 'Paid by'], ['ref', 'Transaction / bill no.', 's'], ['shop', 'Shop / payee'], ['note', 'Note'], ['photos', 'Bill photos (Drive file IDs)', 's'],
     ['stockItem', 'Added to stock: item'], ['stockQty', 'Added to stock: qty', 'n'], ['by', 'Entered by'], ['at', 'Entered at', 't'], ['edited', 'Last changed'], ['removed', 'Removed'],
@@ -338,7 +341,7 @@ function deskCore(db, hooks) {
     Laundry: ['laundry'] };
   var AREA_OF = {}; // actions that belong to one page: refused when the role does not have that page
   [['checkin', 'checkIn checkOut undoCheckin undoCheckout bookingCheckIn'], ['bookings', 'bookings booking bookingCreate bookingUpdate bookingConfirm bookingAdvance bookingPay bookingCancel bookingNoShow bookingRefund'],
-   ['calendar', 'calendar'], ['bills', 'bills bill billSolo billPdf billSchedule billSend billWhatsApp'], ['whatsapp', 'waToSend waHandDone waKit waEnquiry waKitDone waKitSent waSeen waOut waSend waChats waChat waPhoto waDone waMark'],
+   ['calendar', 'calendar'], ['bills', 'bills bill billSolo billPdf billSchedule billSend billWhatsApp receipts receipt receiptSave receiptDelete'], ['whatsapp', 'waToSend waHandDone waKit waEnquiry waKitDone waKitSent waSeen waOut waSend waChats waChat waPhoto waDone waMark'],
    ['regs', 'registrations'], ['idcopy', 'idStays idList idGet idSave idRemove'], ['expenses', 'expenses expenseSave expenseRemove expenseGst expensePhoto'], ['commission', 'commissions commissionSave commissionRemove'],
    ['reports', 'report caReport'], ['housekeeping', 'housekeeping serviceDone serviceUndo'], ['add', 'charge'], ['stock', 'stock'],
    ['attendance', 'attendance live attendanceExit attendanceWifi'], ['employees', 'employees employee employeeSave employeeRemove empWebSet empDocSave empDocGet empDocRemove payrollMonth payrollSave payslipSign empPay payrollReopen payslipData'],
@@ -2636,6 +2639,86 @@ function deskCore(db, hooks) {
     if (d.void && d.mergedInto) { var nb = find('bills', 'no', d.mergedInto); if (nb) { b = nb; d = JSON.parse(b.data); } } // this invoice was put on the guest's one bill: show that one
     d.id = b.id;
     return { bill: d };
+  };
+
+  /* ---- Payment receipts (NOT tax invoices): money a guest pays towards a room, by UPI (UTR) or cash, cumulative.
+     One record per guest/booking holds the agreed total and every payment; each payment can be printed as a receipt that
+     lists all payments so far and the balance still due. Standalone (walk-in) or filled from a stay / booking. Lives under the 'bills' page. */
+  var DESK_RECEIPT_URL = DESK_BILL_URL.replace('?id=', '?r=');
+  function newReceiptNo() {
+    var pre = DESK_BILL_PREFIX + '/R/' + fyOf(today()) + '/', n = Number(cfgGet('rcptMax ' + pre)) || 0;
+    db.all('receipts').forEach(function (r) { var s = String(r.no); if (s.indexOf(pre) === 0) n = Math.max(n, Number(s.slice(pre.length)) || 0); });
+    var x = String(n + 1); while (x.length < 4) x = '0' + x;
+    return pre + x;
+  }
+  function rMoney(v) { v = Math.round((Number(v) || 0) * 100) / 100; if (v < 0 || v > 1e8) fail('invalid_amount'); return v; }
+  function rPays(list) {
+    return (list || []).filter(function (p) { return p && Number(p.amount) > 0; }).map(function (p) {
+      var cash = /cash/i.test(String(p.method || ''));
+      return { date: isYmd(String(p.date || '').slice(0, 10)) ? String(p.date).slice(0, 10) : today(), method: cash ? 'Cash' : 'UPI',
+        ref: cash ? '' : text(p.ref, 40), amount: rMoney(p.amount), note: text(p.note, 60) };
+    });
+  }
+  function rGuest(g) { g = g || {}; return { title: text(g.title, 8), name: text(g.name, 80), phone: text(g.phone, 20), email: text(g.email, 80) }; }
+  function receiptData(r) { var d = {}; try { d = JSON.parse(r.data || '{}') || {}; } catch (e) { d = {}; } d.payments = d.payments || []; return d; }
+  function receiptPaid(d) { return rMoney((d.payments || []).reduce(function (s, p) { return s + Number(p.amount || 0); }, 0)); }
+  function receiptFull(r) {
+    var d = receiptData(r);
+    return { id: r.id, no: r.no, at: r.at, by: r.by, stay: r.stay || '', booking: r.booking || '',
+      room: (d.room && d.room.no) || r.room || '', roomType: (d.room && d.room.type) || '', guest: d.guest || { name: r.guest }, guests: d.guests || '',
+      agreed: Number(d.agreed || r.agreed || 0), dueBy: d.dueBy || '', checkin: d.checkin || '', checkout: d.checkout || '',
+      payments: d.payments, paid: receiptPaid(d), url: DESK_RECEIPT_URL + r.id };
+  }
+  function receiptDoc(r, n) {
+    var d = receiptData(r), pays = d.payments || [], idx = n == null ? pays.length - 1 : Math.max(0, Math.min(n, pays.length - 1));
+    return { id: r.id, no: r.no + (pays.length > 1 ? '-' + (idx + 1) : ''), date: (pays[idx] && pays[idx].date) || String(r.at).slice(0, 10),
+      guest: d.guest || { name: r.guest }, room: d.room || { no: r.room }, booking: r.booking || '', checkin: d.checkin || '', checkout: d.checkout || '',
+      guests: d.guests || '', agreed: Number(d.agreed || 0), dueBy: d.dueBy || '', payments: pays, thisPayment: idx, staff: r.by };
+  }
+  api.receipts = function (req) {
+    var me = auth(req); needArea(me, 'bills');
+    var list = db.all('receipts').filter(function (r) { return !r.removed; }).sort(function (a, b) { return String(a.at) < String(b.at) ? 1 : -1; }).slice(0, 80)
+      .map(function (r) { var d = receiptData(r); return { id: r.id, no: r.no, at: r.at, guest: r.guest, phone: r.phone, room: r.room, agreed: Number(d.agreed || r.agreed || 0), paid: receiptPaid(d), n: (d.payments || []).length }; });
+    return { receipts: list };
+  };
+  api.receipt = function (req) {
+    var me = auth(req); needArea(me, 'bills');
+    var r = find('receipts', 'id', String(req.id || '')); if (!r || r.removed) fail('not_found');
+    return { receipt: receiptFull(r) };
+  };
+  api.receiptSave = function (req) {
+    var me = auth(req); needArea(me, 'bills');
+    var r = req.id ? find('receipts', 'id', String(req.id)) : null;
+    var pre = {};
+    if (!r && req.stay) { var s = find('stays', 'id', String(req.stay)); if (s) { var rm = find('rooms', 'room', s.room) || {};
+      pre = { guest: { title: s.title || '', name: s.guest, phone: s.phone, email: s.email || '' }, room: { no: s.room, type: rm.type || '' }, guests: s.guests || '',
+        agreed: (Number(s.roomTotal || 0) + Number(s.extras || 0)) || (Number(s.rate || 0) * Number(s.nights || 0)), checkin: s.checkin, checkout: s.checkout, booking: s.booking || '' }; } }
+    else if (!r && req.booking) { var bk = find('bookings', 'id', String(req.booking)); if (bk) {
+      pre = { guest: { name: bk.guest, phone: bk.phone, email: bk.email || '' }, room: { no: text(bk.rooms, 20), type: bk.roomType || '' }, guests: bk.guests || '',
+        agreed: Number(bk.total || 0), checkin: bk.checkin, checkout: bk.checkout, booking: bk.id }; } }
+    var guest = rGuest(req.guest || pre.guest || {});
+    var room = { no: text(req.room != null ? req.room : (pre.room && pre.room.no), 20), type: text(req.roomType != null ? req.roomType : (pre.room && pre.room.type), 60) };
+    var payments = rPays(req.payments != null ? req.payments : (r ? receiptData(r).payments : []));
+    var d = { guest: guest, room: room, booking: text(req.booking || pre.booking, 40), guests: Number(req.guests || pre.guests || 0) || '',
+      checkin: isYmd(String(req.checkin || pre.checkin || '')) ? String(req.checkin || pre.checkin).slice(0, 10) : '',
+      checkout: isYmd(String(req.checkout || pre.checkout || '')) ? String(req.checkout || pre.checkout).slice(0, 10) : '',
+      agreed: rMoney(req.agreed != null ? req.agreed : pre.agreed), dueBy: isYmd(String(req.dueBy || '')) ? String(req.dueBy).slice(0, 10) : '', payments: payments };
+    var flat = { stay: text(req.stay || (r && r.stay), 40), booking: d.booking, room: room.no, guest: guest.name, phone: guest.phone, email: guest.email,
+      agreed: d.agreed, dueBy: d.dueBy, paid: receiptPaid(d), data: JSON.stringify(d), edited: stamp() + ' · ' + me.name };
+    if (r) db.set('receipts', r, flat);
+    else { flat.id = newBillId(); flat.no = newReceiptNo(); flat.at = stamp(); flat.by = me.name; flat.removed = ''; r = db.add('receipts', flat); }
+    return { receipt: receiptFull(r), view: DESK_RECEIPT_URL + r.id };
+  };
+  api.receiptDelete = function (req) {
+    var me = auth(req); needArea(me, 'bills');
+    var r = find('receipts', 'id', String(req.id || '')); if (!r) fail('not_found');
+    db.set('receipts', r, { removed: stamp() + ' · ' + me.name });
+    return { ok: true };
+  };
+  api.receiptView = function (req) { // public: opened from the QR / link on the receipt
+    var key = String(req.id || ''); if (!/^[A-Za-z0-9]{12,40}$/.test(key)) fail('no_receipt');
+    var r = find('receipts', 'id', key); if (!r && db.findOld) r = db.findOld('receipts', key); if (!r || r.removed) fail('no_receipt');
+    return { receipt: receiptDoc(r, req.n != null ? Number(req.n) : null) };
   };
 
   api.roomStatus = function (req) {
