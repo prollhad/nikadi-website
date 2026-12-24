@@ -1455,19 +1455,20 @@ header.top nav.main{flex:1 1 auto;justify-content:center;min-width:0;gap:18px;fo
 .since-n b{display:block;font-family:var(--display);font-weight:600;font-size:clamp(1.35rem,3.4vw,2.1rem);line-height:1.15;color:var(--gold-hi);white-space:nowrap}.since-n span{display:block;margin-top:5px;font-size:.88rem;color:#d6d9e4}
 .since>p{margin:16px 0 0;padding-top:14px;border-top:1px solid rgba(217,173,85,.22);font-size:.98rem}
 @media (max-width:420px){.since{padding:18px 16px}.since-n{gap:12px 16px}}
-/* one long line right under the header: Google score and guests since opening. Phones: it glides past like a ribbon */
+/* one long line right under the header: Google score and guests since opening. It glides past like a ribbon on every screen (stops under the mouse) */
 .hero{flex-direction:column}.hero>.wrap{width:100%}
 .trustline{position:relative;z-index:3;display:block;overflow:hidden;color:var(--ink);text-decoration:none;border-bottom:1px solid rgba(217,173,85,.38);background:linear-gradient(90deg,rgba(217,173,85,.04),rgba(217,173,85,.2) 50%,rgba(217,173,85,.04)),rgba(10,15,31,.72)}
 .trustline::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 40%,rgba(255,236,190,.22) 50%,transparent 60%);transform:translateX(-100%);animation:tlShine 7s ease-in-out 3.5s infinite;pointer-events:none}
 @keyframes tlShine{0%{transform:translateX(-100%)}30%,100%{transform:translateX(100%)}}
-.tl-in{display:flex;justify-content:center}.tl-one{display:flex;align-items:center;justify-content:center;gap:12px;padding:9px 20px;white-space:nowrap;font-size:.92rem;line-height:1.2}
-.tl-two{display:none}.tl-one .tl-g{width:20px;height:20px;flex:none}.tl-one .tl-n{font-family:var(--display);font-size:1.25rem;font-weight:600;line-height:1}.tl-one .stars{font-size:1rem}
+.tl-in{display:flex;width:max-content;animation:tlGlide 60s linear infinite}.trustline:hover .tl-in{animation-play-state:paused}
+.tl-one{display:flex;align-items:center;gap:12px;padding:9px 0;white-space:nowrap;font-size:.92rem;line-height:1.2}
+.tl-one .tl-g{width:20px;height:20px;flex:none}.tl-one .tl-n{font-family:var(--display);font-size:1.25rem;font-weight:600;line-height:1}.tl-one .stars{font-size:1rem}
 .tl-one .tl-t{color:#dfe2ec}.tl-one .tl-b b{color:var(--gold-hi);font-weight:700}.tl-one i{width:1px;height:18px;margin:0 10px;background:rgba(217,173,85,.55)}
-.trustline:hover .tl-t{color:#fff}
-@media (max-width:700px){.tl-in{justify-content:flex-start;width:max-content;animation:tlGlide 17s linear infinite}.trustline:active .tl-in{animation-play-state:paused}.tl-two{display:flex}
-.tl-one{gap:9px;padding:8px 0;font-size:.86rem}.tl-one::after{content:"✦";color:var(--gold);font-size:.7rem;margin:0 14px 0 9px}.tl-one i{margin:0 7px}.tl-one .tl-g{width:18px;height:18px}.tl-one .tl-n{font-size:1.1rem}.tl-one .stars{font-size:.92rem}}
+.tl-one::after{content:"✦";color:var(--gold);font-size:.75rem;margin:0 30px 0 18px}
+@media (max-width:700px){.tl-pc{display:none}.tl-in{animation-duration:17s}.trustline:hover .tl-in{animation-play-state:running}.trustline:active .tl-in{animation-play-state:paused}
+.tl-one{gap:9px;padding:8px 0;font-size:.86rem}.tl-one::after{font-size:.7rem;margin:0 14px 0 9px}.tl-one i{margin:0 7px}.tl-one .tl-g{width:18px;height:18px}.tl-one .tl-n{font-size:1.1rem}.tl-one .stars{font-size:.92rem}}
 @keyframes tlGlide{to{transform:translateX(-50%)}}
-@media (prefers-reduced-motion:reduce){.trustline::after{display:none}.tl-in{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.trustline::after{display:none}.tl-in{animation:none!important;width:auto;justify-content:center}.tl-two{display:none}.tl-one::after{content:none}}
 .ov-head{text-align:center;margin-inline:auto;max-width:640px}.ov-head .kicker{justify-content:center}
 .ov-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:8px}
 @media (max-width:1100px){.ov-g{grid-template-columns:repeat(3,minmax(0,1fr))}}
