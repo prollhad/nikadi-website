@@ -989,3 +989,5 @@ button,a,[role=button],.btn,.idc-slot{touch-action:manipulation;-webkit-user-sel
 .on-bar.on-paid{border-color:#5fbf86;background:rgba(95,191,134,.14)}.on-bar.on-paid b,.on-bar.on-paid i{color:#7fd6a2}
 .on-bar.on-cancel{border-color:var(--red);background:rgba(220,90,80,.12)}.on-bar.on-cancel b,.on-bar.on-cancel i{color:var(--red)}
 .pk{display:inline-block;margin:8px 0 0;padding:4px 12px;border-radius:999px;border:1px solid currentColor;font-size:.82rem;font-weight:600}.pk-full{color:#7fd6a2}.pk-half{color:var(--gold)}.pk-part{color:var(--red)}
+.disc-in{display:grid;gap:6px;margin-top:8px}.disc-in[hidden]{display:none}.same{display:grid;gap:10px}.same>b{display:block}.same-c{display:grid;gap:2px;border:1px solid var(--line);border-radius:12px;padding:12px;background:rgba(0,0,0,.18)}.same-c>b{display:inline}.same-c .st-pill{justify-self:start}
+#same .btn,.same .btn{width:100%}

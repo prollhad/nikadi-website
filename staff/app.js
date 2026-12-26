@@ -40,6 +40,7 @@
     room_booked: 'A room you chose is already booked or occupied on those dates. Check the calendar and pick a free room.',
     phone_required: 'Please enter the guest\'s phone number.', wa_window_closed: 'More than 24 hours since the guest last wrote, so WhatsApp does not allow a free message. Call the guest instead.', wa_send_failed: 'The WhatsApp message could not be sent. Try again.', message_required: 'Write a message first.', no_pdf: 'The bill PDF is not ready yet. Try again in a moment.', same_amount: 'That is already the amount.', wa_not_connected: 'WhatsApp is not connected.', bad_guests: 'Please check the number of guests.',
     pick_rooms: 'Choose which room numbers this booking gets.', advance_required: 'Enter the amount received. A booking is confirmed only after money is received.',
+    bad_discount: 'Please check the discount: a percentage up to 100, or an amount in rupees.', merge_money: 'Money is recorded on this booking, so it cannot simply vanish. Open the payment first, or cancel this booking and refund it.',
     ref_used: 'This payment number is already recorded for another guest. Please check the bank account. If one payment covers both bookings, tap the button again.', sold_out: 'No room of this type is free for all these nights.',
     ref_required: 'Enter the UPI or bank transaction reference number.', booking_closed: 'This booking is already closed.', not_cancelled: 'This booking is not cancelled.', close_kind: 'Choose who cancelled.', close_date: 'The date cannot be in the future, or before the booking was made.', not_confirmed_ns: 'This booking was never confirmed, so it cannot be a no-show.', stay_over: 'The booked dates are over, so this booking cannot be opened again. Make a new booking instead.', no_booking: 'Booking not found.',
     not_arrival_day: 'A booking can be marked as no-show only on or after its check-in date.',
@@ -536,6 +537,9 @@
   function waVia(v) { try { if (v != null) localStorage.setItem('nk-wa-via', v); return localStorage.getItem('nk-wa-via') || ''; } catch (e) { return v || ''; } }
   function waApp(url) { var q = String(url).split('?')[1] || '', ph = (String(url).match(/wa\.me\/(\d+)/) || [])[1]; return 'whatsapp://send?' + (ph ? 'phone=' + ph + (q ? '&' : '') : '') + q; }
   /* open a wa.me link: in the WhatsApp app on computers that use it, else as before */
+  /* open the guest's own chat after some work is done: the window is opened with the tap (phones block it later) and sent to the chat at the end */
+  function waWin() { return !onPhone() && waVia() === 'app' ? null : window.open('', '_blank'); }
+  function waChat(win, phone, text) { var u = phone ? waHref(phone, text) : 'https://wa.me/?text=' + encodeURIComponent(text); if (win && !win.closed) win.location.href = u; else if (onPhone()) location.href = u; else waOpen(u); }
   function waOpen(url) { if (!onPhone() && waVia() === 'app') location.href = waApp(url); else window.open(url, '_blank', 'noopener'); }
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('a[href^="https://wa.me/"]');
@@ -933,7 +937,7 @@
       if (!inHouse && s.undo) h += s.undo === 'ok' ? '<div class="undo-box"><b>Checked out by mistake?</b><span>If the guest is still staying, bring the room back.</span><button class="btn btn-line" id="b-undo" type="button">' + (rcp() ? 'Ask manager to reverse check-out' : 'Reverse check-out') + '</button></div>' : '';
     } else if (m) {
       h += '<div class="bill"><h3>Bill</h3>' +
-        '<div class="bl sum"><span class="t">Room · ' + s.nights + (s.nights > 1 ? ' nights' : ' night') + ' × ' + inr(s.rate) + '</span><span class="d">' + esc(s.rateNote || 'Agreed rate per night') + '</span><span class="a">' + inr(s.roomTotal) + '</span></div>' +
+        '<div class="bl sum"><span class="t">Room · ' + s.nights + (s.nights > 1 ? ' nights' : ' night') + ' × ' + inr(s.rate) + '</span><span class="d">' + esc(s.rateNote || 'Agreed rate per night') + '</span><span class="a">' + inr(s.roomTotal + (s.discount || 0)) + '</span></div>' + (s.discount ? '<div class="bl paid"><span class="t">' + esc(s.discText) + '</span><span class="a">− ' + inr(s.discount) + '</span></div>' : '') +
         s.charges.map(function (c) {
           return '<div class="bl tap' + (S.st.fine && c.item === S.st.fine.item ? ' fine' : '') + '" data-charge="' + esc(c.id) + '"><span class="t">' + esc(c.item) + ' × ' + c.qty + (isFree(c) ? freeTag(c.note && freeWhy(c.note)) : '') + '</span>' +
             '<span class="d">' + esc(tShort(c.at)) + ' · ' + esc(c.by) + (c.note ? ' · ' + esc(c.note) : '') + '</span><span class="a">' + (isFree(c) ? '₹0' : inr(c.total)) + '</span></div>';
@@ -945,7 +949,7 @@
         '<div class="bl due"><span class="t">' + (s.balance > 0 ? 'Balance due' : s.balance < 0 ? 'Refund due to guest' : 'Fully paid') + '</span><span class="a">' + inr(Math.abs(s.balance)) + '</span></div></div>' +
         '<p class="small">Tap an extra to change or remove it. Tap a payment to correct a mistake.' + (rcp() ? ' Changes to recorded money go to the manager for approval.' : '') + '</p>';
       h += '<div class="btns">' + (inHouse ? '<button class="btn btn-gold" id="b-add" type="button">Add item</button>' : '') +
-        '<button class="btn btn-line" id="b-pay" type="button">Take payment</button>' +
+        '<button class="btn btn-line" id="b-pay" type="button">Take payment</button>' + (inHouse || approver() ? '<button class="btn btn-line" id="b-disc" type="button">' + (s.discount ? 'Change discount' : 'Give discount') + '</button>' : '') +
         (can('bills') ? '<button class="btn btn-line" id="b-rcpt" type="button">Payment receipt</button>' : '') +
         (S.st.fine && (inHouse || approver()) ? '<button class="btn btn-danger" id="b-fine" type="button">Add fine ' + inr(S.st.fine.amount) + '</button>' : '') +
         (s.paid > 0 ? '<button class="btn btn-quiet" id="b-ref" type="button">' + (s.balance < 0 ? 'Refund ' + inr(-s.balance) : 'Refund money') + '</button>' : '') +
@@ -977,6 +981,7 @@
     if ((b = $('#b-bk', body))) b.onclick = function () { openBooking(s.booking); };
     if ((b = $('#b-ids', body))) b.onclick = function () { openIds(s); };
     if ((b = $('#b-kit', body))) b.onclick = function () { openKit(s, body); };
+    if ((b = $('#b-disc', body))) b.onclick = function () { openDiscount('stay', s, body); };
     if ((b = $('#b-pay', body))) b.onclick = function () { openPay(s, body); };
     if ((b = $('#b-rcpt', body))) b.onclick = function () { openReceipt({ stay: s.id }); };
     if ((b = $('#b-fine', body))) b.onclick = function () { openFine(s, body); };
@@ -1647,6 +1652,57 @@
   }
   function refSure(btn, ref) { return !!ref && (btn.dataset.refsure === ref || btn.dataset.refsure === 'paidIn'); } // the desk was warned that this payment number is used twice, and tapped again
 
+  /* ---------- Discount: % or ₹ off the room price (new / edit booking, check-in, edit stay, bill, and its own button) ---------- */
+  function discBox(o) {
+    o = o || {}; var k = o.discKind || '';
+    return '<div class="field disc"><span>Discount</span>' + seg('disc', ['No discount', '% off', '₹ off'], k === 'pct' ? '% off' : k === 'amt' ? '₹ off' : 'No discount') +
+      '<div class="disc-in"' + (k ? '' : ' hidden') + '><input class="input" id="x-disc" inputmode="decimal" maxlength="7" value="' + esc(k ? o.discVal : '') + '" aria-label="Discount"><small class="small" id="x-disc-h"></small></div></div>';
+  }
+  function discRead(root) {
+    var s = segVal(root, 'disc'), v = Number(String($('#x-disc', root).value).replace(/[^\d.]/g, '')) || 0;
+    return s === '% off' && v > 0 ? { discKind: 'pct', discVal: v } : s === '₹ off' && v > 0 ? { discKind: 'amt', discVal: Math.round(v) } : { discKind: '', discVal: 0 };
+  }
+  function discCut(d, gross) { return d.discKind === 'pct' ? Math.round(gross * Math.min(100, d.discVal) / 100) : d.discKind === 'amt' ? Math.min(d.discVal, gross) : 0; }
+  function discLine(d, gross) { var c = discCut(d, gross); return c ? '<br>' + (d.discKind === 'pct' ? 'Discount ' + d.discVal + '%' : 'Discount') + ': − ' + inr(c) + '<br>After discount: <b>' + inr(gross - c) + '</b>' : ''; }
+  function discWire(root, fn) {
+    var sg = $('[data-seg="disc"]', root), inp = $('#x-disc', root); if (!sg) return;
+    function show() { var s = segVal(root, 'disc'); $('.disc-in', root).hidden = s === 'No discount'; $('#x-disc-h', root).textContent = s === '% off' ? 'Percent off the room price of the whole stay' : 'Rupees off the total room price of the whole stay (all nights and rooms)'; fn && fn(); }
+    sg.addEventListener('click', function (e) { if (!e.target.closest('button')) return; setTimeout(function () { show(); if (segVal(root, 'disc') !== 'No discount') inp.focus(); }, 0); });
+    inp.addEventListener('input', function () { fn && fn(); }); show();
+  }
+  /* the button beside the price: only the discount, nothing else changes. t = 'booking' or 'stay' */
+  function openDiscount(t, o, parentBody) {
+    var body = openSheet('Discount · ' + (t === 'stay' ? 'Room ' + o.room : o.guest)), gross = (t === 'stay' ? Number(o.roomTotal) : Number(o.total)) + (o.discount || 0), ask = rcp() && (t === 'stay' || o.status === 'Confirmed');
+    body.innerHTML = '<div class="note"><b>' + esc(o.guest) + '</b>Room price ' + inr(gross) + ' for ' + o.nights + (o.nights > 1 ? ' nights' : ' night') + '</div>' + discBox(o.discKind ? o : { discKind: 'pct', discVal: '' }) + '<div class="calc" id="d-calc"></div>' +
+      (ask ? field('Reason (goes to the manager for approval)', '<input class="input" id="d-why" maxlength="200">') : '') + '<p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" id="go" type="button">Save discount</button>';
+    wireSegs(body);
+    discWire(body, function () { var d = discRead(body), c = discCut(d, gross); $('#d-calc', body).innerHTML = c ? inr(gross) + ' − ' + inr(c) + ' = <b>' + inr(gross - c) + '</b>' : 'Room price: <b>' + inr(gross) + '</b>'; });
+    $('#go', body).onclick = function () {
+      var d = discRead(body); if (t === 'stay') d.stay = o.id; else d.id = o.id; if (ask) d.reason = $('#d-why', body).value;
+      submit(this, $('#err', body), 'deskDiscount', d, function (r) { vibrate(); toast(d.discKind ? 'Discount saved' : 'Discount removed'); X.cal = null; X.bookings = null; closeSheet(); if (t === 'stay') drawStay(parentBody, r.stay); else drawBooking(parentBody, r.booking); refresh(); });
+    };
+  }
+  /* ---------- "Is this the same booking?" The server found the same guest and dates; nothing has been saved yet ---------- */
+  function sameCard(x) {
+    return '<div class="same-c"><b>' + esc(x.guest) + '</b> <span class="st-pill s-' + BSTAT[x.status] + '">' + esc(x.status) + '</span><span>' + esc(x.id) + ' · ' + esc(dShort(x.checkin)) + ' to ' + esc(dShort(x.checkout)) + ' · ' + (x.rooms.length ? 'Room ' + x.rooms.join(', ') : x.roomsNeeded + (x.roomsNeeded > 1 ? ' rooms' : ' room') + (x.roomType && x.roomType !== 'Any' ? ' · ' + esc(x.roomType) : '')) + '</span>' +
+      '<span>' + (x.phone ? esc(nkPhoneShow(x.phone)) + ' · ' : '') + inr(x.total) + (x.paid ? ' · paid ' + inr(x.paid) : ' · nothing paid') + '</span><span>Made ' + esc(tShort(x.created)) + ' by ' + esc(x.createdBy || x.source) + '</span></div>';
+  }
+  function sameAsk(body, list, o) { // o: {again: fn, dates: selector, what: text}
+    var box = $('#same', body); if (!box) { box = document.createElement('div'); box.id = 'same'; var g = $('#go', body); g.parentNode.insertBefore(box, g); }
+    var go = $('#go', body); go.hidden = true;
+    box.innerHTML = '<div class="note gold same"><b>' + (list[0].dates ? 'This booking already exists' : 'This guest already has a booking for some of these nights') + '</b>Nothing is saved yet. Is it the same booking?' + list.slice(0, 4).map(function (x) {
+        return sameCard(x) + '<button class="btn btn-gold" type="button" data-same="' + esc(x.id) + '">Yes, same booking: open ' + esc(x.id) + '</button>'; }).join('') +
+      '<button class="btn btn-line" type="button" data-new>' + (o.what || 'No, it is a new booking (another room)') + '</button><button class="btn btn-quiet" type="button" data-dates>Change the dates or details</button></div>';
+    box.onclick = function (e) {
+      var x = e.target.closest('button'); if (!x) return;
+      if (x.dataset.same) { var sid = x.dataset.same; toast('No new booking made'); closeSheet(); setTimeout(function () { openBooking(sid); }, 80); return; }
+      box.innerHTML = ''; go.hidden = false;
+      if ('new' in x.dataset) { o.again(go); return; }
+      var d = $(o.dates, body); if (d) { d.scrollIntoView({ block: 'center' }); d.focus(); }
+    };
+    vibrate(); box.scrollIntoView({ block: 'center' });
+  }
+
   /* free welcome kit: Morning kit (full kit) or Dental kit (for guests on a lower rate) */
   var KIT_OPTS = ['Morning kit', 'Dental kit', 'Choose later'];
   function kitField(cur) {
@@ -1691,7 +1747,7 @@
       '<div id="f-paid">' +
       field('Agreed rate per night (₹)', '<input class="input" id="f-rate" inputmode="numeric" value="' + r.rate + '">', true) +
       field('Rate note (negotiation)', '<input class="input" id="f-rnote" maxlength="160" placeholder="e.g. Agreed ₹4,000 instead of ₹5,000">') +
-      '<div class="calc" id="calc"></div>' +
+      discBox() + '<div class="calc" id="calc"></div>' +
       field('Paid now (₹)', '<input class="input" id="f-adv" inputmode="numeric" placeholder="0">') +
       '<div class="field"><span>Paid by</span>' + seg('method', S.st.methods, 'Cash') + '</div>' + refField('f-ref') + '</div>' +
       kitField() +
@@ -1699,8 +1755,9 @@
       '<p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" id="go" type="button">Check in</button>';
     function calc() {
       var n = nights($('#f-in', body).value, $('#f-out', body).value), rate = Number($('#f-rate', body).value.replace(/\D/g, '')) || 0;
-      $('#calc', body).innerHTML = n > 0 ? n + (n > 1 ? ' nights' : ' night') + ' × ' + inr(rate) + ' = <b>' + inr(n * rate) + '</b>' : 'Check-out must be after check-in';
+      $('#calc', body).innerHTML = n > 0 ? n + (n > 1 ? ' nights' : ' night') + ' × ' + inr(rate) + ' = <b>' + inr(n * rate) + '</b>' + discLine(discRead(body), n * rate) : 'Check-out must be after check-in';
     }
+    discWire(body, calc);
     ['#f-in', '#f-out', '#f-rate'].forEach(function (s) { $(s, body).addEventListener('input', calc); });
     wireSegs(body, function () { var fr = segVal(body, 'stype') === 'Free stay'; $('#f-freew', body).hidden = !fr; $('#f-paid', body).hidden = fr; }); wireSteppers(body, function () { compDraw(body, Number($('#f-guests', body).textContent)); }); calc(); compDraw(body, 2);
     var lastPh = '';
@@ -1739,13 +1796,16 @@
       if (free && !segVal(body, 'comp')) { $('#err', body).textContent = 'Pick whose guest this is.'; vibrate(); return; }
       var wok = waConsentVal(body, nkPhoneVal('f-phone', body));
       if (wok === undefined) { $('#err', body).textContent = 'Ask the guest: may we send WhatsApp messages (welcome, bill)? Tap Guest agreed or No.'; vibrate(); return; }
-      submit(this, $('#err', body), 'deskCheckIn', { waOk: !!wok, waOffers: !!wok && segVal(body, 'waoff') === 'Yes',
+      var dsc = discRead(body), btn = this, send = function (newOk) { submit(btn, $('#err', body), 'deskCheckIn', { newOk: newOk, discKind: free ? '' : dsc.discKind, discVal: free ? 0 : dsc.discVal, waOk: !!wok, waOffers: !!wok && segVal(body, 'waoff') === 'Yes',
         comp: free ? segVal(body, 'comp') : '', compRef: free ? $('#f-cref', body).value : '',
         room: r.room, guest: $('#f-guest', body).value, phone: nkPhoneVal('f-phone', body), guests: Number($('#f-guests', body).textContent), companions: compVal(body),
         checkin: $('#f-in', body).value, checkout: $('#f-out', body).value, rate: $('#f-rate', body).value.replace(/[^\d]/g, ''),
         rateNote: $('#f-rnote', body).value, advance: $('#f-adv', body).value.replace(/[^\d]/g, ''), method: segVal(body, 'method'), ref: $('#f-ref', body).value, notes: $('#f-notes', body).value,
         kit: kitVal(body), kitQty: kitVal(body) === 'Morning kit' ? 1 : Number($('#f-guests', body).textContent)
-      }, function (res) { vibrate(); toast(res.stay.guest + ' checked in to room ' + r.room); after(2); });
+      }, function (res) {
+        if (res.same) return sameAsk(body, res.same, { again: function () { send(true); }, dates: '#f-in', what: 'No, check in as a separate guest' });
+        vibrate(); toast(res.stay.guest + ' checked in to room ' + r.room); after(2); }); };
+      send(false);
     };
     setTimeout(function () { $('#f-guest', body).focus(); }, 50);
   }
@@ -1775,8 +1835,8 @@
       '<div class="btns"><button class="btn btn-quiet" type="button" id="x1">+1 night</button><button class="btn btn-quiet" type="button" id="x2">+2 nights</button></div>' +
       (s.comp ? field('Free stay reference', '<input class="input" id="f-cref" maxlength="120" value="' + esc(s.compRef || '') + '">') + '<input type="hidden" id="f-rate" value=""><input type="hidden" id="f-rnote" value="">' :
       field('Agreed rate per night (₹)', '<input class="input" id="f-rate" inputmode="numeric" value="' + s.rate + '">') +
-      field('Rate note', '<input class="input" id="f-rnote" maxlength="160" value="' + esc(s.rateNote || '') + '">')) +
-      (!s.comp && rcp() ? '<p class="small">Changing the rate needs a manager\'s approval. Write why below.</p>' + field('Reason for a rate change', '<input class="input" id="f-why" maxlength="200">') : '') +
+      field('Rate note', '<input class="input" id="f-rnote" maxlength="160" value="' + esc(s.rateNote || '') + '">') + discBox(s)) +
+      (!s.comp && rcp() ? '<p class="small">Changing the rate or the discount needs a manager\'s approval. Write why below.</p>' + field('Reason for the change', '<input class="input" id="f-why" maxlength="200">') : '') +
       '<div class="calc" id="calc"></div>' +
       field('Move to another room', '<select class="input" id="f-room"><option value="">Stay in room ' + s.room + '</option>' + free.map(function (r) { return '<option value="' + r.room + '">Room ' + r.room + ' · ' + esc(r.type) + '</option>'; }).join('') + '</select>') +
       '<div class="field" id="f-fromw" hidden><span>Room ' + s.room + ' after the move</span>' + seg('fromst', ['Needs cleaning', 'Back to ready'], 'Needs cleaning') + '<small class="small">Back to ready: the guest did not use it, nothing changes there.</small></div>' +
@@ -1784,8 +1844,9 @@
       '<p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" id="go" type="button">Save changes</button>';
     function calc() {
       var n = nights($('#f-in', body).value, $('#f-out', body).value), rate = Number($('#f-rate', body).value.replace(/\D/g, '')) || 0;
-      $('#calc', body).innerHTML = n > 0 ? (s.comp ? n + (n > 1 ? ' nights' : ' night') + ' · free stay' : n + (n > 1 ? ' nights' : ' night') + ' × ' + inr(rate) + ' = <b>' + inr(n * rate) + '</b>') : 'Check-out must be after check-in';
+      $('#calc', body).innerHTML = n > 0 ? (s.comp ? n + (n > 1 ? ' nights' : ' night') + ' · free stay' : n + (n > 1 ? ' nights' : ' night') + ' × ' + inr(rate) + ' = <b>' + inr(n * rate) + '</b>' + discLine(discRead(body), n * rate)) : 'Check-out must be after check-in';
     }
+    if (!s.comp) discWire(body, function () { calc(); });
     ['#f-in', '#f-out', '#f-rate'].forEach(function (x) { $(x, body).addEventListener('input', calc); });
     $('#x1', body).onclick = function () { $('#f-out', body).value = addDays($('#f-out', body).value, 1); calc(); };
     $('#x2', body).onclick = function () { $('#f-out', body).value = addDays($('#f-out', body).value, 2); calc(); };
@@ -1795,7 +1856,7 @@
     $('#go', body).onclick = function () {
       var d = { id: s.id, companions: compVal(body), guest: $('#f-guest', body).value, phone: nkPhoneVal('f-phone', body), guests: Number($('#f-guests', body).textContent),
         checkin: $('#f-in', body).value, checkout: $('#f-out', body).value, rate: $('#f-rate', body).value.replace(/[^\d]/g, ''), rateNote: $('#f-rnote', body).value, notes: $('#f-notes', body).value };
-      if (s.comp) { delete d.rate; delete d.rateNote; d.compRef = $('#f-cref', body).value; }
+      if (s.comp) { delete d.rate; delete d.rateNote; d.compRef = $('#f-cref', body).value; } else Object.assign(d, discRead(body));
       var wok2 = waConsentVal(body, d.phone); if (wok2 != null) { d.waOk = wok2; d.waOffers = wok2 && segVal(body, 'waoff') === 'Yes'; }
       if ($('#f-why', body)) d.reason = $('#f-why', body).value;
       if ($('#f-room', body).value) { d.room = Number($('#f-room', body).value); d.fromReady = segVal(body, 'fromst') === 'Back to ready'; }
@@ -1837,10 +1898,10 @@
       '<p class="err" id="err" role="alert"></p><div id="conf"></div>' +
       '<button class="btn btn-gold big-cta" id="go" type="button">Check out and make bill</button>' +
       '<p class="small">After check-out the room turns red until someone marks it as cleaned.</p>';
-    function bal() { var nn = Number($('#f-n', body).textContent); return nn * s.rate + s.extras - s.paid; }
+    function bal() { var nn = Number($('#f-n', body).textContent); return nn * s.rate - discCut(s, nn * s.rate) + s.extras - s.paid; }
     function sum() {
       var nn = Number($('#f-n', body).textContent), b = bal();
-      $('#sum', body).innerHTML = '<div class="bl"><span class="t">Room · ' + nn + ' × ' + inr(s.rate) + '</span><span class="a">' + inr(nn * s.rate) + '</span></div>' +
+      $('#sum', body).innerHTML = '<div class="bl"><span class="t">Room · ' + nn + ' × ' + inr(s.rate) + '</span><span class="a">' + inr(nn * s.rate) + '</span></div>' + (discCut(s, nn * s.rate) ? '<div class="bl paid"><span class="t">' + esc(s.discText) + '</span><span class="a">− ' + inr(discCut(s, nn * s.rate)) + '</span></div>' : '') +
         '<div class="bl"><span class="t">Extras</span><span class="a">' + inr(s.extras) + '</span></div><div class="bl paid"><span class="t">Paid</span><span class="a">− ' + inr(s.paid) + '</span></div>' +
         '<div class="bl due"><span class="t">' + (b > 0 ? 'Collect now' : b < 0 ? 'Refund to guest' : 'Fully paid') + '</span><span class="a">' + inr(Math.abs(b)) + '</span></div>';
       $('#conf', body).innerHTML = ''; var g = $('#go', body); if (g) g.hidden = false;
@@ -2588,7 +2649,7 @@
     var p = S.st.policy;
     return 'Hare Krishna ' + b.guest.split(' ')[0] + '! 🙏 Thank you for choosing us. We are delighted to confirm that your reservation at Nikadi Guest House, Mayapur is CONFIRMED.\n\n' +
       'Booking: ' + b.id + '\nRoom' + (b.rooms.length > 1 ? 's' : '') + ': ' + b.rooms.join(', ') + '\nCheck-in: ' + dLong(b.checkin) + ', from 11:00 AM\nCheck-out: ' + dLong(b.checkout) + ', by 9:00 AM\n' +
-      'Guests: ' + b.guests + (b.comp ? '\nYou are our guest: no charge for the room.\n\n' : '\n' + (b.split && b.split.length > 1 ? b.split.map(function (x) { return x.n + ' × ' + x.type + ': ' + nkInr(x.rate) + ' per room per night'; }).join('\n') : 'Rate: ' + nkInr(Math.round(b.rate)) + ' per room per night' + (b.rooms.length > 1 ? ' × ' + b.rooms.length + ' rooms' : '')) + '\nTotal' + (b.nights > 1 ? ' for ' + b.nights + ' nights' : '') + ': ' + nkInr(b.total) + (b.paidKind === 'full' ? '\nFull payment received: ' + nkInr(b.advancePaid) + '\nNothing more to pay at check-in.' : '\nAdvance received: ' + nkInr(b.advancePaid) + '\nBalance at check-in: ' + nkInr(Math.max(0, b.total - b.advancePaid + b.refunded))) + '\n\n' + (link ? '📄 Your booking confirmation with the advance receipt (view or save as PDF): ' + link + '\n\n' : '') +
+      'Guests: ' + b.guests + (b.comp ? '\nYou are our guest: no charge for the room.\n\n' : '\n' + (b.split && b.split.length > 1 ? b.split.map(function (x) { return x.n + ' × ' + x.type + ': ' + nkInr(x.rate) + ' per room per night'; }).join('\n') : 'Rate: ' + nkInr(Math.round(b.rate)) + ' per room per night' + (b.rooms.length > 1 ? ' × ' + b.rooms.length + ' rooms' : '')) + (b.discount ? '\n' + b.discText + ': −' + nkInr(b.discount) : '') + '\nTotal' + (b.nights > 1 ? ' for ' + b.nights + ' nights' : '') + ': ' + nkInr(b.total) + (b.paidKind === 'full' ? '\nFull payment received: ' + nkInr(b.advancePaid) + '\nNothing more to pay at check-in.' : '\nAdvance received: ' + nkInr(b.advancePaid) + '\nBalance at check-in: ' + nkInr(Math.max(0, b.total - b.advancePaid + b.refunded))) + '\n\n' + (link ? '📄 Your booking confirmation with the advance receipt (view or save as PDF): ' + link + '\n\n' : '') +
       'Cancellation policy: ' + p.text + '\n\n') +
       'Reception is on the first floor: enter at the left corner of the building, by the picture of Sri Chaitanya Mahaprabhu, and take the stairs up. We are opposite ISKCON Gate No. 4.\n\nOur entire team eagerly awaits your arrival. Should you require anything before then, we are only a message away. Wishing you a serene journey and a truly blessed stay. 🙏\nTeam Nikadi · +91 75011 01137';
   }
@@ -2600,27 +2661,26 @@
     function note(t) { var n = $('#k-cmsg', body); if (n) { n.textContent = t || ''; n.hidden = !t; } }
     var job = api('deskConfirmation', { id: b.id }).then(function (r) {
       C = r; if (b.phone) wa.href = 'https://wa.me/' + nkPhoneTel(b.phone).slice(1) + '?text=' + encodeURIComponent(waText(b, r.url));
-      if (!phone) return r;
-      return NikadiBillPdf.make(r.confirmation, { base: '', onePage: true, title: 'Booking confirmation', name: 'Nikadi-Booking-confirmation-' + b.id + '.pdf', html: function (o) { return NikadiBill.confirmHTML(r.confirmation, o); } }).then(function (p) { pdf = p; return r; });
+      return r;
     });
+    function mkPdf() { return NikadiBillPdf.make(C.confirmation, { base: '', onePage: true, title: 'Booking confirmation', name: 'Nikadi-Booking-confirmation-' + b.id + '.pdf', html: function (o) { return NikadiBill.confirmHTML(C.confirmation, o); } }).then(function (p) { pdf = p; }); }
     job.catch(function () {});
     view.onclick = function () {
       if (demo) { job.then(function () { var w = window.open('', '_blank'); if (w) { w.document.open(); w.document.write(NikadiBill.confirmHTML(C.confirmation, { toolbar: true, logo: '../img/brand/logo.png' })); w.document.close(); } }); return; }
       if (C) { window.open(C.url, '_blank', 'noopener'); return; }
       var w = window.open('', '_blank'); job.then(function () { w.location = C.url; }, function (e) { if (C && w) { w.location = C.url; return; } if (w) w.close(); toast(errText(e)); });
     };
-    wa.onclick = function (e) {
-      if (!C) { e.preventDefault(); note('Preparing the confirmation…'); job.then(function () { note('Ready. Tap “Send WhatsApp confirmation” again.'); }, function (x) { note(C ? 'Ready. Tap “Send WhatsApp confirmation” again.' : errText(x)); }); return; }
-      if (!phone) { note('WhatsApp opens with the message and a link to the PDF.'); return; } // the link opens the guest's chat
-      if (!pdf) { e.preventDefault(); note('Making the PDF…'); job.then(function () { note('The PDF is ready. Tap “Send WhatsApp confirmation” again.'); }, function () { phone = false; note('The PDF could not be made on this phone. Tap again to send the message with a link to it.'); }); return; }
-      e.preventDefault();
-      var text = waText(b, C.url);
-      try { if (navigator.clipboard) navigator.clipboard.writeText(text).catch(function () {}); } catch (x) {}
-      NikadiBillPdf.share(pdf, text).then(function (ok) {
-        if (ok === true) note('PDF shared. If WhatsApp did not add the message, paste it: it is copied.');
-        else if (ok === false) { phone = false; note('This phone can’t share the file directly. Tap “Send WhatsApp confirmation” again: the message opens with a link to the PDF.'); }
-      });
-    };
+    /* the guest's own chat opens with the message ready, also when they never wrote to us (owner, 26 Dec 2026). A shared FILE makes WhatsApp ask
+       "send to…", which is no use for a new number, so the PDF goes as a link; the file has its own button. */
+    var lab = wa.textContent; wa.textContent = 'Getting the message ready…';
+    job.then(function () { wa.textContent = lab; }, function () { wa.textContent = lab; });
+    wa.onclick = function (e) { if (!C) { e.preventDefault(); note('One moment: the message is being prepared.'); return; } note('WhatsApp opens ' + nkPhoneShow(b.phone) + ' with the message ready. The guest does not have to write first: just tap send.'); };
+    if (!b.phone) wa.onclick = function (e) { e.preventDefault(); note('No phone number on this booking. Add it with “Edit dates or rooms”.'); };
+    var pf = $('#k-cfile', body);
+    if (pf) { pf.hidden = !phone; pf.onclick = function () {
+      busy(pf, true);
+      (pdf ? Promise.resolve() : job.then(mkPdf)).then(function () { busy(pf, false); return NikadiBillPdf.share(pdf, waText(b, C.url)); }).then(function (ok) { if (ok === false) NikadiBillPdf.download(pdf); }, function (e2) { busy(pf, false); toast(errText(e2)); });
+    }; }
   }
   function drawBooking(body, b) {
     var t = S.st.today, open = b.status === 'Pending' || b.status === 'Confirmed';
@@ -2629,25 +2689,29 @@
       '<dl class="facts"><div><dt>Check-in</dt><dd>' + esc(dLong(b.checkin)) + '</dd></div><div><dt>Check-out</dt><dd>' + esc(dLong(b.checkout)) + '</dd></div>' +
       '<div><dt>Guests · nights</dt><dd>' + b.guests + ' · ' + b.nights + '</dd></div><div><dt>Rooms</dt><dd>' + (b.rooms.length ? 'Room ' + b.rooms.join(', ') : b.roomsNeeded + ' needed · ' + esc(b.roomType)) + '</dd></div>' +
       '<div><dt>Phone</dt><dd>' + (b.phone ? '<a href="tel:' + esc(nkPhoneTel(b.phone)) + '">' + esc(nkPhoneShow(b.phone)) + '</a>' : '—') + '</dd></div><div><dt>Source</dt><dd>' + esc(b.source) + (b.email ? '<small class="muted"> · ' + esc(b.email) + '</small>' : '') + '</dd></div></dl>' +
+      (b.merged ? '<p class="small">Same booking, joined: ' + esc(b.merged.split(',').join(', ')) + '. Those numbers now open this booking.</p>' : '') +
+      (b.same && open && mgr() ? '<div class="note gold same"><b>Is this the same booking twice?</b>' + (b.same[0].dates && b.same[0].samePhone ? 'Same phone number and same dates.' : b.same[0].samePhone ? 'Same phone number, dates that overlap.' : 'Same name and same dates.') +
+        b.same.slice(0, 4).map(function (x) { return sameCard(x) + '<button class="btn btn-gold" type="button" data-merge="' + esc(x.id) + '">Yes, same: keep only ' + esc(x.id) + '</button><button class="btn btn-quiet" type="button" data-look="' + esc(x.id) + '">Open ' + esc(x.id) + '</button>'; }).join('') + '<button class="btn btn-line" type="button" id="k-notsame">No, these are separate bookings</button></div>' : '') +
       (b.cancelAsk ? '<div class="note bad"><b>The guest asked to cancel · ' + esc(tShort(b.cancelAsk)) + '</b>' + (b.cancelWhy ? esc(b.cancelWhy) + '<br>' : '') + (b.said ? 'The guest also says they have paid: check the account first. ' : '') + 'Policy, counted from that day: ' + (b.refundable > 0 ? 'refund ' + inr(b.refundable) : 'no refund') + '.<br><button class="btn btn-quiet" id="k-keep" type="button">Guest wants to keep the booking</button></div>' : '') +
       (b.said ? '<div class="note gold said"><b>Guest says: ' + (b.said.full ? 'full payment' : '50% advance') + ' ' + inr(b.said.amount) + ' · check the account</b>' + esc(b.said.method) + ' reference <b class="said-ref">' + esc(b.said.ref) + '</b> · ' + esc(tShort(b.said.at)) + '<br>Look for this payment in the bank or UPI app first. If it is there, tap “Money received: confirm”. To refuse, tap “Cancel booking”.' + (b.said.used ? '<br><span class="said-bad">Careful: this number is already recorded for ' + esc(b.said.used) + '.</span>' : '') + '</div>' : '') +
       (b.notes ? '<div class="note"><b>Notes</b>' + esc(b.notes) + '</div>' : '') +
       (b.comp ? '<div class="note comp-note"><b>Free stay · ' + esc(b.comp) + '</b>' + (b.compRef ? esc(b.compRef) : 'No charge') + ' · no advance, nothing to pay</div><div hidden>' : '') +
       '<div class="bill"><h3>Money</h3>' +
       (b.split && b.split.length > 1 ? b.split.map(function (x) { return '<div class="bl"><span class="t">' + x.n + ' × ' + esc(x.type) + '</span><span class="d">' + inr(x.rate) + ' per room per night</span><span class="a">' + inr(x.n * x.rate * b.nights) + '</span></div>'; }).join('') +
-        '<div class="bl sum"><span class="t">' + b.nights + (b.nights > 1 ? ' nights' : ' night') + ' × ' + Math.max(b.rooms.length, b.roomsNeeded) + ' rooms</span><span class="d">Each room type at its own rate' + (b.rateNote ? ' · ' + esc(b.rateNote) : '') + '</span><span class="a">' + inr(b.total) + '</span></div>' : 
-      '<div class="bl sum"><span class="t">' + b.nights + (b.nights > 1 ? ' nights' : ' night') + ' × ' + Math.max(b.rooms.length, b.roomsNeeded) + (Math.max(b.rooms.length, b.roomsNeeded) > 1 ? ' rooms' : ' room') + ' × ' + inr(b.rate) + '</span><span class="d">Rate per room per night' + (b.rateNote ? ' · ' + esc(b.rateNote) : '') + '</span><span class="a">' + inr(b.total) + '</span></div>') +
+        '<div class="bl sum"><span class="t">' + b.nights + (b.nights > 1 ? ' nights' : ' night') + ' × ' + Math.max(b.rooms.length, b.roomsNeeded) + ' rooms</span><span class="d">Each room type at its own rate' + (b.rateNote ? ' · ' + esc(b.rateNote) : '') + '</span><span class="a">' + inr(b.total + (b.discount || 0)) + '</span></div>' : 
+      '<div class="bl sum"><span class="t">' + b.nights + (b.nights > 1 ? ' nights' : ' night') + ' × ' + Math.max(b.rooms.length, b.roomsNeeded) + (Math.max(b.rooms.length, b.roomsNeeded) > 1 ? ' rooms' : ' room') + ' × ' + inr(b.rate) + '</span><span class="d">Rate per room per night' + (b.rateNote ? ' · ' + esc(b.rateNote) : '') + '</span><span class="a">' + inr(b.total + (b.discount || 0)) + '</span></div>') +
+      (b.discount ? '<div class="bl paid"><span class="t">' + esc(b.discText) + '</span><span class="a">− ' + inr(b.discount) + '</span></div><div class="bl sum"><span class="t">Total after discount</span><span class="a">' + inr(b.total) + '</span></div>' : '') +
       '<div class="bl' + (open && mgr() ? ' tap' : '') + '" id="k-adv"><span class="t">' + (b.advanceSet ? 'Advance agreed' : 'Advance needed (50%)') + '</span><span class="d">' + (open && mgr() ? 'Tap to change the advance for this guest' : '') + '</span><span class="a">' + inr(b.advanceDue) + '</span></div>' +
       b.payments.map(function (p) { return '<div class="bl tap ' + (p.amount < 0 ? 'refund' : 'paid') + '" data-pay="' + esc(p.id) + '"><span class="t">' + (p.amount < 0 ? 'Refunded · ' : 'Received · ') + esc(p.method) + '</span><span class="d">' + esc(tShort(p.at)) + ' · ' + esc(p.by) + (p.ref ? ' · Ref ' + esc(p.ref) : '') + '</span><span class="a">' + (p.amount < 0 ? '+ ' + inr(-p.amount) : '− ' + inr(p.amount)) + '</span></div>'; }).join('') +
       (b.status === 'Pending' ? '<div class="bl due"><span class="t">Not confirmed yet</span><span class="a">' + inr(b.advanceDue) + ' to receive</span></div>'
         : b.status === 'Confirmed' ? '<div class="bl due"><span class="t">Balance at check-in</span><span class="a">' + inr(bal) + '</span></div>' : '') + '</div>' + (b.comp ? '</div>' : '') +
       (b.closeNote ? '<div class="note"><b>' + esc(b.status) + (b.closedBy ? ' · ' + esc(b.closedBy) : '') + '</b>' + esc(b.closeNote) + '</div>' : '') +
       (b.confirmedBy ? '<p class="small">Confirmed by ' + esc(b.confirmedBy) + ' · ' + esc(tShort(b.confirmedAt)) + '. Created ' + esc(tShort(b.created)) + ' by ' + esc(b.createdBy) + '.</p>' : '<p class="small">Created ' + esc(tShort(b.created)) + ' by ' + esc(b.createdBy) + '.</p>');
-    if (b.status === 'Pending') h += '<div class="btns"><button class="btn btn-gold wide big-cta" id="k-conf" type="button">' + (b.comp ? 'Reserve rooms: confirm' : 'Money received: confirm') + '</button>' + (!b.comp && b.phone ? '<button class="btn btn-line" id="k-wadv" type="button">WhatsApp: ask for the advance</button>' : '') + '<button class="btn btn-quiet" id="k-edit" type="button">Edit</button><button class="btn btn-danger" id="k-cancel" type="button">Cancel booking</button></div>';
+    if (b.status === 'Pending') h += '<div class="btns"><button class="btn btn-gold wide big-cta" id="k-conf" type="button">' + (b.comp ? 'Reserve rooms: confirm' : 'Money received: confirm') + '</button>' + (!b.comp && b.phone ? '<button class="btn btn-line" id="k-wadv" type="button">WhatsApp: ask for the advance</button>' : '') + (b.comp || !mgr() ? '' : '<button class="btn btn-quiet" id="k-disc" type="button">' + (b.discount ? 'Change discount' : 'Give discount') + '</button>') + '<button class="btn btn-quiet" id="k-edit" type="button">Edit</button><button class="btn btn-danger" id="k-cancel" type="button">Cancel booking</button></div>';
     if (b.status === 'Confirmed') {
       h += '<div class="btns">' + (b.checkin <= t ? '<button class="btn btn-gold wide big-cta" id="k-in" type="button">Guest arrived: check in</button>' : '') +
-        '<a class="btn btn-line" style="text-align:center" id="k-wa" target="_blank" rel="noopener" href="' + (b.phone ? 'https://wa.me/' + esc(nkPhoneTel(b.phone).slice(1)) + '?text=' + encodeURIComponent(waText(b)) : '#') + '">Send WhatsApp confirmation</a>' + (conf ? '<button class="btn btn-line" id="k-cview" type="button">View / print confirmation</button>' : '') + (conf ? '<p class="small wide" id="k-cmsg" hidden></p>' : '') +
-        (b.comp ? '' : '<button class="btn btn-quiet" id="k-pay" type="button">Add payment</button>') + '<button class="btn btn-quiet" id="k-edit" type="button">Edit dates or rooms</button>' +
+        '<a class="btn btn-line" style="text-align:center" id="k-wa" target="_blank" rel="noopener" href="' + (b.phone ? 'https://wa.me/' + esc(nkPhoneTel(b.phone).slice(1)) + '?text=' + encodeURIComponent(waText(b)) : '#') + '">Send WhatsApp confirmation</a>' + (conf ? '<button class="btn btn-line" id="k-cview" type="button">View / print confirmation</button><button class="btn btn-quiet" id="k-cfile" type="button" hidden>Share the PDF file (choose the chat)</button>' : '') + (conf ? '<p class="small wide" id="k-cmsg" hidden></p>' : '') +
+        (b.comp ? '' : '<button class="btn btn-quiet" id="k-pay" type="button">Add payment</button>' + (mgr() ? '<button class="btn btn-quiet" id="k-disc" type="button">' + (b.discount ? 'Change discount' : 'Give discount') + '</button>' : '')) + '<button class="btn btn-quiet" id="k-edit" type="button">Edit dates or rooms</button>' +
         (b.advancePaid - b.refunded > 0 ? '<button class="btn btn-quiet" id="k-ref" type="button">Refund part of advance</button>' : '') +
         '<button class="btn btn-danger" id="k-cancel" type="button">Cancel booking</button>' + (b.checkin <= t ? '<button class="btn btn-danger" id="k-ns" type="button">Guest did not come</button>' : '') + '</div>';
     }
@@ -2674,6 +2738,13 @@
     body.innerHTML = h;
     var q = function (sel) { return $(sel, body); };
     if (conf && q('#k-cview')) wireConfirmation(b, body);
+    $$('[data-merge]', body).forEach(function (x) { x.onclick = function () {
+      if (!x.dataset.sure) { x.dataset.sure = 1; x.textContent = 'Tap again: ' + b.id + ' vanishes, ' + x.dataset.merge + ' stays'; return; }
+      busy(x, true); api('deskBookingMerge', { id: b.id, into: x.dataset.merge }).then(function (r) { vibrate(); toast('One booking now: ' + r.booking.id); X.cal = null; X.bookings = null; drawBooking(body, r.booking); refresh(); if (S.tab === 'calendar' || S.tab === 'bookings') loadExtra(); }, function (e) { busy(x, false); toast(errText(e)); });
+    }; });
+    $$('[data-look]', body).forEach(function (x) { x.onclick = function () { openBooking(x.dataset.look); }; });
+    if (q('#k-notsame')) q('#k-notsame').onclick = function () { var x = this; busy(x, true); api('deskBookingNotSame', { id: b.id }).then(function (r) { toast('Kept as separate bookings'); X.bookings = null; drawBooking(body, r.booking); }, function (e) { busy(x, false); toast(errText(e)); }); };
+    if (q('#k-disc')) q('#k-disc').onclick = function () { openDiscount('booking', b, body); };
     if (q('#k-keep')) q('#k-keep').onclick = function () { var x = this; busy(x, true); api('deskBookingKeep', { id: b.id }).then(function (r) { toast('The booking stays'); drawBooking(body, r.booking); refresh(); }, function (e) { busy(x, false); toast(errText(e)); }); };
     if (q('#k-conf')) q('#k-conf').onclick = function () { openConfirm(b, body); };
     if (q('#k-wadv')) q('#k-wadv').onclick = function () { WK.open = b.id; openWaSend('enq'); };
@@ -2723,10 +2794,10 @@
       '<div id="b-freew"' + (pre.comp ? '' : ' hidden') + '><div class="field"><span>Whose guest <i>*</i></span>' + seg('bcomp', S.st.compHosts || [], pre.comp || '') + '</div>' +
       field('Reference', '<input class="input" id="b-cref" maxlength="120" value="' + esc(pre.compRef || '') + '" placeholder="e.g. Sent by Prahlad for the festival, temple guest…">') +
       '<p class="small">No charge and no advance: confirming just reserves the room in their name. At check-in it becomes a free stay; water, kits and other items are still counted from stock.</p></div>' +
-      '<div id="b-paidw"' + (pre.comp ? ' hidden' : '') + '><div id="b-ratew">' + field('Rate per room per night (₹)', '<input class="input" id="b-rate" inputmode="numeric" value="' + (Math.round(pre.rate || 0) || (pre.roomPick && roomOf(pre.roomPick) ? roomOf(pre.roomPick).rate : 5000)) + '">', true) + '</div><div id="b-trates"></div><div id="b-rnote">' + (pre.rateNote ? '<p class="small">' + esc(pre.rateNote) + '</p>' : '') + '</div></div>' +
+      '<div id="b-paidw"' + (pre.comp ? ' hidden' : '') + '><div id="b-ratew">' + field('Rate per room per night (₹)', '<input class="input" id="b-rate" inputmode="numeric" value="' + (Math.round(pre.rate || 0) || (pre.roomPick && roomOf(pre.roomPick) ? roomOf(pre.roomPick).rate : 5000)) + '">', true) + '</div><div id="b-trates"></div><div id="b-rnote">' + (pre.rateNote ? '<p class="small">' + esc(pre.rateNote) + '</p>' : '') + '</div>' + discBox(pre) + '</div>' +
       (isNew ? '<div class="field"><span>Booked by</span>' + seg('src', ['Phone', 'WhatsApp', 'Walk-in', 'Website', 'Other'], 'Phone') + '</div>' : '') +
       field('Notes', '<textarea class="input" id="b-notes" rows="2" maxlength="400" placeholder="Arrival time, requests, negotiation…">' + esc(pre.notes || '') + '</textarea>') +
-      (rcp() && pre.status === 'Confirmed' ? '<p class="small">Changing the rate of a confirmed booking needs a manager\'s approval.</p>' + field('Reason for a rate change', '<input class="input" id="b-why" maxlength="200">') : '') +
+      (rcp() && pre.status === 'Confirmed' ? '<p class="small">Changing the rate or discount of a confirmed booking needs a manager\'s approval.</p>' + field('Reason for the change', '<input class="input" id="b-why" maxlength="200">') : '') +
       '<div class="calc" id="b-calc"></div><div id="b-fest"></div><p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" id="go" type="button">' + (isNew ? 'Save booking (pending)' : 'Save changes') + '</button>';
     var bFree = function () { return segVal(body, 'bstype') === 'Free stay'; };
     wireSegs(body, function () { $('#b-freew', body).hidden = !bFree(); $('#b-paidw', body).hidden = bFree(); calc(); });
@@ -2858,8 +2929,9 @@
       var bf = $('#b-fest', body); if (bf) bf.innerHTML = festStay($('#b-in', body).value, $('#b-out', body).value) && !bFree() ? FEST_TELL : '';
       drawRates();
       var mm = multi(), rate = Number($('#b-rate', body).value.replace(/\D/g, '')) || 0, tot = mm ? n * mm.reduce(function (a, x) { return a + x[0] * (tr[x[1]] || 0); }, 0) : n * rn * rate;
+      var dsc = discRead(body), net = tot - discCut(dsc, tot); /* the 50% is taken after the discount */
       $('#b-hint', body).textContent = g > 3 ? g + ' guests need at least ' + Math.ceil(g / 3) + ' rooms (maximum 3 per room).' : '';
-      $('#b-calc', body).innerHTML = n > 0 && bFree() ? n + (n > 1 ? ' nights' : ' night') + ' × ' + rn + (rn > 1 ? ' rooms' : ' room') + ' · <b>free stay</b>, no advance' : n > 0 && rowsMode() && !mm && !bFree() ? '<b>Tap + to add a room</b>' : n > 0 && mm ? mm.map(function (x) { return x[0] + ' × ' + esc(x[1]) + ' × ' + inr(tr[x[1]] || 0); }).join('<br>+ ') + '<br>× ' + n + (n > 1 ? ' nights' : ' night') + ' = <b>' + inr(tot) + '</b><br>Advance to confirm (50%): <b>' + inr(Math.ceil(tot / 2)) + '</b>' : n > 0 ? n + (n > 1 ? ' nights' : ' night') + ' × ' + rn + (rn > 1 ? ' rooms' : ' room') + ' × ' + inr(rate) + ' = <b>' + inr(tot) + '</b><br>Advance to confirm (50%): <b>' + inr(Math.ceil(tot / 2)) + '</b>' : 'Check-out must be after check-in';
+      $('#b-calc', body).innerHTML = n > 0 && bFree() ? n + (n > 1 ? ' nights' : ' night') + ' × ' + rn + (rn > 1 ? ' rooms' : ' room') + ' · <b>free stay</b>, no advance' : n > 0 && rowsMode() && !mm && !bFree() ? '<b>Tap + to add a room</b>' : n > 0 && mm ? mm.map(function (x) { return x[0] + ' × ' + esc(x[1]) + ' × ' + inr(tr[x[1]] || 0); }).join('<br>+ ') + '<br>× ' + n + (n > 1 ? ' nights' : ' night') + ' = <b>' + inr(tot) + '</b>' + discLine(dsc, tot) + '<br>Advance to confirm (50%): <b>' + inr(Math.ceil(net / 2)) + '</b>' : n > 0 ? n + (n > 1 ? ' nights' : ' night') + ' × ' + rn + (rn > 1 ? ' rooms' : ' room') + ' × ' + inr(rate) + ' = <b>' + inr(tot) + '</b>' + discLine(dsc, tot) + '<br>Advance to confirm (50%): <b>' + inr(Math.ceil(net / 2)) + '</b>' : 'Check-out must be after check-in';
     }
     function drawPick() {
       var pk = $('#b-pick', body); if (!pk) return;
@@ -2879,6 +2951,7 @@
     if ($('#b-type', body)) $('#b-type', body).addEventListener('change', function () { mixSig = ''; calc(); });
     $('#b-guests', body).addEventListener('change', function () { fitGuests(); calc(); requote(); });
     $$('[data-seg="bstype"] button', body).forEach(function (x) { x.addEventListener('click', function () { setTimeout(function () { syncRows(); calc(); }, 0); }); });
+    discWire(body, function () { calc(); });
     drawSplit(); calc(); drawPick(); if (isNew || split || isPick()) requote();
     $('#go', body).onclick = function () {
       var d = { guest: $('#b-guest', body).value, phone: nkPhoneVal('b-phone', body), email: $('#b-email', body).value, checkin: $('#b-in', body).value, checkout: $('#b-out', body).value,
@@ -2889,7 +2962,7 @@
       if (wok3 === undefined) { $('#err', body).textContent = 'Ask the guest: may we message them on WhatsApp about the booking, updates, the bill and a review? Tap Guest agreed or No.'; vibrate(); return; }
       if (isNew && wok3 === false) { $('#err', body).textContent = 'The guest has to agree to WhatsApp messages (booking, updates, bill, review) before we can take the booking. On WhatsApp: they reply YES.'; vibrate(); return; }
       if (wok3 != null) d.waOk = wok3;
-      if (bFree()) delete d.rate;
+      if (bFree()) delete d.rate; else Object.assign(d, discRead(body));
       if ($('#b-rooms', body)) d.roomsNeeded = $('#b-rooms', body).value.replace(/\D/g, '');
       if ($('#b-type', body)) { var mx = mixNow(), sm2 = split ? curMix() : null; d.roomType = mx ? mixText(mx) : sm2 && sm2.length ? (RATE_KEY[sm2[0][1]] || sm2[0][1]) : $('#b-type', body).value; if (split) d.roomsNeeded = roomsN(); }
       if (rowsMode()) {
@@ -2906,13 +2979,15 @@
       if ($('#b-why', body)) d.reason = $('#b-why', body).value;
       if (isNew) { d.source = segVal(body, 'src'); if (pre.roomPick) d.notes = (d.notes ? d.notes + ' · ' : '') + 'Asked for room ' + pre.roomPick; }
       else d.id = pre.id;
-      submit(this, $('#err', body), isNew ? 'deskBookingCreate' : 'deskBookingUpdate', d, function (r) {
+      var btn = this; send(false);
+      function send(newOk) { if (isNew) d.newOk = newOk; submit(btn, $('#err', body), isNew ? 'deskBookingCreate' : 'deskBookingUpdate', d, function (r) {
+        if (r.same) return sameAsk(body, r.same, { again: function () { send(true); }, dates: '#b-in' });
         X.cal = null; X.bookings = null;
         toast(isNew ? 'Booking saved as pending' : 'Booking updated');
         closeSheet();
         if (parentBody) drawBooking(parentBody, r.booking); else setTimeout(function () { openBooking(r.booking.id); }, 60);
         if (S.tab === 'calendar' || S.tab === 'bookings') loadExtra();
-      });
+      }); }
     };
   }
 
@@ -2954,7 +3029,7 @@
       var ks = ROOM_TYPES.filter(function (k) { return c[k]; }); if (ks.length < 2) return null;
       return ks.map(function (k) { return { n: c[k], type: k, rate: (cq.rates && cq.rates[k]) || cq.byType[k] }; });
     }
-    function total() { var sp = cSplit(); return sp ? b.nights * sp.reduce(function (a, x) { return a + x.n * x.rate; }, 0) : b.nights * Math.max(picked.length, 1) * (Number($('#c-rate', body).value.replace(/\D/g, '')) || 0); }
+    function total() { var sp = cSplit(), gr = sp ? b.nights * sp.reduce(function (a, x) { return a + x.n * x.rate; }, 0) : b.nights * Math.max(picked.length, 1) * (Number($('#c-rate', body).value.replace(/\D/g, '')) || 0); return gr - discCut(b, gr); }
     function drawCSplit() {
       var sp = cSplit(), box = $('#c-split', body); $('#c-ratew', body).hidden = !!sp;
       box.innerHTML = sp ? '<div class="note"><b>Each room type at its own rate</b>' + sp.map(function (x) { return x.n + ' × ' + esc(x.type) + ' · ' + inr(x.rate) + ' per room per night'; }).join('<br>') +
@@ -3327,16 +3402,16 @@
         /* room */
         er.className = '';
         er.innerHTML = field('Rate per night (₹, incl. GST)', '<input class="input" id="e-rate" inputmode="numeric" value="' + esc(st.rate) + '">') +
-          field('Discount name on the bill (optional)', '<input class="input" id="e-note" maxlength="60" value="' + esc(/^Booking /.test(st.rateNote || '') ? '' : st.rateNote || '') + '" placeholder="e.g. Festival offer, Repeat guest">') +
+          field('Discount name on the bill (optional)', '<input class="input" id="e-note" maxlength="60" value="' + esc(/^Booking /.test(st.rateNote || '') ? '' : st.rateNote || '') + '" placeholder="e.g. Festival offer, Repeat guest">') + discBox(st) +
           '<div class="field"><span>Check-in</span><div class="input ro">' + esc(dShort(st.checkin)) + '</div></div>' +
           field('Check-out date', '<input class="input" id="e-out" type="date" value="' + esc(st.checkout) + '" min="' + esc(st.checkin) + '">') +
           '<div class="field"><span>Guests</span>' + stepper('e-g', st.guests, 1, 20) + '</div>' +
-          '<p class="small">Now: ' + st.nights + ' night' + (st.nights > 1 ? 's' : '') + ' × ' + inr(st.rate) + ' = ' + inr(st.roomTotal) + '. The usual price stays on the bill and the difference shows as a discount.</p>' +
+          '<p class="small">Now: ' + st.nights + ' night' + (st.nights > 1 ? 's' : '') + ' × ' + inr(st.rate) + (st.discount ? ' − ' + inr(st.discount) + ' discount' : '') + ' = ' + inr(st.roomTotal) + '. The usual price stays on the bill and the difference shows as a discount.</p>' +
           '<p class="err" id="e-rerr" role="alert"></p><button class="btn btn-gold" type="button" id="e-rsave">Save room changes</button>';
-        wireSegs(er); wireSteppers(er);
+        wireSegs(er); wireSteppers(er); discWire(er);
         $('#e-rsave', er).onclick = function () {
           var x = this; busy(x, true); $('#e-rerr', er).textContent = '';
-          api('deskUpdateStay', { id: st.id, rate: $('#e-rate', er).value.replace(/\D/g, ''), rateNote: $('#e-note', er).value.trim(), checkout: $('#e-out', er).value, guests: Number($('#e-g', er).textContent) })
+          api('deskUpdateStay', { id: st.id, discKind: discRead(er).discKind, discVal: discRead(er).discVal, rate: $('#e-rate', er).value.replace(/\D/g, ''), rateNote: $('#e-note', er).value.trim(), checkout: $('#e-out', er).value, guests: Number($('#e-g', er).textContent) })
             .then(function () { return refresh(b, 'Room changes saved. Bill, sales and member points are updated.'); }, function (e) { busy(x, false); $('#e-rerr', er).textContent = errText(e); });
         };
         /* items: quantity, free or paid, and the total the guest actually paid */
@@ -3440,7 +3515,7 @@
         '<p class="ok-note" id="bmsg"' + (msg ? '' : ' hidden') + '>' + esc(msg || '') + '</p>' +
         '<p class="small">Message starts: “Dear ' + esc(NikadiBill.greetName(d.guest)) + ',”' + (b.edited ? ' · Last changed ' + esc(b.edited) : '') + '</p>' +
         (A ? '<button class="btn btn-line edit-cta" type="button" id="bedit">✎ Edit this bill: rate, nights, items, payments</button>' : '') +
-        '<div class="btn-col"><button class="btn btn-gold" type="button" id="bw">' + ICON_SHARE + ' Send PDF on WhatsApp</button>' +
+        '<div class="btn-col"><button class="btn btn-gold" type="button" id="bw">' + ICON_SHARE + ' Send bill on WhatsApp</button>' +
         '<div class="btn-row"><button class="btn btn-line" type="button" id="bd">' + ICON_DL + ' Download PDF</button><button class="btn btn-line" type="button" id="bp">🖨 Print bill</button></div>' +
         '<button class="btn btn-quiet" type="button" id="bv">View bill online</button></div>' +
         (A ? '<div class="sec-h"><h2>Email</h2></div><div class="btn-row">' +
@@ -3476,30 +3551,25 @@
       };
       $('#bw', body).onclick = function () {
         if (!ph) { toast('No phone number for this guest'); return; }
-        var x = this, text = NikadiBill.billWhatsApp(billData(b), { link: true });
+        var x = this, text = NikadiBill.billWhatsApp(billData(b), { link: true }); var win = waWin();
         busy(x, true); note('');
         makePdf(b).then(function (r) {
           if (demo) throw { message: 'wa_not_connected' };
           return api('deskBillWhatsApp', { id: b.stay, pdf: r.base64(), agreed: x.dataset.agreed === '1' });
         }).then(function (res) {
+          if (win) { win.close(); win = null; }
           busy(x, false); x.textContent = 'Sent on WhatsApp ✓';
           note('The PDF bill was sent to ' + nkPhoneShow(res.sentTo) + ' from the guest house WhatsApp number. It also shows in the WhatsApp Business app.');
         }, function (e) {
           busy(x, false);
           var why = (e && e.message) || e;
+          if (win && (why === 'wa_no_consent' || ['wa_not_connected', 'wa_template_pending', 'wa_send_failed', 'wa_paused'].indexOf(why) < 0)) { win.close(); win = null; }
           if (why === 'wa_no_consent') { x.dataset.agreed = '1'; x.textContent = 'Guest agreed to WhatsApp? Tap again to send'; note('This guest was not asked about WhatsApp messages at check-in. Ask them; if they agree, tap the button again.'); return; }
           if (['wa_not_connected', 'wa_template_pending', 'wa_send_failed', 'wa_paused'].indexOf(why) < 0) { toast(errText(e)); return; }
           // fallback: share from this phone (the message carries the online bill link too)
           try { if (navigator.clipboard) navigator.clipboard.writeText(text).catch(function () {}); } catch (e2) {}
-          NikadiBillPdf.share(pdf, text).then(function (ok) {
-            var pre = why === 'wa_template_pending' ? 'The guest has not written to us in the last 24 hours and the WhatsApp bill message is still waiting for Meta approval, so it could not go automatically. ' : '';
-            if (ok === true) note(pre + 'Shared from this phone. If WhatsApp did not add the message, paste it: it is copied.');
-            else if (ok === false) {
-              NikadiBillPdf.download(pdf);
-              waOpen(waHref(ph, text));
-              note(pre + 'WhatsApp is open with the message and a link to the bill. The PDF is also downloaded if you want to attach it (📎).');
-            }
-          });
+          var pre = why === 'wa_template_pending' ? 'The guest has not written to us in the last 24 hours and the WhatsApp bill message is still waiting for Meta approval, so it could not go automatically. ' : '';
+          waChat(win, ph, text); win = null; note(pre + 'WhatsApp is open at ' + nkPhoneShow(ph) + ' with the message and a link to the bill. The guest does not have to write first: just tap send.');
         });
       };
       function sched(what, x) {
@@ -3652,6 +3722,7 @@
     function out(what, btn) {
       if (!validate()) return;
       busy(btn, true); note('');
+      var win = what === 'wa' ? waWin() : null; // opened with the tap, so the phone does not block it
       api('deskReceiptSave', payload()).then(function (r) {
         busy(btn, false); fill(r.receipt); RCPT.list = null;
         var d = rcptDoc(recOf(), sel);
@@ -3659,18 +3730,11 @@
         if (what === 'print') { if (demo) { var wp = window.open('', '_blank'); if (wp) { wp.document.open(); wp.document.write(NikadiBill.receiptHTML(d, { logo: '../img/brand/logo.png' })); wp.document.close(); setTimeout(function () { try { wp.focus(); wp.print(); } catch (e) {} }, 700); } } else { var wp2 = window.open(D.url + '&n=' + sel + '&print=1', '_blank'); if (!wp2) toast('Allow pop-ups to print'); } return; }
         if (what === 'pdf') { var x = btn; busy(x, true); NikadiBillPdf.make(d, { base: '', title: 'Payment receipt', name: 'Nikadi-Payment-receipt-' + String(d.no).replace(/[^A-Za-z0-9-]+/g, '-') + '.pdf', html: function (o) { return NikadiBill.receiptHTML(d, o); } }).then(function (rr) { busy(x, false); NikadiBillPdf.download(rr); }, function (e) { busy(x, false); toast(errText(e)); }); return; }
         if (what === 'wa') {
-          var x2 = btn, text = NikadiBill.receiptWhatsApp(d, { link: true }); busy(x2, true);
-          try { if (navigator.clipboard) navigator.clipboard.writeText(text).catch(function () {}); } catch (e) {}
-          NikadiBillPdf.make(d, { base: '', title: 'Payment receipt', name: 'Nikadi-Payment-receipt-' + String(d.no).replace(/[^A-Za-z0-9-]+/g, '-') + '.pdf', html: function (o) { return NikadiBill.receiptHTML(d, o); } }).then(function (rr) {
-            busy(x2, false);
-            NikadiBillPdf.share(rr, text).then(function (ok) {
-              if (ok === true) note('Shared from this phone. If WhatsApp did not add the message, paste it — it is copied.');
-              else if (ok === false) { NikadiBillPdf.download(rr); if (D.guest.phone) waOpen(waHref(D.guest.phone, text)); note('WhatsApp is open with the message and the receipt link. The PDF is also downloaded if you want to attach it (📎).'); }
-            });
-          }, function (e) { busy(x2, false); toast(errText(e)); });
+          waChat(win, D.guest.phone, NikadiBill.receiptWhatsApp(d, { link: true })); win = null;
+          note(D.guest.phone ? 'WhatsApp is open at ' + nkPhoneShow(D.guest.phone) + ' with the receipt. The guest does not have to write first: just tap send.' : 'No phone number on this receipt: choose the chat in WhatsApp.');
           return;
         }
-      }, function (e) { busy(btn, false); $('#r-err', body).textContent = errText(e); });
+      }, function (e) { if (win) win.close(); busy(btn, false); $('#r-err', body).textContent = errText(e); });
     }
     /* load */
     body.innerHTML = '<div class="loading">Loading…</div>';
@@ -3889,7 +3953,7 @@
       ['Check-in', 'Tap a green room → Check in a guest: name, phone, guests (+ other names), dates, rate, advance paid, free kit (Morning / Dental). Free stays: Stay = Free stay → whose guest + reference.'],
       ['ID copies', 'Room → ID copies → photo of each ID (front / back). They are cropped and saved to the stay; print 3 people per A4.'],
       ['Payments', 'Room → Take payment (cash / UPI / card / bank). For UPI or bank write the transaction number.'],
-      ['Check-out', 'Room → Check out: nights, bill details (email, company, GSTIN) → the bill is made. It goes to the guest by email and WhatsApp 12 hours later, or press "Send PDF on WhatsApp" now.'],
+      ['Check-out', 'Room → Check out: nights, bill details (email, company, GSTIN) → the bill is made. It goes to the guest by email and WhatsApp 12 hours later, or press "Send bill on WhatsApp" now.'],
       ['Bookings', 'Bookings → new / pending / confirmed. Confirm only after the advance is paid; on the day the booking shows on the room in gold.'],
       ['Registration cards', 'Send the guest the “Registration form” message. When they fill it on the website, the card appears in More → Registration cards (gold “New”), linked to their booking. They send their ID photo on WhatsApp. Open it, check it, and tap Mark as checked.'],
       ['Done (check-out folder)', 'In Ready messages → Check-out, bill & review, each guest has a Done button. Send the messages you want, tap Done, then Confirm: the guest leaves the list and the waiting number goes down. Cancel keeps them. Mark all as done clears the whole folder (also with Confirm).'],

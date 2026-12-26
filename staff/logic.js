@@ -122,13 +122,13 @@ var DESK_SCHEMA = {
     ['checkin', 'Check-in date', 'd'], ['checkout', 'Check-out date', 'd'], ['nights', 'Nights', 'n'], ['rate', 'Agreed rate per night (₹)', 'n'],
     ['rateNote', 'Rate note'], ['status', 'Status'], ['roomTotal', 'Room total (₹)', 'n'], ['extras', 'Extras (₹)', 'n'], ['paid', 'Paid (₹)', 'n'],
     ['balance', 'Balance (₹)', 'n'], ['notes', 'Notes'], ['inBy', 'Checked in by'], ['inAt', 'Checked in at', 't'], ['outBy', 'Checked out by'], ['outAt', 'Checked out at', 't'],
-    ['booking', 'Booking ID'], ['email', 'Email'], ['gstin', 'Guest GSTIN', 's'], ['company', 'Company / billing name'], ['bill', 'Bill no.'], ['title', 'Title (Mr./Ms./Mrs./Dr.)'], ['address', 'Guest address'], ['companions', 'Other guests in the room'], ['comp', 'Free stay: guest of'], ['compRef', 'Free stay: reference'], ['waOk', 'WhatsApp messages OK (guest agreed)'], ['waOffers', 'WhatsApp offers OK (guest agreed)']] },
+    ['booking', 'Booking ID'], ['email', 'Email'], ['gstin', 'Guest GSTIN', 's'], ['company', 'Company / billing name'], ['bill', 'Bill no.'], ['title', 'Title (Mr./Ms./Mrs./Dr.)'], ['address', 'Guest address'], ['companions', 'Other guests in the room'], ['comp', 'Free stay: guest of'], ['compRef', 'Free stay: reference'], ['waOk', 'WhatsApp messages OK (guest agreed)'], ['waOffers', 'WhatsApp offers OK (guest agreed)'], ['discKind', 'Discount type'], ['discVal', 'Discount value', 'n'], ['discount', 'Discount (₹)', 'n']] },
   bookings: { sheet: 'Bookings', cols: [['id', 'Booking ID'], ['status', 'Status'], ['source', 'Source'], ['guest', 'Guest name'], ['phone', 'Phone', 's'], ['email', 'Email'],
     ['guests', 'Guests', 'n'], ['roomsNeeded', 'Rooms needed', 'n'], ['roomType', 'Room preference'], ['rooms', 'Room numbers', 's'], ['checkin', 'Check-in date', 'd'],
     ['checkout', 'Check-out date', 'd'], ['nights', 'Nights', 'n'], ['rate', 'Rate per room per night (₹)', 'n'], ['rates', 'Rate by room type (₹)'], ['total', 'Total (₹)', 'n'],
     ['advanceDue', 'Advance required, 50% (₹)', 'n'], ['advancePaid', 'Advance paid (₹)', 'n'], ['refunded', 'Refunded (₹)', 'n'], ['notes', 'Notes'],
     ['created', 'Created', 't'], ['createdBy', 'Created by'], ['confirmedBy', 'Confirmed by'], ['confirmedAt', 'Confirmed at', 't'],
-    ['closedBy', 'Closed by'], ['closedAt', 'Closed at', 't'], ['closeNote', 'Cancellation / closing note'], ['advanceSet', 'Advance agreed (₹, blank = 50%)', 'n'], ['comp', 'Free stay (whose guest)'], ['compRef', 'Free stay reference'], ['waOk', 'WhatsApp messages OK (guest agreed)'], ['rateNote', 'Rate note'], ['billSolo', 'Separate bill for this room'], ['closeKind', 'Why it was closed'], ['closeWhy', 'Closing reason'], ['closeEdited', 'Closing last changed', 't'], ['closeLog', 'Cancellation history'], ['payRef', 'Payment reported by the guest: reference', 's'], ['payAmt', 'Payment reported (₹)', 'n'], ['payHow', 'Payment reported: method'], ['payAt', 'Payment reported at', 't'], ['payFull', 'Guest chose to pay in full'], ['cancelAsk', 'Guest asked to cancel at', 't'], ['cancelWhy', 'Guest cancel reason']] },
+    ['closedBy', 'Closed by'], ['closedAt', 'Closed at', 't'], ['closeNote', 'Cancellation / closing note'], ['advanceSet', 'Advance agreed (₹, blank = 50%)', 'n'], ['comp', 'Free stay (whose guest)'], ['compRef', 'Free stay reference'], ['waOk', 'WhatsApp messages OK (guest agreed)'], ['rateNote', 'Rate note'], ['billSolo', 'Separate bill for this room'], ['closeKind', 'Why it was closed'], ['closeWhy', 'Closing reason'], ['closeEdited', 'Closing last changed', 't'], ['closeLog', 'Cancellation history'], ['payRef', 'Payment reported by the guest: reference', 's'], ['payAmt', 'Payment reported (₹)', 'n'], ['payHow', 'Payment reported: method'], ['payAt', 'Payment reported at', 't'], ['payFull', 'Guest chose to pay in full'], ['cancelAsk', 'Guest asked to cancel at', 't'], ['cancelWhy', 'Guest cancel reason'], ['discKind', 'Discount type'], ['discVal', 'Discount value', 'n'], ['discount', 'Discount (₹)', 'n'], ['merged', 'Same booking as (old numbers)'], ['notSame', 'Checked: not the same as']] },
   charges: { sheet: 'Room charges', cols: [['id', 'ID'], ['at', 'Date', 't'], ['stay', 'Stay ID'], ['room', 'Room', 'n'], ['item', 'Item'], ['qty', 'Qty', 'n'],
     ['price', 'Unit price (₹)', 'n'], ['total', 'Total (₹)', 'n'], ['free', 'Free'], ['note', 'Note'], ['by', 'Added by'], ['removed', 'Removed'], ['from', 'Bedding taken from (clean store / reuse)']] },
   payments: { sheet: 'Payments', cols: [['id', 'ID'], ['at', 'Date', 't'], ['stay', 'Stay ID'], ['room', 'Room', 'n'], ['amount', 'Amount (₹)', 'n'],
@@ -298,15 +298,26 @@ function deskCore(db, hooks) {
   }
   function clashFail(roomNo, c) { var e = new Error('room_booked'); e.detail = { room: roomNo, guest: c.guest, from: c.from, to: c.to }; throw e; }
   function bookingPays(bid) { return db.all('payments').filter(function (p) { return p.booking === bid && !p.stay && p.method !== FROM_ADV && !p.voided; }); }
+  /* ---- Discount (owner, 26 Dec 2026): a percentage or an amount in rupees, off the room price of the whole stay ---- */
+  function discOf(x, gross) { var v = Number(x.discVal) || 0; if (x.comp || !(v > 0) || !(gross > 0)) return 0; return x.discKind === 'pct' ? Math.round(gross * Math.min(v, 100) / 100) : x.discKind === 'amt' ? Math.min(Math.round(v), gross) : 0; }
+  function discText(x) { return x.discKind === 'pct' ? 'Discount (' + Number(x.discVal) + '%)' : 'Special discount'; }
+  function discIn(req, cur) { // {discKind, discVal} typed by the desk, or what was there
+    if (req.discKind == null) return { discKind: cur && cur.discKind || '', discVal: Number(cur && cur.discVal) || 0 };
+    var k = String(req.discKind), v = k ? money(req.discVal) : 0;
+    if (['', 'pct', 'amt'].indexOf(k) < 0 || isNaN(v) || v < 0 || (k === 'pct' && v > 100)) fail('bad_discount');
+    return v > 0 ? { discKind: k, discVal: v } : { discKind: '', discVal: 0 };
+  }
+  function discSame(a, b) { return String(a.discKind || '') === String(b.discKind || '') && (Number(a.discVal) || 0) === (Number(b.discVal) || 0); }
+  function discSay(d) { return d.discKind === 'pct' ? d.discVal + '%' : d.discKind === 'amt' ? '₹' + d.discVal : 'no discount'; }
   function recomputeBooking(b) {
     var nights = nightsBetween(b.checkin, b.checkout), rooms = Math.max(1, Number(b.roomsNeeded || 1));
     var sp = splitOf(b), perNight = sp ? sp.reduce(function (a, x) { return a + x.n * x.rate; }, 0) : rooms * Number(b.rate || 0);
-    var total = b.comp ? 0 : nights * perNight;
+    var gross = b.comp ? 0 : nights * perNight, disc = discOf(b, gross), total = gross - disc;
     if (sp) db.set('bookings', b, { rate: Math.round(perNight / sp.reduce(function (a, x) { return a + x.n; }, 0) * 100) / 100 }); // the average, for lists; the total uses each type's own rate
     var pays = bookingPays(b.id);
     var paid = pays.filter(function (p) { return Number(p.amount) > 0; }).reduce(function (a, p) { return a + Number(p.amount); }, 0);
     var refunded = -pays.filter(function (p) { return Number(p.amount) < 0; }).reduce(function (a, p) { return a + Number(p.amount); }, 0);
-    db.set('bookings', b, { nights: nights, total: total, advanceDue: b.comp ? 0 : Number(b.advanceSet) > 0 ? Number(b.advanceSet) : Math.ceil(total * DESK_POLICY.advancePct / 100), advancePaid: paid, refunded: refunded });
+    db.set('bookings', b, { nights: nights, total: total, discount: disc, advanceDue: b.comp ? 0 : Number(b.advanceSet) > 0 ? Number(b.advanceSet) : Math.ceil(total * DESK_POLICY.advancePct / 100), advancePaid: paid, refunded: refunded });
   }
   function daysBefore(b) { return Math.round(dayNum(b.checkin) - dayNum(today())); }
   /* festival-month booking whose advance falls under the no-refund rule (advance recorded on or after festFrom) */
@@ -344,7 +355,8 @@ function deskCore(db, hooks) {
       if (stmtFor(b) && stmtKey(b)) v.stmtUrl = DESK_STMT_URL + stmtKey(b);
       v.stmt = stmtFor(b);
       v.closeKind = closeKindOf(b); v.closeWhy = b.closeWhy || ''; v.closeLog = String(b.closeLog || '').split(' ¦ ').filter(Boolean); v.wasConfirmed = !!b.confirmedAt; v.canReopen = (b.status === 'Cancelled' || b.status === 'No-show') && String(b.checkout) > today();
-      v.split = splitOf(b); v.rates = ratesOf(b);
+      v.split = splitOf(b); v.rates = ratesOf(b); v.discKind = b.discKind || ''; v.discVal = Number(b.discVal) || 0; v.discount = Number(b.discount) || 0; v.discText = v.discount ? discText(b) : '';
+      v.merged = b.merged || ''; if (b.status === 'Pending' || b.status === 'Confirmed') { var sm = sameAs(b, b.id, String(b.notSame || '')); if (sm.length) v.same = sm; }
       if (b.cancelAsk && (b.status === 'Pending' || b.status === 'Confirmed')) { v.cancelAsk = b.cancelAsk; v.cancelWhy = b.cancelWhy || ''; }
       if (b.payRef && b.status === 'Pending') v.said = { ref: b.payRef, amount: Number(b.payAmt || 0), method: b.payHow || 'UPI', at: b.payAt, full: b.payFull === 'Yes', used: refUsed(b.payRef, b.id) };
       v.refundable = policyRefundOf(b); v.fest = deskFestDate(b.checkin, b.checkout); v.festNoRefund = festNoRefund(b); v.festOld = v.fest && !v.festNoRefund && b.status === 'Confirmed';
@@ -362,7 +374,7 @@ function deskCore(db, hooks) {
     Staff: ['rooms', 'guest', 'inroom', 'calendar', 'housekeeping', 'add', 'stock', 'laundry'],
     Laundry: ['laundry'] };
   var AREA_OF = {}; // actions that belong to one page: refused when the role does not have that page
-  [['checkin', 'checkIn checkOut undoCheckin undoCheckout bookingCheckIn'], ['bookings', 'bookings booking confirmation bookingCreate bookingUpdate bookingConfirm bookingAdvance bookingPay bookingCancel bookingKeep bookingNoShow bookingRefund bookingCloseEdit bookingReopen'],
+  [['checkin', 'checkIn checkOut undoCheckin undoCheckout bookingCheckIn'], ['bookings', 'bookings booking confirmation bookingCreate bookingUpdate bookingConfirm bookingAdvance bookingPay bookingCancel bookingKeep bookingMerge bookingNotSame bookingNoShow bookingRefund bookingCloseEdit bookingReopen'],
    ['calendar', 'calendar'], ['bills', 'bills bill billSolo billPdf billSchedule billSend billWhatsApp receipts receipt receiptForStay receiptSave receiptDelete'], ['whatsapp', 'waToSend waHandDone waKit waEnquiry waKitDone waKitSent waSeen waOut waSend waChats waChat waPhoto waDone waMark'],
    ['regs', 'registrations'], ['idcopy', 'idStays idList idGet idSave idRemove'], ['expenses', 'expenses expenseSave expenseRemove expenseGst expensePhoto'], ['commission', 'commissions commissionSave commissionRemove'],
    ['reports', 'report caReport'], ['housekeeping', 'housekeeping serviceDone serviceUndo'], ['add', 'charge'], ['stock', 'stock'],
@@ -511,8 +523,9 @@ function deskCore(db, hooks) {
     var extras = chargesOf(s.id).reduce(function (a, c) { return a + (c.free === 'Yes' ? 0 : Number(c.total || 0)); }, 0);
     var paid = paymentsOf(s.id).reduce(function (a, p) { return a + Number(p.amount || 0); }, 0);
     var roomTotal = s.comp ? 0 : Number(s.nights || 0) * Number(s.rate || 0);
+    var disc = discOf(s, roomTotal); roomTotal -= disc;
     if (s.comp) extras = 0;
-    db.set('stays', s, { roomTotal: roomTotal, extras: extras, paid: paid, balance: roomTotal + extras - paid });
+    db.set('stays', s, { discount: disc, roomTotal: roomTotal, extras: extras, paid: paid, balance: roomTotal + extras - paid });
     archiveMark(s.id);
   }
 
@@ -557,6 +570,7 @@ function deskCore(db, hooks) {
     if (mem) v.member = { name: mem.name, tier: mem.tier, tierKey: mem.tierKey, discount: mem.discount, onsite: mem.onsite, email: mgr ? mem.email || '' : '' };
     if (mgr) {
       v.phone = s.phone; v.rate = s.rate; v.rateNote = s.rateNote; v.notes = s.notes; v.email = s.email || ''; v.companions = companionsOut(s.companions); v.gstin = s.gstin || ''; v.company = s.company || ''; v.bill = s.bill || ''; v.title = s.title || '';
+      v.discKind = s.discKind || ''; v.discVal = Number(s.discVal) || 0; v.discount = Number(s.discount) || 0; v.discText = v.discount ? discText(s) : '';
       v.roomTotal = s.roomTotal; v.extras = s.extras; v.paid = s.paid; v.balance = s.balance;
       v.payments = paymentsOf(s.id).map(function (p) { return { id: p.id, at: p.at, amount: p.amount, method: p.method, note: p.note, by: p.by, ref: p.ref }; }).reverse();
       v.booking = s.booking;
@@ -632,6 +646,7 @@ function deskCore(db, hooks) {
       var label = mem && Number(mem.discount) === pct && !custom ? mem.tier + ' member discount (' + pct + '%)' : custom ? note + ' (' + pct + '%)' : 'Discount (' + pct + '%)';
       discounts.push({ label: label, note: 'On room tariff of ₹' + (usual * nights).toLocaleString('en-IN'), amount: (usual - rate) * nights });
     }
+    if (Number(s.discount) > 0) discounts.push({ label: discText(s), note: 'On the room price of ₹' + (rate * nights).toLocaleString('en-IN'), amount: Number(s.discount) });
     var items = [], byKey = {};
     chargesOf(s.id).forEach(function (c) {
       if (c.free === 'Yes' || !(Number(c.total) > 0)) return; // free things (like the 2 waters) are not printed
@@ -1032,7 +1047,7 @@ function deskCore(db, hooks) {
   /* a cancellation invoice exists for a no-show, and for a cancelled booking that had an advance */
   function stmtFor(b) { return b.status === 'No-show' || (b.status === 'Cancelled' && Number(b.advancePaid || 0) > 0); }
   function stmtData(b) {
-    return { no: b.id, date: today(), closed: String(b.closedAt || '').slice(0, 10), guest: { name: b.guest, phone: b.phone ? '+91 ' + String(waPhone(b.phone)).slice(-10) : '', email: b.email || '' },
+    return { discount: Number(b.discount || 0), discText: discText(b), no: b.id, date: today(), closed: String(b.closedAt || '').slice(0, 10), guest: { name: b.guest, phone: b.phone ? '+91 ' + String(waPhone(b.phone)).slice(-10) : '', email: b.email || '' },
       checkin: b.checkin, checkout: b.checkout, nights: Number(b.nights), rooms: roomList(b.rooms), roomType: b.roomType, guests: Number(b.guests), rate: Number(b.rate || 0), total: Number(b.total || 0),
       paid: Number(b.advancePaid || 0), refunded: Number(b.refunded || 0), policy: DESK_POLICY.text, status: b.status, kind: b.status === 'No-show' ? 'noshow' : b.closeKind || '', roomsNeeded: Number(b.roomsNeeded || 0), split: splitOf(b), fest: festNoRefund(b), freeDays: DESK_POLICY.freeCancelDays,
       daysBefore: b.closedAt ? Math.round(dayNum(b.checkin) - dayNum(String(b.cancelAsk && b.closeKind === 'guest' ? b.cancelAsk : b.closedAt).slice(0, 10))) : '',
@@ -1044,7 +1059,7 @@ function deskCore(db, hooks) {
   function confData(b) {
     var sp = splitOf(b), types = bookingTypes(b);
     if (!sp) sp = kindsOf(types).map(function (k) { return { type: k, n: types.filter(function (t) { return t === k; }).length, rate: Number(b.rate || 0) }; });
-    return { no: b.id, confirmed: String(b.confirmedAt || b.created || today()).slice(0, 10), guest: { name: b.guest }, checkin: b.checkin, checkout: b.checkout, nights: Number(b.nights), guests: Number(b.guests),
+    return { discount: Number(b.discount || 0), discText: discText(b), no: b.id, confirmed: String(b.confirmedAt || b.created || today()).slice(0, 10), guest: { name: b.guest }, checkin: b.checkin, checkout: b.checkout, nights: Number(b.nights), guests: Number(b.guests),
       rooms: roomList(b.rooms), split: sp, total: Number(b.total || 0), fest: festNoRefund(b),
       payments: bookingPays(b.id).map(function (p) { return { date: String(p.at).slice(0, 10), method: p.method, ref: p.ref || '', amount: Number(p.amount) }; }).sort(function (x, y) { return x.date < y.date ? -1 : x.date > y.date ? 1 : 0; }) };
   }
@@ -1080,7 +1095,7 @@ function deskCore(db, hooks) {
         var bT = Number(bk.total), bDue = Number(bk.advanceDue) > 0 ? Number(bk.advanceDue) : Math.ceil(bT / 2), bLeft = Math.max(0, bDue - Number(bk.advancePaid || 0)), half = bDue === Math.ceil(bT / 2);
         var bRooms = roomList(bk.rooms), bWhat = fitTypes(bookingTypes(bk)).text || (rooms + ' × ' + (DESK_TYPE_INFO[roomTypeKey(bk.roomType) || (bRooms.length ? roomTypes(bRooms)[0] : '')] || ['room'])[0]);
         var bHow = splitLines(bk) || ('Rate: ' + rupees(bk.rate) + ' per room per night' + (rooms > 1 ? ' × ' + rooms + ' rooms' : ''));
-        add('advance', 'Ask for ' + (half ? '50% ' : '') + 'advance (agreed price)', n + ', Hare Krishna! To hold your booking ' + bk.id + ' (' + bWhat + ') for ' + when + ':\n' + bHow + '\nTotal for ' + nights + ' night' + (nights > 1 ? 's' : '') + ': ' + rupees(bT) + '\n' +
+        add('advance', 'Ask for ' + (half ? '50% ' : '') + 'advance (agreed price)', n + ', Hare Krishna! To hold your booking ' + bk.id + ' (' + bWhat + ') for ' + when + ':\n' + bHow + (Number(bk.discount) > 0 ? '\n' + discText(bk) + ': −' + rupees(bk.discount) : '') + '\nTotal for ' + nights + ' night' + (nights > 1 ? 's' : '') + ': ' + rupees(bT) + '\n' +
           (half ? '50% advance' : 'Advance') + ' to pay now: ' + rupees(bLeft) + (Number(bk.advancePaid) > 0 ? ' (already received ' + rupees(bk.advancePaid) + ')' : '') + '\nBalance at check-in: ' + rupees(Math.max(0, bT - Math.max(bDue, Number(bk.advancePaid || 0)))) + '\n💳 UPI ID: ' + DESK_UPI + '\nPaid to: ' + DESK_PAY_WHO + '\nYour payment page (QR and all details): ' + payLink(bk) + '\n' + DESK_BANK + '\nAfter paying, please enter the UPI reference number on that page or send the screenshot here, and we will confirm your booking right away.\n' + deskCancelLine(o.ci, o.co));
         add('paid', 'Advance received', n + ', Hare Krishna! Thank you 🙏 We gratefully acknowledge receipt of your advance of ' + rupees(Number(bk.advancePaid) > 0 ? bk.advancePaid : bDue) + ' for booking ' + bk.id + ' (total ' + rupees(bT) + '). Your accommodation is now reserved exclusively for you, and your confirmation with complete details will follow shortly.' + (deskFestDate(o.ci, o.co) ? '\nA gentle reminder: your dates are in our festival months (24 December to 31 March), so this advance is *non-refundable* and cannot be moved to another date.' : '') + '\nIt will be our pleasure to host you, and our entire team eagerly awaits your arrival in Sri Dham Mayapur. 🙏');
         best = null; lines = null;
@@ -1124,7 +1139,7 @@ function deskCore(db, hooks) {
       (list.length ? 'Room' + (list.length > 1 ? 's' : '') + ': ' + list.join(', ') + ' (' + (fitTypes(roomTypes(list)).text || DESK_TYPE_INFO[type][0]) + ')' : 'Room: ' + (fitTypes(typeList(b.roomType, rooms)).text || rooms + ' × ' + DESK_TYPE_INFO[type][0])) + '\n' +
       'Check-in: ' + dd(b.checkin) + ', from 11:00 AM\nCheck-out: ' + dd(b.checkout) + ', by 9:00 AM\n' +
       'Guests: ' + (b.guests || 2) + ' · ' + nights + ' night' + (nights > 1 ? 's' : '') + '\n' +
-      (splitLines(b) ? splitLines(b) + '\n' : Number(b.rate) > 0 && !b.comp ? 'Rate: ' + rupees(b.rate) + ' per room per night' + (rooms > 1 ? ' × ' + rooms + ' rooms' : '') + '\n' : '') +
+      (splitLines(b) ? splitLines(b) + '\n' : Number(b.rate) > 0 && !b.comp ? 'Rate: ' + rupees(b.rate) + ' per room per night' + (rooms > 1 ? ' × ' + rooms + ' rooms' : '') + '\n' : '') + (Number(b.discount) > 0 ? discText(b) + ': −' + rupees(b.discount) + '\n' : '') +
       'Total' + (nights > 1 ? ' for ' + nights + ' nights' : '') + ': ' + rupees(total) + (Number(b.advancePaid) > 0 ? '\nAdvance already received: ' + rupees(b.advancePaid) : '') + '\n\n' +
       'To confirm your booking, please pay the advance of ' + rupees(due) + '. The balance is paid at check-in.\n' +
       'UPI ID: ' + DESK_UPI + '\nPaid to: ' + DESK_PAY_WHO + '\nYour payment page (QR and all details): ' + payLink(b) + '\n' + DESK_BANK + '\n' +
@@ -1572,11 +1587,13 @@ function deskCore(db, hooks) {
     if (comp && DESK_COMP_HOSTS.indexOf(comp) < 0) fail('comp_host');
     var rate = comp ? 0 : money(req.rate); if (!comp && !(rate > 0)) fail('rate_required');
     var adv = comp || req.advance === '' || req.advance == null ? 0 : money(req.advance); if (isNaN(adv)) fail('invalid_amount');
+    var disc = comp ? { discKind: '', discVal: 0 } : discIn(req, null);
+    if (!req.newOk) { var sm = sameAs({ guest: guest, phone: phoneOk(req.phone), checkin: cin, checkout: cout }, '', '').filter(function (x) { return x.status !== 'Checked in'; }); if (sm.length) return { same: sm }; }
     var clash = roomClash(r.room, cin, cout); if (clash) clashFail(r.room, clash);
     var rnote = text(req.rateNote, 160), mm = comp || isMemNote(rnote) ? null : memPct(phoneOk(req.phone)); // a member on the usual price gets the member price
     if (mm && usualRates(roomTypes([r.room]), cin, cout).concat([Number(r.rate)]).indexOf(rate) >= 0) { rate = Math.round(rate * (100 - mm.d) / 100); rnote = memNote(mm.mem); }
     var s = db.add('stays', { id: id('S'), room: r.room, guest: guest, phone: phoneOk(req.phone), guests: guests, checkin: cin, checkout: cout,
-      nights: nightsBetween(cin, cout), rate: rate, rateNote: rnote, status: 'In house', roomTotal: 0, extras: 0, paid: 0, balance: 0,
+      nights: nightsBetween(cin, cout), rate: rate, discKind: disc.discKind, discVal: disc.discVal, rateNote: rnote, status: 'In house', roomTotal: 0, extras: 0, paid: 0, balance: 0,
       notes: text(req.notes, 300), inBy: me.name, inAt: stamp(), outBy: '', outAt: '', booking: '', companions: companionsIn(req.companions, guests), comp: comp, compRef: comp ? text(req.compRef, 120) : '',
       waOk: consent(req.waOk), waOffers: consent(req.waOk) === 'Yes' ? consent(req.waOffers) : 'No' });
     if (adv > 0) {
@@ -1610,8 +1627,10 @@ function deskCore(db, hooks) {
     var cin = req.checkin != null ? String(req.checkin) : s.checkin, cout = req.checkout != null ? String(req.checkout) : s.checkout;
     if (!isYmd(cin) || !isYmd(cout) || dayNum(cout) <= dayNum(cin)) fail('bad_dates');
     p.checkin = cin; p.checkout = cout; p.nights = nightsBetween(cin, cout);
-    if (p.rate != null && Number(p.rate) !== Number(s.rate)) {
-      var g0 = gate(me, 'updateStay', req, 'Room ' + s.room + ' · ' + s.guest + ': change rate from ₹' + s.rate + ' to ₹' + p.rate + ' per night');
+    if (req.discKind != null && !s.comp) { var ds = discIn(req, s); p.discKind = ds.discKind; p.discVal = ds.discVal; }
+    var discNew = p.discKind != null && !discSame(p, s);
+    if (discNew || p.rate != null && Number(p.rate) !== Number(s.rate)) {
+      var g0 = gate(me, 'updateStay', req, 'Room ' + s.room + ' · ' + s.guest + ': ' + (discNew ? 'discount from ' + discSay(s) + ' to ' + discSay(p) : 'change rate from ₹' + s.rate + ' to ₹' + p.rate + ' per night'));
       if (g0) return g0;
     }
     /* the phone number was added or changed and it is a member's: the usual price becomes the member price by itself */
@@ -3308,6 +3327,7 @@ function deskCore(db, hooks) {
       else { p.rate = q.rate; p.rateNote = q.note; inputAuto = true; } // typed back to the usual price
     }
     if (comp) { p.rate = 0; p.rateNote = ''; p.rates = ''; }
+    var di = comp ? { discKind: '', discVal: 0 } : discIn(req, b); p.discKind = di.discKind; p.discVal = di.discVal;
     p.notes = text(req.notes != null ? req.notes : b && b.notes, 400);
     p.waOk = req.waOk != null ? consent(req.waOk) : b ? (b.waOk || 'No') : 'No';
     return p;
@@ -4116,7 +4136,7 @@ function deskCore(db, hooks) {
       var e = payEnq(req.q), l = typeList(e.type, e.rooms), tot = quoteOf(e.type, e.ci, e.co, e.rooms);
       return payDetails({ state: e.ci < today() ? 'closed' : roomsFree(e.ci, e.co, l, '') ? 'pay' : 'full', ask: true, checkin: e.ci, checkout: e.co, nights: nightsBetween(e.ci, e.co), rooms: e.rooms, type: e.type, total: Math.max(tot > e.adv * 2 + 1 || tot < e.adv ? e.adv * 2 : tot, 0), due: e.adv, full: Math.max(tot > e.adv * 2 + 1 || tot < e.adv ? e.adv * 2 : tot, 0), fest: deskFestDate(e.ci, e.co) });
     }
-    var b = find('bookings', 'id', String(req.b || '').toUpperCase()) || fail('no_booking');
+    var b = findBk(String(req.b || '').toUpperCase()) || fail('no_booking');
     var o = { state: payState(b), id: b.id, name: String(b.guest || '').split(/\s+/)[0], checkin: b.checkin, checkout: b.checkout, nights: Number(b.nights || 0), rooms: roomList(b.rooms).length || Number(b.roomsNeeded || 1), type: fitTypes(bookingTypes(b)).text || roomTypeKey(b.roomType) || '',
       total: Number(b.total || 0), due: Math.max(0, Number(b.advanceDue || 0) - Number(b.advancePaid || 0)), paid: Math.max(0, Number(b.advancePaid || 0) - Number(b.refunded || 0)), fest: deskFestDate(b.checkin, b.checkout) };
     o.full = Math.max(0, Number(b.total || 0) - o.paid);
@@ -4137,7 +4157,7 @@ function deskCore(db, hooks) {
       var e = payEnq(req.q), r = api.bookingRequest({ _internal: true, source: 'Payment link', guest: req.guest, phone: req.phone, guests: Math.max(1, Math.min(e.rooms * 3, Number(req.guests) || e.rooms * 2)), roomsNeeded: e.rooms, roomType: e.type, checkin: e.ci, checkout: e.co, waOk: true, notes: 'Paid from the payment link' });
       b = find('bookings', 'id', r.id);
       if (!r.duplicate && Number(b.advanceDue) !== e.adv) { db.set('bookings', b, { advanceSet: e.adv }); recomputeBooking(b); }
-    } else b = find('bookings', 'id', String(req.b || '').toUpperCase()) || fail('no_booking');
+    } else b = findBk(String(req.b || '').toUpperCase()) || fail('no_booking');
     if (b.status !== 'Pending') fail('booking_closed');
     if (b.payRef && refKey(b.payRef) !== ref) fail('pay_reported');
     if (!b.payRef) db.set('bookings', b, { payRef: ref, payAmt: amt, payHow: how, payAt: stamp(), payFull: Number(b.total) > 0 && amt >= Number(b.total) - Number(b.advancePaid || 0) - 1 ? 'Yes' : '' });
@@ -4191,8 +4211,65 @@ function deskCore(db, hooks) {
   api.quote = quoteApi;
   api.booking = function (req) {
     var me = auth(req);
-    var b1 = find('bookings', 'id', req.id) || fail('no_booking'); memberSync(b1);
+    var b1 = findBk(req.id) || fail('no_booking'); req.id = b1.id; memberSync(b1);
     return { booking: bookingView(b1, me) };
+  };
+
+  /* ---- The same booking twice? Same phone (or the same name) and the same dates; "near" = the same phone, dates that overlap ---- */
+  function nameKey(n) { return String(n || '').toLowerCase().replace(/^(mr|mrs|ms|dr|sri|smt)[.\s]+/, '').replace(/[^a-z0-9\u0900-\u09ff]/g, ''); }
+  function sameAs(p, skip, not) {
+    var ph = String(p.phone || ''), nk = nameKey(p.guest), no = String(not || '').split(',');
+    return db.all('bookings').filter(function (b) {
+      if (b.id === skip || (b.status !== 'Pending' && b.status !== 'Confirmed' && b.status !== 'Checked in') || !overlaps(b.checkin, b.checkout, p.checkin, p.checkout)) return false;
+      if (skip && (no.indexOf(b.id) >= 0 || String(b.notSame || '').split(',').indexOf(skip) >= 0)) return false;
+      var sd = b.checkin === p.checkin && b.checkout === p.checkout, sp = !!ph && String(b.phone) === ph, sn = !!nk && nameKey(b.guest) === nk;
+      return sp && !skip || sd && (sp || sn);
+    }).map(function (b) {
+      return { id: b.id, guest: b.guest, phone: b.phone, status: b.status, checkin: b.checkin, checkout: b.checkout, rooms: roomList(b.rooms), roomsNeeded: Number(b.roomsNeeded) || 1, roomType: b.roomType, guests: Number(b.guests), total: Number(b.total) || 0, paid: Number(b.advancePaid) || 0,
+        source: b.source, created: b.created, createdBy: b.createdBy, dates: b.checkin === p.checkin && b.checkout === p.checkout, samePhone: !!ph && String(b.phone) === ph };
+    });
+  }
+  /* a booking by its number, also by the number of one that was joined into it */
+  function findBk(bid) { bid = String(bid || ''); return find('bookings', 'id', bid) || (bid.length > 4 && db.all('bookings').filter(function (b) { return b.merged && String(b.merged).split(',').indexOf(bid) >= 0; })[0]) || null; }
+  /* "Yes, the same booking": this one vanishes and its number opens the other one. Never when money is recorded on it. */
+  api.bookingMerge = function (req) {
+    var me = auth(req); needMgr(me);
+    var x = find('bookings', 'id', req.id) || fail('no_booking'), y = find('bookings', 'id', req.into) || fail('no_booking');
+    if (x.id === y.id || !db.del) fail('no_booking');
+    if ((x.status !== 'Pending' && x.status !== 'Confirmed') || (y.status !== 'Pending' && y.status !== 'Confirmed' && y.status !== 'Checked in')) fail('booking_closed');
+    if (db.all('payments').some(function (p) { return p.booking === x.id && !p.voided; })) fail('merge_money');
+    var set = { merged: [y.merged, x.id, x.merged].filter(Boolean).join(',') };
+    if (x.payRef) { // the guest reported a payment on the copy: it moves to the booking that stays
+      if (y.status !== 'Pending' || (y.payRef && refKey(y.payRef) !== refKey(x.payRef))) fail('merge_money');
+      set.payRef = x.payRef; set.payAmt = x.payAmt; set.payHow = x.payHow; set.payAt = x.payAt; set.payFull = x.payFull;
+    }
+    if (!y.email && x.email) set.email = x.email;
+    if (!y.phone && x.phone) set.phone = x.phone;
+    if (x.waOk === 'Yes' && y.waOk !== 'Yes') set.waOk = 'Yes';
+    if (x.notes && String(y.notes || '').indexOf(x.notes) < 0) set.notes = text((y.notes ? y.notes + ' · ' : '') + x.notes, 400);
+    db.set('bookings', y, set);
+    db.all('wa').forEach(function (m) { if (m.ref === x.id) db.set('wa', m, { ref: y.id }); });
+    db.del('bookings', x);
+    return { booking: bookingView(y, me) };
+  };
+  api.bookingNotSame = function (req) {
+    var me = auth(req); needMgr(me);
+    var b = find('bookings', 'id', req.id) || fail('no_booking'), l = sameAs(b, b.id, b.notSame).map(function (x) { return x.id; });
+    db.set('bookings', b, { notSame: String(b.notSame || '').split(',').filter(Boolean).concat(l).join(',') });
+    return { booking: bookingView(b, me) };
+  };
+  /* Discount on a booking or on a room, from the button beside the price */
+  api.discount = function (req) {
+    var me = auth(req); needMgr(me);
+    if (req.stay) return api.updateStay(Object.assign({}, req, { id: req.stay }));
+    var b = find('bookings', 'id', req.id) || fail('no_booking');
+    if (b.status !== 'Pending' && b.status !== 'Confirmed') fail('booking_closed');
+    if (b.comp) fail('bad_discount');
+    var d = discIn(req, b);
+    if (discSame(d, b)) return { booking: bookingView(b, me) };
+    if (b.status === 'Confirmed') { var g = gate(me, 'discount', req, 'Booking ' + b.id + ' · ' + b.guest + ': discount from ' + discSay(b) + ' to ' + discSay(d)); if (g) return g; }
+    db.set('bookings', b, d); recomputeBooking(b);
+    return { booking: bookingView(b, me) };
   };
 
   api.bookingCreate = function (req) {
@@ -4201,6 +4278,9 @@ function deskCore(db, hooks) {
     if (dayNum(p.checkin) < dayNum(today()) - 1) fail('bad_dates');
     // the owner's rule: no booking unless the guest agrees to WhatsApp messages (booking, updates, bill, review)
     if (String(p.phone || '').replace(/\D/g, '') && req.waOk !== true && req.waOk !== 'Yes') fail('wa_consent_needed');
+    /* the same guest and dates are already here: nothing is saved, the app asks "is it the same booking?" (owner, 26 Dec 2026) */
+    var twin = sameAs(p, '', ''); if (twin.length && !req.newOk) return { same: twin };
+    p.notSame = twin.map(function (x) { return x.id; }).join(',');
     var src = ['Phone', 'WhatsApp', 'Walk-in', 'Website', 'Other'].indexOf(req.source) >= 0 ? req.source : 'Phone';
     var b = db.add('bookings', Object.assign(p, { id: id('B'), status: 'Pending', source: src, rooms: '', nights: 0, total: 0, advanceDue: 0, advancePaid: 0, refunded: 0,
       created: stamp(), createdBy: me.name, confirmedBy: '', confirmedAt: '', closedBy: '', closedAt: '', closeNote: '' }));
@@ -4213,8 +4293,9 @@ function deskCore(db, hooks) {
     var b = find('bookings', 'id', req.id) || fail('no_booking');
     if (b.status !== 'Pending' && b.status !== 'Confirmed') fail('booking_closed');
     var p = bookingInput(req, b);
-    if (b.status === 'Confirmed' && !p.comp && !b.comp && Number(p.rate) !== Number(b.rate) && !inputAuto) {
-      var g0 = gate(me, 'bookingUpdate', req, 'Booking ' + b.id + ' · ' + b.guest + ': change rate from ₹' + b.rate + ' to ₹' + p.rate + ' per room per night');
+    var discNew = !discSame(p, b);
+    if (b.status === 'Confirmed' && !p.comp && !b.comp && (discNew || Number(p.rate) !== Number(b.rate) && !inputAuto)) {
+      var g0 = gate(me, 'bookingUpdate', req, 'Booking ' + b.id + ' · ' + b.guest + ': ' + (discNew ? 'discount from ' + discSay(b) + ' to ' + discSay(p) : 'change rate from ₹' + b.rate + ' to ₹' + p.rate + ' per room per night'));
       if (g0) return g0;
     }
     if (b.status === 'Confirmed') {
@@ -4450,10 +4531,12 @@ function deskCore(db, hooks) {
     var r1 = ratesOf(b);
     var rateOf = function (i) { return b.comp ? 0 : r1 && r1[rt0[i]] > 0 ? r1[rt0[i]] : split && avg0 ? Math.round(Number(b.rate) * stdRate([rt0[i]], b.checkin, b.checkout) / avg0) : b.rate; };
     var noteMem = isMemNote(b.rateNote) ? ' · ' + b.rateNote : '';
+    var nn0 = nightsBetween(cin, b.checkout), gr = rooms.map(function (n, i) { return Number(rateOf(i)) * nn0; }), grT = gr.reduce(function (a, x) { return a + x; }, 0), dLeft = b.discKind === 'amt' ? Math.min(Number(b.discount) || 0, grT) : 0, dAll = dLeft;
+    var discFor = function (i) { if (b.discKind !== 'amt') return Number(b.discVal) || 0; var d = i === rooms.length - 1 ? dLeft : Math.min(dLeft, grT ? Math.floor(dAll * gr[i] / grT) : 0); dLeft -= d; return d; };
     rooms.forEach(function (n, i) {
       var g = Math.min(DESK_MAX_GUESTS, Math.max(1, Math.ceil(guestsLeft / (rooms.length - i)))); guestsLeft -= g;
       var s = db.add('stays', { id: id('S'), room: n, guest: b.guest, phone: b.phone, guests: g, checkin: cin, checkout: b.checkout, nights: nightsBetween(cin, b.checkout),
-        rate: rateOf(i), rateNote: 'Booking ' + b.id + (rooms.length > 1 ? ' · ' + rooms.length + ' rooms' : '') + noteMem, status: 'In house', roomTotal: 0, extras: 0, paid: 0, balance: 0,
+        rate: rateOf(i), discKind: b.discKind || '', discVal: discFor(i), rateNote: 'Booking ' + b.id + (rooms.length > 1 ? ' · ' + rooms.length + ' rooms' : '') + noteMem, status: 'In house', roomTotal: 0, extras: 0, paid: 0, balance: 0,
         notes: b.notes, inBy: me.name, inAt: stamp(), outBy: '', outAt: '', booking: b.id, comp: b.comp || '', compRef: b.comp ? b.compRef || '' : '', waOk: b.waOk === 'Yes' ? 'Yes' : 'No', waOffers: 'No' });
       var share = i === 0 ? left - each * (rooms.length - 1) : each;
       if (share > 0) db.add('payments', { id: id('P'), at: stamp(), stay: s.id, room: n, amount: share, method: FROM_ADV, note: 'Advance from booking ' + b.id, by: me.name, booking: b.id, ref: '' });
@@ -4544,7 +4627,7 @@ function deskCore(db, hooks) {
   };
 
   /* ================= Approvals ================= */
-  var APPROVABLE = ['laundryEdit', 'laundryDelete', 'editCharge', 'refund', 'voidPayment', 'payAmount', 'updateStay', 'bookingUpdate', 'bookingCancel', 'bookingCloseEdit', 'bookingReopen', 'bookingRefund', 'undoCheckout', 'undoCheckin'];
+  var APPROVABLE = ['laundryEdit', 'laundryDelete', 'editCharge', 'refund', 'voidPayment', 'payAmount', 'updateStay', 'bookingUpdate', 'discount', 'bookingCancel', 'bookingCloseEdit', 'bookingReopen', 'bookingRefund', 'undoCheckout', 'undoCheckin'];
   function reqView(r) { return { id: r.id, at: r.at, by: r.by, type: r.type, summary: r.summary, reason: r.reason, status: r.status, decidedBy: r.decidedBy, decidedAt: r.decidedAt, decisionNote: r.decisionNote }; }
   api.requests = function (req) {
     var me = auth(req); needMgr(me);

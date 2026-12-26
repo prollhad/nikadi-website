@@ -957,4 +957,36 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
   const fc = (await call('deskBookingConfirm', { token: ow, id: ff, rooms: [vb], amount: fi.full, method: 'UPI', ref: '121212121212' })).booking; ok(fc.paidKind === 'full' && fc.refundable === 0, 'full received; festival: nothing is refunded ' + JSON.stringify([fc.paidKind, fc.refundable]));
   ok((await call('deskPayInfo', { b: ff })).full === 0, 'nothing left');
   console.log('50% or full: true');
+
+  /* discounts, "same booking?", joining two bookings */
+  const N = { guest: 'Disc Guest', phone: '9800077060', guests: 3, roomsNeeded: 1, roomType: 'Deluxe Double', rate: 4000, checkin: '2027-09-10', checkout: '2027-09-12', waOk: true, token: ow };
+  const d1 = (await call('deskBookingCreate', { ...N, discKind: 'pct', discVal: 10 })).booking; ok(d1.total === 7200 && d1.discount === 800 && d1.advanceDue === 3600, 'percent ' + JSON.stringify([d1.total, d1.discount]));
+  const d2 = (await call('deskDiscount', { token: ow, id: d1.id, discKind: 'amt', discVal: 500 })).booking; ok(d2.total === 7500 && d2.discText === 'Special discount', 'rupees');
+  ok((await call('deskBookingUpdate', { token: ow, id: d1.id, notes: 'x' })).booking.total === 7500, 'edit keeps it'); ok((await call('deskDiscount', { token: ow, id: d1.id, discKind: 'pct', discVal: 120 })).error === 'bad_discount', 'max 100');
+  const tw = await call('deskBookingCreate', { ...N }); ok(tw.ok && !tw.booking && tw.same[0].id === d1.id && tw.same[0].samePhone, 'asked: same booking? ' + JSON.stringify(tw).slice(0, 200));
+  ok((await call('deskBookingCreate', { ...N, phone: '9800077061', guest: 'Mr. disc  guest' })).same[0].id === d1.id, 'same name, other phone: asked');
+  ok(!(await call('deskBookingCreate', { ...N, phone: '9800077062', guest: 'Someone Else' })).same, 'another guest: not asked');
+  const d3 = (await call('deskBookingCreate', { ...N, newOk: true })).booking; ok(d3 && !d3.same, 'new booking on purpose: not asked again');
+  ok(!(await call('deskBooking', { token: ow, id: d1.id })).booking.same, 'nor on the first one');
+  await call('deskBookingConfirm', { token: ow, id: d1.id, rooms: [vb], amount: 3750, method: 'Cash' });
+  const web = await call('deskBookingRequest', { guest: 'Disc Guest', phone: '9800077060', guests: 2, roomsNeeded: 1, roomType: 'Deluxe Double', checkin: N.checkin, checkout: N.checkout, waOk: true, email: 'd@example.com', discKind: 'pct', discVal: 90 });
+  if (web.id !== d3.id) { const wv = (await call('deskBooking', { token: ow, id: web.id })).booking; ok(wv.discount === 0, 'the public cannot give a discount'); }
+  const cp = (await call('deskBookingCreate', { ...N, checkin: '2027-10-01', checkout: '2027-10-02', newOk: true })).booking, cq = await call('deskBookingRequest', { guest: 'Disc guest', phone: '9800077063', email: 'd@example.com', guests: 2, roomsNeeded: 1, roomType: 'Deluxe Double', checkin: '2027-10-01', checkout: '2027-10-02', waOk: true });
+  ok((await call('deskBooking', { token: ow, id: cq.id })).booking.same[0].id === cp.id, 'website copy is pointed out');
+  const mg = await call('deskBookingMerge', { token: ow, id: cq.id, into: cp.id }); ok(mg.booking.id === cp.id && mg.booking.email === 'd@example.com' && mg.booking.merged === cq.id, 'joined ' + JSON.stringify(mg).slice(0, 200));
+  ok((await call('deskBooking', { token: ow, id: cq.id })).booking.id === cp.id && (await call('deskPayInfo', { b: cq.id })).id === cp.id && !DB.records.some(r => r.tbl === 'bookings' && r.data.id === cq.id), 'the copy vanished, its number opens the other');
+  ok((await call('deskBookingMerge', { token: ow, id: d1.id, into: d3.id })).error === 'merge_money', 'never when money is on it');
+  for (const r of DB.records) if (r.tbl === 'rooms' && r.data.status !== 'Ready') { r.data.status = 'Ready'; r.data.stay = ''; } for (const r of DB.records) if (r.tbl === 'stays' && r.data.status === 'In house') r.data.status = 'Checked out'; for (const r of DB.records) if (r.tbl === 'bookings' && r.data.status === 'Confirmed') r.data.status = 'Cancelled'; for (const k of ['rooms', 'stays', 'bookings']) DB.versions[k] = (DB.versions[k] || 0) + 1; // everyone has left
+  const td = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), st1 = await call('deskState', { token: ow }), fr = st1.rooms.filter(x => x.status === 'Ready').map(x => x.room).slice(0, 2);
+  if (fr.length === 2) {
+    const g = (await call('deskBookingCreate', { ...N, phone: '9800077070', guest: 'Two Rooms', guests: 4, roomsNeeded: 2, checkin: td, checkout: D(1), discKind: 'amt', discVal: 1001 })).booking;
+    const cf2 = await call('deskBookingConfirm', { token: ow, id: g.id, rooms: fr, amount: 3000, method: 'Cash' });
+    if (cf2.ok) { const wk = await call('deskCheckIn', { token: ow, room: fr[0], guest: 'Two Rooms', phone: '9800077070', guests: 2, checkin: td, checkout: D(1), rate: 4000, waOk: true }); ok(wk.same && wk.same[0].id === g.id, 'walk-in with a booking: asked');
+      const ci = await call('deskBookingCheckIn', { token: ow, id: g.id }); ok(ci.ok, 'in ' + JSON.stringify(ci).slice(0, 200)); const ss = []; for (const x of ci.stays) ss.push((await call('deskStay', { token: ow, id: x })).stay);
+      ok(ss[0].discount + ss[1].discount === 1001 && ss[0].roomTotal + ss[1].roomTotal === cf2.booking.total, 'discount shared over the rooms ' + JSON.stringify(ss.map(x => [x.roomTotal, x.discount])));
+      const s2 = (await call('deskDiscount', { token: ow, stay: ss[0].id, discKind: 'pct', discVal: 25 })).stay; ok(s2.discount === Math.round((s2.roomTotal + s2.discount) * .25), 'room discount');
+      const o = await call('deskCheckOut', { token: ow, id: ss[0].id, nights: 1 }); ok(o.bill && o.bill.data.discounts.some(x => /25%/.test(x.label) && x.amount === s2.discount) && o.stay.discount === s2.discount, 'on the bill ' + JSON.stringify(o.bill && o.bill.data.discounts)); }
+    else ok(false, 'rooms', JSON.stringify(cf2).slice(0, 200));
+  } else ok(false, 'no free rooms');
+  console.log('discounts, same booking, joining: true');
 }

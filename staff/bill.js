@@ -326,6 +326,7 @@
       '<div class="split"><div>' +
         (pays ? '<div class="lbl">Advance receipt' + (refs.length ? ' and refund' : '') + '</div><table class="ptab"><thead><tr><th>Date</th><th>Details</th><th>Method</th><th>Reference</th><th class="r">Amount (₹)</th></tr></thead><tbody>' + pays + '</tbody></table>' : '') + box +
       '</div><div class="totals">' +
+        (Number(d.discount) > 0 ? '<div class="srow"><span>Room price</span><span>' + inr(total + Number(d.discount)) + '</span></div><div class="srow"><span>' + esc(d.discText || 'Discount') + '</span><span>' + inr(-d.discount) + '</span></div>' : '') +
         '<div class="srow"><span>Booking total</span><span>' + inr(total) + '</span></div>' +
         '<div class="srow"><span>Advance received</span><span>' + inr(paid) + '</span></div>' +
         '<div class="srow' + (back > 0 ? ' back' : '') + '"><span>Refunded to guest</span><span>' + inr(back > 0 ? -back : 0) + '</span></div>' +
@@ -489,7 +490,7 @@
         '<div><div class="k">Check-out</div><div class="v">' + dayPlain(d.checkout) + '</div><div class="s">' + wday(d.checkout) + ', by 9:00 AM</div></div>' +
         '<div><div class="k">Your stay</div><div class="v">' + plural(d.nights, 'night') + '</div><div class="s">' + plural(d.guests, 'guest') + '</div></div>' +
         '<div><div class="k">' + (rooms.length > 1 ? 'Rooms' : 'Room') + ' reserved</div><div class="v">No. ' + esc(rooms.join(', ')) + '</div><div class="s">' + (d.split || []).map(function (x) { return (d.split.length > 1 ? x.n + ' ' : '') + esc(x.type); }).join(', ') + '</div></div></div>' +
-      '<div class="pad"><div class="cols"><div><h3>Your reservation</h3><table>' + lines + '<tr class="tot"><td>Total, including GST</td><td class="r">' + inr(d.total) + '</td></tr><tr><td>Advance received</td><td class="r">− ' + inr(paid) + '</td></tr></table>' +
+      '<div class="pad"><div class="cols"><div><h3>Your reservation</h3><table>' + lines + (Number(d.discount) > 0 ? '<tr><td>' + esc(d.discText || 'Discount') + '</td><td class="r">− ' + inr(d.discount) + '</td></tr>' : '') + '<tr class="tot"><td>Total, including GST</td><td class="r">' + inr(d.total) + '</td></tr><tr><td>Advance received</td><td class="r">− ' + inr(paid) + '</td></tr></table>' +
         '<div class="bal"><span>' + (bal ? 'Balance at check-in' : 'Paid in full') + '</span><b>' + inr(bal) + '</b></div></div>' +
       '<div><h3>Advance payment receipt</h3><table><tr><th>Date</th><th>Paid by</th><th>Transaction no.</th><th class="r">Amount</th></tr>' + pays + '<tr class="tot"><td colspan="3">' + (back ? 'Net received' : 'Total received') + '</td><td class="r">' + inr(paid) + '</td></tr></table>' +
         '<div class="s" style="margin-top:6px">Rupees ' + words(paid) + ' only</div><div class="stamp">' + (bal ? 'ADVANCE RECEIVED' : 'PAID IN FULL') + '</div></div></div>' +
