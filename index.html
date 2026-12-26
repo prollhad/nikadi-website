@@ -29,7 +29,7 @@
 <link rel="preload" as="font" type="font/woff2" href="/fonts/cinzel-latin.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="/fonts/lato-latin-400.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="/fonts/lato-latin-300.woff2" crossorigin>
-<link rel="stylesheet" href="/css/site.css?v=0045c4a9">
+<link rel="stylesheet" href="/css/site.css?v=b26f15dc">
 <script>(function(){var M={"temple":"/temple.html","prog":"/temple.html","progLive":"/temple.html","progLiveName":"/temple.html","progLiveSub":"/temple.html","progNow":"/temple.html","progNext":"/temple.html","progIn":"/temple.html","igs":"/temple.html","festivals":"/temple.html","fvNext":"/temple.html","gaura-purnima":"/temple.html","fvCal":"/temple.html","fvMonths":"/temple.html","fvDlg":"/temple.html","fvdT":"/temple.html","meet":"/temple.html","meetIg":"/temple.html","mvid":"/temple.html","mvidV":"/temple.html","mvidS":"/temple.html","meetNav":"/temple.html","location":"/travel.html","transport":"/travel.html","gourdham":"/travel.html","gtForm":"/travel.html","gtMoney":"/travel.html","about":"/about.html","team":"/about.html","staffGrid":"/about.html","guests":"/about.html","guestWall":"/about.html","rules":"/about.html","explore":"/things-to-do.html","views":"/things-to-do.html","membership":"/membership.html","mdeck":"/membership.html"},h=location.hash.slice(1);if(h&&M[h])location.replace(M[h]+"#"+h);})();</script>
 </head>
 <body data-page="index">
@@ -271,7 +271,7 @@ if(go)play(false);
       <div class="avc-months" id="avcMonths"></div>
       <div class="avc-foot">
         <p id="avcSel" aria-live="polite">Pick your check-in date.</p>
-        <div class="avc-acts"><button type="button" class="btn btn-line" id="avcClear" hidden>Clear dates</button><a class="btn btn-gold" id="avcBook" href="#home" hidden>Book these dates on WhatsApp</a></div>
+        <div class="avc-acts"><button type="button" class="btn btn-line" id="avcClear" hidden>Clear dates</button><a class="btn btn-gold" id="avcBook" href="#home" hidden>Book these dates</a></div>
       </div>
       <p class="avc-pol" id="avcPol" aria-live="polite" hidden></p>
       <div class="avc-terms"><a class="btn btn-line" href="#cancellation">Full cancellation policy</a><a class="btn btn-line" href="/about.html#rules">Terms and house rules</a></div>
@@ -464,13 +464,13 @@ At least you should visit this hotel once.It is right next to the temple.</p><bu
     <div class="head rv">
       <p class="kicker rule">Booking and payment</p>
       <h2>Reserve in three simple steps</h2>
-      <p>Choose your dates and send your request. We confirm that your room is free first, and only then do you pay the advance.</p>
+      <p>See which rooms are free, get your booking ID and pay the advance right away.</p>
     </div>
     <div class="pay">
       <ol class="steps">
-        <li><div><h3>Send your dates</h3><p>Fill in the booking form below, or message us on WhatsApp. Sold-out dates are marked. No payment at this step.</p></div></li>
-        <li><div><h3>We confirm your room</h3><p>We check that the room is free and send you your own payment link on WhatsApp. Please do not pay before you get it.</p></div></li>
-        <li><div><h3>Pay the 50% advance</h3><p>Open your link, pay half of the total room price by UPI or bank transfer, and enter the payment number there. We send your booking confirmation, and the balance is paid at check-in.</p></div></li>
+        <li><div><h3>Choose your dates and room</h3><p>Pick your dates and room type in the booking form. You see straight away if a room is free, and sold-out nights are marked.</p></div></li>
+        <li><div><h3>Get your booking ID</h3><p>Fill in your details and you get a booking ID at once. We hold the room for you for 30 minutes.</p></div></li>
+        <li><div><h3>Pay the 50% advance</h3><p>Your booking ID opens the QR code and bank details. After paying, enter the payment number: it reaches our front desk at once, and we confirm on WhatsApp once we have checked it.</p></div></li>
       </ol>
       <div class="cpol" id="cancellation">
         <p class="kicker">Advance and cancellation policy</p>
@@ -496,12 +496,17 @@ At least you should visit this hotel once.It is right next to the temple.</p><bu
           <div><dt>If we have to cancel</dt><dd>In the rare case that we cannot give you the room, we refund your full advance.</dd></div>
         </dl>
       </div>
+      <div class="paylock" id="paylock">
+        <div class="pl-pic"><div class="pl-fz" aria-hidden="true"><svg viewBox="0 0 21 21" id="plQr"></svg><p>●●●●●●●●●●●●●●</p><p>●●●●●●●●●●●</p></div>
+          <div class="pl-over"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></svg><b id="plOpen">Enter your booking ID to see the QR code and bank details</b><b id="plSold" hidden>No bank details available for these dates, as the rooms are sold out.</b></div></div>
+        <form id="plForm" novalidate><h3>Pay the 50% advance</h3><label class="fld"><span>Booking ID</span><input id="plId" autocomplete="off" autocapitalize="characters" maxlength="12" placeholder="B2JNW53HI"></label><p class="err" id="plErr" role="alert" hidden>Please enter the booking ID from your booking.</p><button class="btn btn-gold" type="submit">Show payment details</button><a class="btn btn-line" href="#advance-booking">No booking ID yet? Book now</a></form>
+      </div>
     </div>
     <div class="forms" id="forms">
       <div class="fcard">
         <p class="kicker">Step before you travel</p>
         <h3>Advance Booking Form</h3>
-        <p>Send your dates, guests and room choice. Takes about 2 minutes. No payment now.</p>
+        <p>See if your room is free, get your booking ID and pay the advance. Takes about 2 minutes.</p>
         <a class="btn btn-gold" href="#advance-booking">Fill booking form</a>
       </div>
       <div class="fcard">
@@ -521,7 +526,7 @@ At least you should visit this hotel once.It is right next to the temple.</p><bu
     </div>
     <div class="faq rv">
       <details><summary>What are the check-in and check-out times?</summary><div class="a">Check-in is from 11:00 AM and check-out is by 9:00 AM. Gold members and above get early check-in from 9 AM when the room is available.</div></details>
-      <details><summary>How do I confirm my booking?</summary><div class="a">Send your dates on WhatsApp or fill in the booking form. We check that the room is free and send you your own payment link for the 50% advance (UPI or bank transfer). Please do not pay before you get it. The balance is paid at check-in. <a href="#booking">See how to book and pay</a>.</div></details>
+      <details><summary>How do I confirm my booking?</summary><div class="a">Choose your dates and room in the booking form. If the room is free you get a booking ID, and with it you can pay the 50% advance right away by UPI or bank transfer. The balance is paid at check-in. <a href="#booking">See how to book and pay</a>.</div></details>
       <details><summary>Can I cancel?</summary><div class="a">Yes. For stays from 1 April to 23 December, cancel 3 or more days before check-in and you get a <span class="rfok">full refund</span> of your advance. <span class="nref">Less than 3 days before, on the day of arrival or a no-show is not refunded.</span> For stays from 24 December to 31 March (our festival months) the advance is <span class="nref">non-refundable</span>. <a href="#cancellation">Read the full policy</a>.</div></details>
       <details><summary>Do you serve food?</summary><div class="a">We are room only, so meals are not served. Govinda's in the ISKCON campus is a 10 minute walk, and there are prasadam stalls right outside our door. Drinking water is provided.</div></details>
       <details><summary>How many guests can stay in a room?</summary><div class="a">Each Deluxe Double and Deluxe Twin room takes up to 3 guests. For groups and festival dates, message us and we will plan the rooms for you.</div></details>
@@ -679,7 +684,7 @@ At least you should visit this hotel once.It is right next to the temple.</p><bu
         </div>
       </fieldset>
       <fieldset><legend>Tariff &amp; Advance</legend>
-        <div class="nopay">No payment now. We first check that your room is free, then send you your own payment link on WhatsApp.</div>
+        <div class="nopay">Send this form first to get your booking ID. The QR code and bank details open right after that.</div>
         <div class="grid">
           <label class="fld"><span>Room rate per night (₹)</span><input id="a_rate" readonly tabindex="-1" data-role="rate" data-l="Room rate per night"></label>
           <label class="fld"><span>Total room price (₹)</span><input id="a_total" readonly tabindex="-1" data-role="total" data-l="Total room price"><small>Each night is priced at the rate for that date, with your member discount if you are signed in. We confirm the final amount on WhatsApp.</small></label>
@@ -703,18 +708,17 @@ At least you should visit this hotel once.It is right next to the temple.</p><bu
         </div>
       </fieldset>
       <div class="send-row">
-        <button class="btn btn-gold" type="submit">Send booking request</button>
-        <p>No payment now. We reply on WhatsApp once we have checked your room.</p>
+        <button class="btn btn-gold" type="submit">Get my booking ID</button>
+        <p>Next you can pay the 50% advance by UPI or bank transfer.</p>
         <p class="err" data-role="senderr" role="alert" hidden></p>
       </div>
     </form>
     <div class="done" hidden>
-      <h3 data-role="donehead">Request received</h3>
+      <h3 data-role="donehead">We are holding your room</h3>
       <p class="bkno" data-role="bkno" hidden></p>
-      <p><strong>Please do not pay yet. We check your room and send you your own payment link on WhatsApp.</strong></p>
-      <p>For a faster reply, tap the button to send us the same details on WhatsApp.</p>
-      <textarea readonly aria-label="Your completed form"></textarea>
-      <div class="acts"><a class="btn btn-gold wa-again" href="#" target="_blank" rel="noopener">Send on WhatsApp too</a><button class="btn btn-line copy-form" type="button">Copy form</button><button class="btn btn-line edit-form" type="button">Edit form</button></div>
+      <p>Pay the 50% advance in the next 30 minutes to book it. After that the room may go to another guest.</p>
+      <div class="acts"><a class="btn btn-gold" data-role="paynow" href="/pay/">Pay the advance now</a><a class="btn btn-line wa-again" href="#" target="_blank" rel="noopener">Send on WhatsApp too</a><a class="btn btn-line" href="/app/?join=1">Join the free membership</a></div>
+      <details><summary>See the details I sent</summary><textarea readonly aria-label="Your completed form"></textarea><div class="acts"><button class="btn btn-line copy-form" type="button">Copy form</button><button class="btn btn-line edit-form" type="button">Edit form</button></div></details>
       <span class="msg" aria-live="polite"></span>
     </div>
   </div>
@@ -1401,6 +1405,6 @@ At least you should visit this hotel once.It is right next to the temple.</p><bu
 </div></div>
 <script src="/pricing.js?v=2"></script>
 <script src="/calendar.js?v=3"></script>
-<script src="/js/site.js?v=2167ba62"></script>
+<script src="/js/site.js?v=e3e3753f"></script>
 </body>
 </html>

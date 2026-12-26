@@ -411,7 +411,7 @@
   function render() {
     var v = $('#view'); if (!v || !S.st) return;
     ({ rooms: viewRooms, add: viewAdd, stock: viewStock, today: viewToday, calendar: viewCalendar, bookings: viewBookings, settings: viewSettings, approvals: viewApprovals, more: viewMore, reports: viewReports, bills: viewBills, attendance: viewAttendance, employees: viewEmployees, housekeeping: viewHousekeeping, expenses: viewExpenses, commission: viewCommission, idcopy: viewIdCopy, regs: viewRegs, photos: viewPhotos, whatsapp: viewWhatsApp, help: viewHelp, changelog: viewChangeLog, laundry: viewLaundry }[S.tab] || (S.me.role === 'Laundry' ? viewLaundry : viewRooms))(v);
-    waBanner(v); pinBanner(v);
+    waBanner(v); onlineBar(v); pinBanner(v);
   }
   /* an easy PIN (a starter one, a repeat or a run) is shown on every page until it is changed */
   function pinBanner(v) {
@@ -511,6 +511,19 @@
     bar.innerHTML = '<b>' + n + ' guest' + (n > 1 ? 's' : '') + ' to message on WhatsApp</b><i>→</i><span>Enquiry, advance, welcome, bill and review messages are ready · tap to send</span>';
     bar.onclick = function () { openWaSend(); };
     v.insertBefore(bar, v.firstChild);
+  }
+  /* online bookings and payments the guests reported: on every page of the app, with a sound the first time (the app looks every 30 seconds) */
+  var onSeen = null;
+  function chime() { try { var A = window.AudioContext || window.webkitAudioContext, a = new A(); [660, 880].forEach(function (f, i) { var o = a.createOscillator(), g = a.createGain(); o.frequency.value = f; g.gain.setValueAtTime(.12, a.currentTime + i * .18); g.gain.exponentialRampToValueAtTime(.001, a.currentTime + i * .18 + .35); o.connect(g); g.connect(a.destination); o.start(a.currentTime + i * .18); o.stop(a.currentTime + i * .18 + .4); }); setTimeout(function () { a.close(); }, 1200); } catch (e) {} }
+  function onlineBar(v) {
+    var l = S.st && S.st.online || []; if (!mgr()) return;
+    var keys = l.map(function (x) { return x.id + (x.paid ? '$' : ''); }), fresh = onSeen && keys.filter(function (k) { return onSeen.indexOf(k) < 0; }).length; onSeen = keys;
+    if (fresh) { chime(); vibrate(); toast(l[0].paid ? 'Payment to check: ' + l[0].guest : 'New online booking: ' + l[0].guest); }
+    l.slice(0, 4).reverse().forEach(function (x) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'wa-send-bar on-bar' + (x.paid ? ' on-paid' : '');
+      b.innerHTML = '<b>' + (x.paid ? 'Paid ' + inr(x.paid) + '? Check the account · ' : 'New online booking · ') + esc(x.guest) + '</b><i>→</i><span>' + esc(dShort(x.checkin)) + ' to ' + esc(dShort(x.checkout)) + ' · ' + x.rooms + (x.rooms > 1 ? ' rooms' : ' room') + ' · ' + esc(tShort(x.at)) + (x.paid ? ' · tap to approve or cancel' : ' · waiting for the guest to pay') + '</span>';
+      b.onclick = function () { openBooking(x.id); }; v.insertBefore(b, v.firstChild);
+    });
   }
   function waHref(phone, text) { return 'https://wa.me/' + nkPhoneTel(phone).slice(1) + '?text=' + encodeURIComponent(text); }
   /* ---------- WhatsApp beside the staff app (owner, 24 Dec 2026) ----------

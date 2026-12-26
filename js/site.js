@@ -619,6 +619,13 @@ try{
     for(var i=0;i<kinds.length;i++){var d=window.nkSold(kinds[i],ci.value,co.value);if(d)return d;}
     return '';
   }
+  /* the room list says which types are sold out for the chosen dates */
+  function typeMarks(f){
+    var ci=f.querySelector('[data-role=ci]').value,co=f.querySelector('[data-role=co]').value,sel=f.querySelector('[data-role=room]');
+    if(!window.nkSold)return;
+    [].forEach.call(sel.options,function(o){var sold=!!(ci&&co&&window.nkSold(roomKey(o.value),ci,co)),was=o.dataset.sold==='1';if(sold===was)return;o.dataset.sold=sold?'1':'';o.textContent=nkT(o.value)+(sold?' · '+nkT('Sold out'):'');});
+  }
+  function lockShow(on){var a=document.getElementById('plOpen'),b=document.getElementById('plSold');if(a&&b){a.hidden=on;b.hidden=!on;}}
   function soldShow(f,on){var so=f.querySelector('[data-role=soldout]');if(!so)return;so.hidden=!on;f.querySelector('button[type=submit]').disabled=on;}
   // live calculations inside each form
   function calc(f){
@@ -648,7 +655,7 @@ try{
     }
     if(total){var q=rooms?Math.max(1,+rooms.value||1):1,tt=mix?(nights>0?mq.reduce(function(a,x){return a+x.total;},0):0):qq?qq.total*q:0;total.value=nights>0?inr(tt):'';
       var a50=f.querySelector('[data-role=adv50]');if(a50)a50.value=nights>0?inr(Math.ceil(tt/2)):'';}
-    if(f.id==='fAdv')soldShow(f,!!soldNight(f));
+    if(f.id==='fAdv'){typeMarks(f);var sn=!!soldNight(f);soldShow(f,sn);if(ci.value&&co.value)lockShow(sn);}
   }
   document.querySelectorAll('.wform').forEach(function(f){
     var t=new Date();t.setHours(12,0,0,0);
@@ -680,6 +687,12 @@ try{
   }
   window.addEventListener('hashchange',route);
   route();
+  (function(){
+    var pf=document.getElementById('plForm'),q=document.getElementById('plQr');if(!pf)return;
+    var h='',r=7;for(var i=0;i<441;i++){r=(r*73+41)%509;if(r%2)h+='<rect x="'+(i%21)+'" y="'+Math.floor(i/21)+'" width="1" height="1"/>';}q.innerHTML=h; /* a drawing, not the real code */
+    pf.addEventListener('submit',function(e){e.preventDefault();var x=document.getElementById('plId').value.toUpperCase().replace(/[^A-Z0-9]/g,''),er=document.getElementById('plErr');er.hidden=x.length>=6;if(x.length>=6)location.href='/pay/?b='+x;});
+    ['ci','co','rm'].forEach(function(i){var el=document.getElementById(i);if(el)el.addEventListener('change',function(){var a=document.getElementById('ci').value,b=document.getElementById('co').value;if(window.nkSold&&a&&b)lockShow(!!window.nkSold(roomKey(document.getElementById('rm').value),a,b));});});
+  })();
   window.addEventListener('nkav',function(){var f=document.getElementById('fAdv');if(f)calc(f);});
 
   // foreign nationals section
@@ -726,7 +739,7 @@ try{
       }
       if(lines.length)out.push('*'+s.querySelector('legend').textContent.toUpperCase()+'*\n'+lines.join('\n'));
     });
-    out.push({fReg:'I will send a photo of my ID proof in this chat.',fAdv:'Please check my room and send me the payment link. I have not paid yet.',fMem:'Please add me as a Nikadi member.'}[f.id]||'');
+    out.push({fReg:'I will send a photo of my ID proof in this chat.',fAdv:'I booked on the website and will pay the advance with my booking ID.',fMem:'Please add me as a Nikadi member.'}[f.id]||'');
     return out.join('\n\n');
   }
 
@@ -744,7 +757,7 @@ try{
           roomType:(f.querySelector('[data-role=mixsum]')||{}).value||g('a_room'),checkin:g('a_ci'),checkout:g('a_co'),waOk:!!(document.getElementById('a_wa')||{}).checked,notes:[g('a_city'),g('a_cit')?'Arrival '+g('a_cit'):'',extras,g('a_req')].filter(Boolean).join(' · ')};
         /* the request is saved with our front desk first; only then does the guest see "Request received" */
         var bt=f.querySelector('button[type=submit]'),lab=bt.textContent,er=f.querySelector('[data-role=senderr]'),no=done.querySelector('[data-role=bkno]');
-        var finish=function(id){bt.disabled=false;bt.textContent=lab;no.hidden=!id;no.textContent=id?nkT('Your request number: {0}').replace('{0}',id):'';if(id){text+='\n\nRequest number: '+id;ta.value=text;again.href='https://wa.me/'+WA_NO+'?text='+encodeURIComponent(text);}
+        var finish=function(id){bt.disabled=false;bt.textContent=lab;no.hidden=!id;no.textContent=id?nkT('Your booking ID: {0}').replace('{0}',id):'';if(id){text+='\n\nBooking ID: '+id;done.querySelector('[data-role=paynow]').href='/pay/?b='+id;ta.value=text;again.href='https://wa.me/'+WA_NO+'?text='+encodeURIComponent(text);}
           f.hidden=true;done.hidden=false;var sh=f.closest('.sheet');if(sh)sh.scrollTop=0;};
         er.hidden=true;bt.disabled=true;bt.textContent=nkT('Checking your room…');
         var ctl=window.AbortController?new AbortController():null,tm=setTimeout(function(){if(ctl)ctl.abort();},25000);
@@ -1464,7 +1477,12 @@ try{
     var a=$('ci'),b=$('co'),r=$('rm');if(!a||!b)return;
     a.value=ci;b.value=co;if(r)r.selectedIndex=type==='Large Twin'?2:type==='Deluxe Twin'?1:0;
     [a,b,r].forEach(function(el){if(!el)return;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));});
-    if(window.nkBookWA)window.nkBookWA();
+    var fci=$('a_ci'),fco=$('a_co'),fr=$('a_room'),gu=$('gu'),ad=$('a_ad');
+    if(!fci){if(window.nkBookWA)window.nkBookWA();return;}
+    if(window.nkTrack)window.nkTrack('book');
+    fci.value=ci;fco.value=co;fr.selectedIndex=type==='Large Twin'?2:type==='Deluxe Twin'?1:0;if(gu&&ad&&+gu.value)ad.value=gu.value;
+    [fci,fco,fr].forEach(function(el){el.dispatchEvent(new Event('change',{bubbles:true}));});
+    location.hash='advance-booking';
   });
   function load(){
     var cached=null;try{cached=JSON.parse(sessionStorage.getItem('nk_av')||'null');}catch(e){}

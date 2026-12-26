@@ -986,3 +986,4 @@ button,a,[role=button],.btn,.idc-slot{touch-action:manipulation;-webkit-user-sel
 .note.said .said-ref{display:inline;font-variant-numeric:tabular-nums;letter-spacing:.04em}
 .said-bad{color:var(--red);font-weight:600}
 .said-tag,.bcard span.said-tag:not(.st-pill){color:var(--gold);font-weight:600}
+.on-bar.on-paid{border-color:#5fbf86;background:rgba(95,191,134,.14)}.on-bar.on-paid b,.on-bar.on-paid i{color:#7fd6a2}

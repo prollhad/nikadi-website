@@ -902,12 +902,13 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
   ok((await call('deskBookingRequest', { ...base, guest: 'Sold Out', phone: '9800077001' })).error === 'sold_out', 'front desk said Sold out');
   await call('deskSiteShow', { token: ow, day: a, show: 'auto' });
   const r1 = await call('deskBookingRequest', { ...base, guest: 'Guest One', phone: '9800077001' }); ok(r1.ok, 'request 1 ' + JSON.stringify(r1));
-  let i1 = await call('deskPayInfo', { b: r1.id }); ok(i1.state === 'checking' && !i1.upi && !i1.bank && !JSON.stringify(i1).includes('9800077001'), 'nothing to pay before the desk says yes');
-  await call('deskWaKitSent', { token: ow, ref: r1.id, kind: 'advpending', phone: '9800077001', name: 'x' });
-  i1 = await call('deskPayInfo', { b: r1.id }); ok(i1.state === 'pay' && i1.upi && i1.due > 0, 'pay after the advance message');
+  const i1 = await call('deskPayInfo', { b: r1.id }); ok(i1.state === 'pay' && i1.upi && i1.due > 0 && i1.hold > 0 && !JSON.stringify(i1).includes('9800077001'), 'free room: pay at once, room held ' + JSON.stringify(i1));
+  await call('deskSiteShow', { token: ow, day: a, show: 'full' }); const ix = await call('deskPayInfo', { b: r1.id }); ok(ix.state === 'full' && !ix.upi && !ix.bank && !ix.uri, 'Sold out switched on: details locked'); await call('deskSiteShow', { token: ow, day: a, show: 'auto' });
+  const r1b = await call('deskBookingRequest', { ...base, guest: 'Second Online', phone: '9800077011' }); ok(r1b.ok, 'second online'); ok((await call('deskBookingRequest', { ...base, guest: 'Third Online', phone: '9800077012' })).error === 'sold_out', 'both rooms are held');
+  await call('deskBookingCancel', { token: ow, id: r1b.id, reason: 'test' }); ok((await call('deskState', { token: ow })).online.some(x => x.id === r1.id), 'new online booking in the staff app');
   const mk = async (g, p) => (await call('deskBookingCreate', { ...base, token: ow, guest: g, phone: p })).booking.id;
   const b2 = await mk('Guest Two', '9800077002'), b3 = await mk('Guest Three', '9800077003');
-  ok((await call('deskPayInfo', { b: b3 })).state === 'pay', 'desk booking can pay');
+  ok((await call('deskPayInfo', { b: b3 })).state === 'pay', 'desk booking can pay ' + JSON.stringify(await call('deskPayInfo', { b: b3 })));
   ok((await call('deskPayReport', { b: b2, ref: '123', amount: 2500 })).error === 'bad_ref', 'bad ref');
   const rep = await call('deskPayReport', { b: b2, ref: '111122223333', amount: 2500, method: 'UPI' }); ok(rep.ok, 'report ' + JSON.stringify(rep));
   ok((await call('deskPayInfo', { b: b2 })).state === 'reported', 'reported');

@@ -530,7 +530,7 @@ html.moon-far .moon canvas{opacity:.16}
 .refundok{border:2px solid #6fd39a;background:rgba(90,200,140,.13);border-radius:10px;padding:12px 14px;color:var(--ink);line-height:1.5;font-size:.95rem}
 .refundok[hidden]{display:none}.refundok b{display:block;color:#8fe0a8;font-weight:700;letter-spacing:.05em;font-size:1.02rem}
 .festwarn{border:2px solid #ff8a8a;background:rgba(255,110,110,.14);border-radius:10px;padding:12px 14px;color:var(--ink);line-height:1.5;font-size:.95rem}
-.festwarn[hidden]{display:none}.soldout{display:block}.nopay{border-left:3px solid var(--gold);background:rgba(217,173,85,.1);padding:12px 14px;border-radius:0 10px 10px 0;margin-bottom:16px;line-height:1.5}.bkno{color:var(--gold-hi)!important;font-weight:700;font-size:1.1rem}.send-row .err{color:#ff9e9e;flex-basis:100%}.send-row .btn:disabled{opacity:.45;cursor:not-allowed}.festwarn b{display:block;color:#ff9e9e;font-weight:700;letter-spacing:.05em;font-size:1.02rem}
+.festwarn[hidden]{display:none}.soldout{display:block}.paylock{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);border:1px solid rgba(217,173,85,.45);border-radius:var(--r);background:var(--panel);overflow:hidden}.pl-pic{position:relative;min-height:300px;overflow:hidden}.pl-fz{filter:blur(10px);opacity:.55;display:grid;justify-items:center;align-content:center;gap:6px;height:100%;padding:24px;user-select:none;pointer-events:none}.pl-fz svg{width:210px;background:#fff;padding:12px;border-radius:14px}.pl-over{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;text-align:center;padding:24px;background:rgba(8,12,30,.5);color:var(--gold)}.pl-over b{color:var(--ink);font-size:1.1rem;max-width:18em;text-wrap:balance}.pl-over #plSold{color:#ff9e9e}.paylock form{display:grid;gap:14px;padding:28px;align-content:center}.paylock h3{font-size:1.6rem}.paylock label{display:grid;gap:8px}.paylock label span{color:var(--muted);font-size:.9rem}.paylock input{width:100%;min-height:52px;border-radius:12px;border:1px solid var(--line);background:#080c1e;color:var(--ink);font-family:inherit;font-size:16px;padding:0 16px;letter-spacing:.04em}.paylock input::placeholder{color:rgba(244,238,223,.35)}.paylock input:focus-visible{outline:2px solid var(--gold)}.paylock .err{color:#ff9e9e}.paylock .btn{text-align:center}@media(max-width:760px){.paylock{grid-template-columns:minmax(0,1fr)}}.nopay{border-left:3px solid var(--gold);background:rgba(217,173,85,.1);padding:12px 14px;border-radius:0 10px 10px 0;margin-bottom:16px;line-height:1.5}.bkno{color:var(--gold-hi)!important;font-weight:700;font-size:1.1rem}.send-row .err{color:#ff9e9e;flex-basis:100%}.send-row .btn:disabled{opacity:.45;cursor:not-allowed}.festwarn b{display:block;color:#ff9e9e;font-weight:700;letter-spacing:.05em;font-size:1.02rem}
 .cpol-card.no{border-color:rgba(255,138,138,.45);border-left:3px solid #ff8a8a;background:rgba(255,120,120,.08)}.cpol-card.no b{color:#ff9e9e}.cpol-card.no .cpol-when{color:#ffb3b3}.rfok{color:#8fe0a8!important;font-weight:700}.nref{color:#ff9e9e}
 .cpol-list{margin:0;display:grid;gap:14px}.cpol-list div{display:grid;grid-template-columns:170px minmax(0,1fr);gap:16px;border-top:1px solid var(--line);padding-top:14px}
 @media (max-width:640px){.cpol-list div{grid-template-columns:1fr;gap:4px}}
@@ -617,7 +617,7 @@ footer .brand b{font-size:1.2rem}
 .done h3{font-size:2rem}
 .done p{color:var(--muted)}
 .done textarea{min-height:220px;font-size:.85rem!important;line-height:1.5}
-.done .acts{display:flex;flex-wrap:wrap;gap:10px}
+.done details summary{cursor:pointer;color:var(--gold-hi);padding:6px 0}.done details textarea{width:100%;margin:8px 0}.done .acts{display:flex;flex-wrap:wrap;gap:10px}
 .done .btn{padding:11px 18px}
 
 /* membership */
@@ -2106,7 +2106,7 @@ At least you should visit this hotel once.It is right next to the temple.</p><bu
       <div class="avc-months" id="avcMonths"></div>
       <div class="avc-foot">
         <p id="avcSel" aria-live="polite">Pick your check-in date.</p>
-        <div class="avc-acts"><button type="button" class="btn btn-line" id="avcClear" hidden>Clear dates</button><a class="btn btn-gold" id="avcBook" href="#home" hidden>Book these dates on WhatsApp</a></div>
+        <div class="avc-acts"><button type="button" class="btn btn-line" id="avcClear" hidden>Clear dates</button><a class="btn btn-gold" id="avcBook" href="#home" hidden>Book these dates</a></div>
       </div>
       <p class="avc-pol" id="avcPol" aria-live="polite" hidden></p>
       <div class="avc-terms"><a class="btn btn-line" href="#cancellation">Full cancellation policy</a><a class="btn btn-line" href="#rules">Terms and house rules</a></div>
@@ -2578,13 +2578,13 @@ At least you should visit this hotel once.It is right next to the temple.</p><bu
     <div class="head rv">
       <p class="kicker rule">Booking and payment</p>
       <h2>Reserve in three simple steps</h2>
-      <p>Choose your dates and send your request. We confirm that your room is free first, and only then do you pay the advance.</p>
+      <p>See which rooms are free, get your booking ID and pay the advance right away.</p>
     </div>
     <div class="pay">
       <ol class="steps">
-        <li><div><h3>Send your dates</h3><p>Fill in the booking form below, or message us on WhatsApp. Sold-out dates are marked. No payment at this step.</p></div></li>
-        <li><div><h3>We confirm your room</h3><p>We check that the room is free and send you your own payment link on WhatsApp. Please do not pay before you get it.</p></div></li>
-        <li><div><h3>Pay the 50% advance</h3><p>Open your link, pay half of the total room price by UPI or bank transfer, and enter the payment number there. We send your booking confirmation, and the balance is paid at check-in.</p></div></li>
+        <li><div><h3>Choose your dates and room</h3><p>Pick your dates and room type in the booking form. You see straight away if a room is free, and sold-out nights are marked.</p></div></li>
+        <li><div><h3>Get your booking ID</h3><p>Fill in your details and you get a booking ID at once. We hold the room for you for 30 minutes.</p></div></li>
+        <li><div><h3>Pay the 50% advance</h3><p>Your booking ID opens the QR code and bank details. After paying, enter the payment number: it reaches our front desk at once, and we confirm on WhatsApp once we have checked it.</p></div></li>
       </ol>
       <div class="cpol" id="cancellation">
         <p class="kicker">Advance and cancellation policy</p>
@@ -2610,12 +2610,17 @@ At least you should visit this hotel once.It is right next to the temple.</p><bu
           <div><dt>If we have to cancel</dt><dd>In the rare case that we cannot give you the room, we refund your full advance.</dd></div>
         </dl>
       </div>
+      <div class="paylock" id="paylock">
+        <div class="pl-pic"><div class="pl-fz" aria-hidden="true"><svg viewBox="0 0 21 21" id="plQr"></svg><p>●●●●●●●●●●●●●●</p><p>●●●●●●●●●●●</p></div>
+          <div class="pl-over"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></svg><b id="plOpen">Enter your booking ID to see the QR code and bank details</b><b id="plSold" hidden>No bank details available for these dates, as the rooms are sold out.</b></div></div>
+        <form id="plForm" novalidate><h3>Pay the 50% advance</h3><label class="fld"><span>Booking ID</span><input id="plId" autocomplete="off" autocapitalize="characters" maxlength="12" placeholder="B2JNW53HI"></label><p class="err" id="plErr" role="alert" hidden>Please enter the booking ID from your booking.</p><button class="btn btn-gold" type="submit">Show payment details</button><a class="btn btn-line" href="#advance-booking">No booking ID yet? Book now</a></form>
+      </div>
     </div>
     <div class="forms" id="forms">
       <div class="fcard">
         <p class="kicker">Step before you travel</p>
         <h3>Advance Booking Form</h3>
-        <p>Send your dates, guests and room choice. Takes about 2 minutes. No payment now.</p>
+        <p>See if your room is free, get your booking ID and pay the advance. Takes about 2 minutes.</p>
         <a class="btn btn-gold" href="#advance-booking">Fill booking form</a>
       </div>
       <div class="fcard">
@@ -2694,7 +2699,7 @@ At least you should visit this hotel once.It is right next to the temple.</p><bu
     </div>
     <div class="faq rv">
       <details><summary>What are the check-in and check-out times?</summary><div class="a">Check-in is from 11:00 AM and check-out is by 9:00 AM. Gold members and above get early check-in from 9 AM when the room is available.</div></details>
-      <details><summary>How do I confirm my booking?</summary><div class="a">Send your dates on WhatsApp or fill in the booking form. We check that the room is free and send you your own payment link for the 50% advance (UPI or bank transfer). Please do not pay before you get it. The balance is paid at check-in. <a href="#booking">See how to book and pay</a>.</div></details>
+      <details><summary>How do I confirm my booking?</summary><div class="a">Choose your dates and room in the booking form. If the room is free you get a booking ID, and with it you can pay the 50% advance right away by UPI or bank transfer. The balance is paid at check-in. <a href="#booking">See how to book and pay</a>.</div></details>
       <details><summary>Can I cancel?</summary><div class="a">Yes. For stays from 1 April to 23 December, cancel 3 or more days before check-in and you get a <span class="rfok">full refund</span> of your advance. <span class="nref">Less than 3 days before, on the day of arrival or a no-show is not refunded.</span> For stays from 24 December to 31 March (our festival months) the advance is <span class="nref">non-refundable</span>. <a href="#cancellation">Read the full policy</a>.</div></details>
       <details><summary>Do you serve food?</summary><div class="a">We are room only, so meals are not served. Govinda's in the ISKCON campus is a 10 minute walk, and there are prasadam stalls right outside our door. Drinking water is provided.</div></details>
       <details><summary>How many guests can stay in a room?</summary><div class="a">Each Deluxe Double and Deluxe Twin room takes up to 3 guests. For groups and festival dates, message us and we will plan the rooms for you.</div></details>
@@ -2854,7 +2859,7 @@ At least you should visit this hotel once.It is right next to the temple.</p><bu
         </div>
       </fieldset>
       <fieldset><legend>Tariff &amp; Advance</legend>
-        <div class="nopay">No payment now. We first check that your room is free, then send you your own payment link on WhatsApp.</div>
+        <div class="nopay">Send this form first to get your booking ID. The QR code and bank details open right after that.</div>
         <div class="grid">
           <label class="fld"><span>Room rate per night (₹)</span><input id="a_rate" readonly tabindex="-1" data-role="rate" data-l="Room rate per night"></label>
           <label class="fld"><span>Total room price (₹)</span><input id="a_total" readonly tabindex="-1" data-role="total" data-l="Total room price"><small>Each night is priced at the rate for that date, with your member discount if you are signed in. We confirm the final amount on WhatsApp.</small></label>
@@ -2878,18 +2883,17 @@ At least you should visit this hotel once.It is right next to the temple.</p><bu
         </div>
       </fieldset>
       <div class="send-row">
-        <button class="btn btn-gold" type="submit">Send booking request</button>
-        <p>No payment now. We reply on WhatsApp once we have checked your room.</p>
+        <button class="btn btn-gold" type="submit">Get my booking ID</button>
+        <p>Next you can pay the 50% advance by UPI or bank transfer.</p>
         <p class="err" data-role="senderr" role="alert" hidden></p>
       </div>
     </form>
     <div class="done" hidden>
-      <h3 data-role="donehead">Request received</h3>
+      <h3 data-role="donehead">We are holding your room</h3>
       <p class="bkno" data-role="bkno" hidden></p>
-      <p><strong>Please do not pay yet. We check your room and send you your own payment link on WhatsApp.</strong></p>
-      <p>For a faster reply, tap the button to send us the same details on WhatsApp.</p>
-      <textarea readonly aria-label="Your completed form"></textarea>
-      <div class="acts"><a class="btn btn-gold wa-again" href="#" target="_blank" rel="noopener">Send on WhatsApp too</a><button class="btn btn-line copy-form" type="button">Copy form</button><button class="btn btn-line edit-form" type="button">Edit form</button></div>
+      <p>Pay the 50% advance in the next 30 minutes to book it. After that the room may go to another guest.</p>
+      <div class="acts"><a class="btn btn-gold" data-role="paynow" href="/pay/">Pay the advance now</a><a class="btn btn-line wa-again" href="#" target="_blank" rel="noopener">Send on WhatsApp too</a><a class="btn btn-line" href="/app/?join=1">Join the free membership</a></div>
+      <details><summary>See the details I sent</summary><textarea readonly aria-label="Your completed form"></textarea><div class="acts"><button class="btn btn-line copy-form" type="button">Copy form</button><button class="btn btn-line edit-form" type="button">Edit form</button></div></details>
       <span class="msg" aria-live="polite"></span>
     </div>
   </div>
@@ -4073,6 +4077,13 @@ var WA = "917501101137";
     for(var i=0;i<kinds.length;i++){var d=window.nkSold(kinds[i],ci.value,co.value);if(d)return d;}
     return '';
   }
+  /* the room list says which types are sold out for the chosen dates */
+  function typeMarks(f){
+    var ci=f.querySelector('[data-role=ci]').value,co=f.querySelector('[data-role=co]').value,sel=f.querySelector('[data-role=room]');
+    if(!window.nkSold)return;
+    [].forEach.call(sel.options,function(o){var sold=!!(ci&&co&&window.nkSold(roomKey(o.value),ci,co)),was=o.dataset.sold==='1';if(sold===was)return;o.dataset.sold=sold?'1':'';o.textContent=nkT(o.value)+(sold?' · '+nkT('Sold out'):'');});
+  }
+  function lockShow(on){var a=document.getElementById('plOpen'),b=document.getElementById('plSold');if(a&&b){a.hidden=on;b.hidden=!on;}}
   function soldShow(f,on){var so=f.querySelector('[data-role=soldout]');if(!so)return;so.hidden=!on;f.querySelector('button[type=submit]').disabled=on;}
   // live calculations inside each form
   function calc(f){
@@ -4102,7 +4113,7 @@ var WA = "917501101137";
     }
     if(total){var q=rooms?Math.max(1,+rooms.value||1):1,tt=mix?(nights>0?mq.reduce(function(a,x){return a+x.total;},0):0):qq?qq.total*q:0;total.value=nights>0?inr(tt):'';
       var a50=f.querySelector('[data-role=adv50]');if(a50)a50.value=nights>0?inr(Math.ceil(tt/2)):'';}
-    if(f.id==='fAdv')soldShow(f,!!soldNight(f));
+    if(f.id==='fAdv'){typeMarks(f);var sn=!!soldNight(f);soldShow(f,sn);if(ci.value&&co.value)lockShow(sn);}
   }
   document.querySelectorAll('.wform').forEach(function(f){
     var t=new Date();t.setHours(12,0,0,0);
@@ -4134,6 +4145,12 @@ var WA = "917501101137";
   }
   window.addEventListener('hashchange',route);
   route();
+  (function(){
+    var pf=document.getElementById('plForm'),q=document.getElementById('plQr');if(!pf)return;
+    var h='',r=7;for(var i=0;i<441;i++){r=(r*73+41)%509;if(r%2)h+='<rect x="'+(i%21)+'" y="'+Math.floor(i/21)+'" width="1" height="1"/>';}q.innerHTML=h; /* a drawing, not the real code */
+    pf.addEventListener('submit',function(e){e.preventDefault();var x=document.getElementById('plId').value.toUpperCase().replace(/[^A-Z0-9]/g,''),er=document.getElementById('plErr');er.hidden=x.length>=6;if(x.length>=6)location.href='/pay/?b='+x;});
+    ['ci','co','rm'].forEach(function(i){var el=document.getElementById(i);if(el)el.addEventListener('change',function(){var a=document.getElementById('ci').value,b=document.getElementById('co').value;if(window.nkSold&&a&&b)lockShow(!!window.nkSold(roomKey(document.getElementById('rm').value),a,b));});});
+  })();
   window.addEventListener('nkav',function(){var f=document.getElementById('fAdv');if(f)calc(f);});
 
   // foreign nationals section
@@ -4180,7 +4197,7 @@ var WA = "917501101137";
       }
       if(lines.length)out.push('*'+s.querySelector('legend').textContent.toUpperCase()+'*\n'+lines.join('\n'));
     });
-    out.push({fReg:'I will send a photo of my ID proof in this chat.',fAdv:'Please check my room and send me the payment link. I have not paid yet.',fMem:'Please add me as a Nikadi member.'}[f.id]||'');
+    out.push({fReg:'I will send a photo of my ID proof in this chat.',fAdv:'I booked on the website and will pay the advance with my booking ID.',fMem:'Please add me as a Nikadi member.'}[f.id]||'');
     return out.join('\n\n');
   }
 
@@ -4198,7 +4215,7 @@ var WA = "917501101137";
           roomType:(f.querySelector('[data-role=mixsum]')||{}).value||g('a_room'),checkin:g('a_ci'),checkout:g('a_co'),waOk:!!(document.getElementById('a_wa')||{}).checked,notes:[g('a_city'),g('a_cit')?'Arrival '+g('a_cit'):'',extras,g('a_req')].filter(Boolean).join(' · ')};
         /* the request is saved with our front desk first; only then does the guest see "Request received" */
         var bt=f.querySelector('button[type=submit]'),lab=bt.textContent,er=f.querySelector('[data-role=senderr]'),no=done.querySelector('[data-role=bkno]');
-        var finish=function(id){bt.disabled=false;bt.textContent=lab;no.hidden=!id;no.textContent=id?nkT('Your request number: {0}').replace('{0}',id):'';if(id){text+='\n\nRequest number: '+id;ta.value=text;again.href='https://wa.me/'+WA_NO+'?text='+encodeURIComponent(text);}
+        var finish=function(id){bt.disabled=false;bt.textContent=lab;no.hidden=!id;no.textContent=id?nkT('Your booking ID: {0}').replace('{0}',id):'';if(id){text+='\n\nBooking ID: '+id;done.querySelector('[data-role=paynow]').href='/pay/?b='+id;ta.value=text;again.href='https://wa.me/'+WA_NO+'?text='+encodeURIComponent(text);}
           f.hidden=true;done.hidden=false;var sh=f.closest('.sheet');if(sh)sh.scrollTop=0;};
         er.hidden=true;bt.disabled=true;bt.textContent=nkT('Checking your room…');
         var ctl=window.AbortController?new AbortController():null,tm=setTimeout(function(){if(ctl)ctl.abort();},25000);
@@ -4885,7 +4902,12 @@ row.querySelectorAll('.igc').forEach(function(c){var q=c.querySelector('[data-in
     var a=$('ci'),b=$('co'),r=$('rm');if(!a||!b)return;
     a.value=ci;b.value=co;if(r)r.selectedIndex=type==='Large Twin'?2:type==='Deluxe Twin'?1:0;
     [a,b,r].forEach(function(el){if(!el)return;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));});
-    if(window.nkBookWA)window.nkBookWA();
+    var fci=$('a_ci'),fco=$('a_co'),fr=$('a_room'),gu=$('gu'),ad=$('a_ad');
+    if(!fci){if(window.nkBookWA)window.nkBookWA();return;}
+    if(window.nkTrack)window.nkTrack('book');
+    fci.value=ci;fco.value=co;fr.selectedIndex=type==='Large Twin'?2:type==='Deluxe Twin'?1:0;if(gu&&ad&&+gu.value)ad.value=gu.value;
+    [fci,fco,fr].forEach(function(el){el.dispatchEvent(new Event('change',{bubbles:true}));});
+    location.hash='advance-booking';
   });
   function load(){
     var cached=null;try{cached=JSON.parse(sessionStorage.getItem('nk_av')||'null');}catch(e){}

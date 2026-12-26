@@ -279,7 +279,7 @@
   function bookingHTML(b){
     return '<div class="stay"><div class="stay-top"><b>'+nkEsc(dS(b.checkin))+' → '+nkEsc(dS(b.checkout))+'</b><span class="chip s-'+nkEsc(String(b.status).toLowerCase().replace(/\s+/g,'-'))+'">'+nkEsc(BST[b.status]||b.status)+'</span></div>'+
       '<p>'+b.nights+' night'+(b.nights>1?'s':'')+' · '+b.guests+' guest'+(b.guests>1?'s':'')+' · '+(b.rooms?'Room '+nkEsc(b.rooms):nkEsc(b.roomType))+'</p>'+
-      '<p class="stay-money"><span>'+nkInr(b.rate)+' / night · total '+nkInr(b.total)+'</span><span>'+(b.status==='Pending'?'Advance '+nkInr(b.advanceDue)+' to confirm':b.advancePaid?'Paid '+nkInr(b.advancePaid-(b.refunded||0)):'')+'</span></p></div>';
+      '<p class="stay-money"><span>'+nkInr(b.rate)+' / night · total '+nkInr(b.total)+'</span><span>'+(b.status==='Pending'?'Advance '+nkInr(b.advanceDue)+' to confirm':b.advancePaid?'Paid '+nkInr(b.advancePaid-(b.refunded||0)):'')+'</span></p>'+(b.status==='Pending'?'<a class="btn btn-gold" href="../pay/?b='+nkEsc(b.id)+'">Pay the advance</a>':'')+'</div>';
   }
   function stayHTML(s){
     return '<div class="stay"><div class="stay-top"><b>'+nkEsc(dS(s.checkin))+' → '+nkEsc(dS(s.checkout))+'</b><span class="chip">'+(s.status==='In house'?'Staying now':'Room '+nkEsc(s.room))+'</span></div>'+
@@ -324,7 +324,7 @@
         '<div class="sum" id="bkSum"></div>'+
         '<div class="note"><b>Advance and cancellation</b>'+POLICY+'</div>'+
         '<p class="err" id="bkErr"></p><button class="btn btn-gold" id="bkBtn" type="submit">Send booking request</button>'+
-        '<p class="small">We check availability and send payment details on WhatsApp. Your booking is confirmed once the 50% advance is received.</p></form>');
+        '<p class="small">If the room is free you get a booking ID and can pay the 50% advance right away. Your booking is confirmed once we have received it.</p></form>');
       var room=types[0];
       function sum(){
         var n=nightsOf($('bkIn').value,$('bkOut').value),g=Math.max(1,+$('bkGuests').value.replace(/\D/g,'')||1),rn=Math.ceil(g/3),q=NikadiRates.quote(room,$('bkIn').value,$('bkOut').value,rn,t.discount);
@@ -345,8 +345,9 @@
         nkApi('book',d).then(function(r){
           busy(b,false);S.stays=r.stays||S.stays;
           show('<div style="display:grid;gap:8px;text-align:center;justify-items:center"><p class="kicker">Request sent</p><h1 class="title">Thank you, '+nkEsc(m.firstName)+'!</h1>'+
-            '<p class="sub">We have your request for '+nkEsc(dS(d.checkin))+' to '+nkEsc(dS(d.checkout))+' at your '+nkEsc(m.tier)+' rate of '+nkInr(r.rate)+' per night. We will message you on WhatsApp with availability and payment details.</p></div>'+
-            '<a class="btn btn-gold" target="_blank" rel="noopener" href="'+nkWa('Hare Krishna! I just sent booking request '+r.booking+' from the member app ('+dS(d.checkin)+' to '+dS(d.checkout)+', '+d.guests+' guests).')+'">Message us on WhatsApp</a>'+
+            '<p class="sub">We have your request for '+nkEsc(dS(d.checkin))+' to '+nkEsc(dS(d.checkout))+' at your '+nkEsc(m.tier)+' rate of '+nkInr(r.rate)+' per night. Your booking ID is <b>'+nkEsc(r.booking)+'</b>. We hold the room for you for 30 minutes: pay the advance now to book it.</p></div>'+
+            '<a class="btn btn-gold" href="../pay/?b='+nkEsc(r.booking)+'">Pay the advance now</a>'+
+            '<a class="btn btn-line" target="_blank" rel="noopener" href="'+nkWa('Hare Krishna! I just sent booking request '+r.booking+' from the member app ('+dS(d.checkin)+' to '+dS(d.checkout)+', '+d.guests+' guests).')+'">Message us on WhatsApp</a>'+
             '<button class="btn btn-line" type="button" id="toStays">See my bookings</button>');
           $('toStays').onclick=function(){dash('stays');};
         },function(c){busy(b,false);err.textContent=nkError(c);});
