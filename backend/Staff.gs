@@ -45,6 +45,7 @@ var DESK_LINEN_VERSION = '2'; // bump to run linenAll's one-time update again (r
 var DESK_LINEN_PLACES = { store: 'Clean in store', rooms: 'In rooms', dirty: 'Used, waiting for laundry', laundry: 'At the laundry', reuse: 'Kept for reuse (not washed yet)' };
 /* Things that are never washed (pillows, blankets, mattresses) always go back to the clean store; only washable ones can be kept for reuse. */
 /* Free stays (no charge): whose guest they are. Items given are still counted and taken from stock, at ₹0. */
+var DESK_HOLD = 'Held'; /* a room kept for someone with only a rough name ("Vapi's guest"): a Confirmed booking whose `comp` is this, so it blocks the room everywhere (desk, website, member app) and carries no money or messages */
 var DESK_COMP_HOSTS = ['AGD Guest', "Prahlad's Guest", "Debarun's Guest"];
 var DESK_FREE_WATER = 2; // free water bottles every room gets at check-in (taken from stock automatically)
 var DESK_BILL_URL = 'https://www.nikadiguesthouse.com/bill/?id='; // the QR code on every bill opens this + the bill's secret id
@@ -380,7 +381,7 @@ function deskCore(db, hooks) {
     Staff: ['rooms', 'guest', 'inroom', 'calendar', 'housekeeping', 'add', 'stock', 'laundry'],
     Laundry: ['laundry'] };
   var AREA_OF = {}; // actions that belong to one page: refused when the role does not have that page
-  [['checkin', 'checkIn checkOut undoCheckin undoCheckout bookingCheckIn'], ['bookings', 'bookings booking confirmation bookingCreate bookingUpdate bookingConfirm bookingAdvance bookingPay bookingCancel bookingKeep bookingMerge bookingNotSame bookingNoShow bookingRefund bookingCloseEdit bookingReopen'],
+  [['checkin', 'checkIn checkOut undoCheckin undoCheckout bookingCheckIn'], ['bookings', 'bookings booking confirmation bookingCreate bookingUpdate bookingConfirm bookingAdvance bookingPay bookingCancel bookingKeep bookingMerge bookingNotSame hold holdRelease bookingNoShow bookingRefund bookingCloseEdit bookingReopen'],
    ['calendar', 'calendar'], ['bills', 'bills bill billSolo billPdf billSchedule billSend billWhatsApp receipts receipt receiptForStay receiptSave receiptDelete'], ['whatsapp', 'waToSend waHandDone waKit waEnquiry waKitDone waKitSent waSeen waOut waSend waChats waChat waPhoto waDone waMark'],
    ['regs', 'registrations'], ['idcopy', 'idStays idList idGet idSave idRemove'], ['expenses', 'expenses expenseSave expenseRemove expenseGst expensePhoto'], ['commission', 'commissions commissionSave commissionRemove'],
    ['reports', 'report caReport'], ['housekeeping', 'housekeeping serviceDone serviceUndo'], ['add', 'charge'], ['stock', 'stock'],
@@ -1499,7 +1500,7 @@ function deskCore(db, hooks) {
   api.state = function (req) {
     var me = auth(req), mgr = isMgr(me), t = today();
     me.perm = me.role === 'Owner' ? PERM_AREAS.slice() : perms(me).slice(); delete me._perm; // the app shows only these pages
-    ensureToiletPaper(); priceFix();
+    ensureToiletPaper(); priceFix(); holdsTidy();
     if (me.role === 'Laundry') return { me: me, today: t, now: stamp(), rooms: [], items: [], toBuy: [], stocklog: [], arrivals: [], hk: { stay: [], out: [] }, methods: METHODS, pending: 0, approvals: 0, myRequests: 0, waNew: 0,
       laundryNew: db.all('laundry').filter(function (x) { return x.status === 'At laundry' || x.status === 'Part returned'; }).length };
     var stays = {};
@@ -3300,6 +3301,7 @@ function deskCore(db, hooks) {
     if (dayNum(p.checkout) - dayNum(p.checkin) > 60) fail('bad_dates');
     /* free stay (AGD Guest / Prahlad's Guest / Debarun's Guest): no money, the room is still reserved for them */
     var comp = req.comp != null ? String(req.comp || '') : b ? String(b.comp || '') : '';
+    if (comp === DESK_HOLD) fail('hold_details'); // a hold becomes a booking only with the guest's own details
     if (comp && DESK_COMP_HOSTS.indexOf(comp) < 0) fail('comp_host');
     if (comp && b && !b.comp && Number(b.advancePaid || 0) - Number(b.refunded || 0) > 0) fail('comp_has_advance');
     p.comp = comp; p.compRef = comp ? text(req.compRef != null ? req.compRef : b && b.compRef, 120) : '';
@@ -3543,7 +3545,7 @@ function deskCore(db, hooks) {
   };
 
   /* Public (website calendar, no login): for each night from today, whether each room type is
-     'free', 'few' (2 or fewer rooms left) or 'full'. Only these three words leave: no counts, no guest data. */
+     'free', 'few' (2 or fewer rooms left) or 'full'. Only these words leave, and the true number left when it is 3 or fewer; no guest data. */
   /* What the website calendar shows for a date, chosen by the front desk (Calendar → tap a date → "On the website").
      Kept per date and room type ('*' = every type). Values: full (Sold out), few (Almost full), busy (High demand), fill (Popular night), open (Available).
      No choice = automatic (real bookings). Past dates are dropped by themselves. */
@@ -4043,9 +4045,11 @@ function deskCore(db, hooks) {
   };
   api.tonightDeal = function () { return tonightDeal(); }; // internal: the member booking code asks for it
   api.siteAvailability = function (req) {
-    var days = Math.min(180, Math.max(7, Math.round(Number(req.days || 120)))), d = today(), out = [], names = null, show = siteShowGet();
+    var days = Math.min(180, Math.max(7, Math.round(Number(req.days || 120)))), d = today(), out = [], names = null, show = siteShowGet(), wait = db.all('bookings').filter(function (b) { return b.status === 'Pending' && (b.payRef || holdLeft(b)); });
     for (var i = 0; i < days; i++) {
-      var av = api.availability({ _internal: true, checkin: d, checkout: addDays(d, 1) }), row = { d: d, t: {} };
+      var av = api.availability({ _internal: true, checkin: d, checkout: addDays(d, 1) }), row = { d: d, t: {}, n: {} }, minus = {};
+      wait.forEach(function (b) { if (b.checkin <= d && b.checkout > d) typeList(b.roomType, b.roomsNeeded).forEach(function (k) { minus[k] = (minus[k] || 0) + 1; }); });
+      av.types.forEach(function (t) { var left = t.free - (minus[roomTypeKey(t.type) || t.type] || 0); if (left >= 1 && left <= 3) row.n[t.type] = left; }); // the real number of rooms left, only when 3 or fewer: "Only 2 rooms left" (owner, 26 Dec 2026)
       if (!names) names = av.types.map(function (t) { return t.type; });
       av.types.forEach(function (t) { var o = show[d] && (show[d][t.type] || show[d]['*']); row.t[t.type] = o && SITE_SHOW[o] ? (o === 'few' ? 'fewset' : o) : t.free <= 0 ? 'full' : t.free <= 2 ? 'few' : 'free'; }); // 'fewset' = Almost full chosen by the front desk (the website always shows it); plain 'few' is counted from bookings
       out.push(row); d = addDays(d, 1);
@@ -4205,6 +4209,7 @@ function deskCore(db, hooks) {
   };
   api.bookings = function (req) {
     var me = auth(req), t = today();
+    holdsTidy();
     var all = db.all('bookings').slice().reverse();
     var open = all.filter(function (b) { return b.status === 'Pending' || b.status === 'Confirmed'; })
       .sort(function (a, b) { return a.status === b.status ? (a.checkin < b.checkin ? -1 : 1) : a.status === 'Pending' ? -1 : 1; });
@@ -4226,7 +4231,7 @@ function deskCore(db, hooks) {
   function sameAs(p, skip, not) {
     var ph = String(p.phone || ''), nk = nameKey(p.guest), no = String(not || '').split(',');
     return db.all('bookings').filter(function (b) {
-      if (b.id === skip || (b.status !== 'Pending' && b.status !== 'Confirmed' && b.status !== 'Checked in') || !overlaps(b.checkin, b.checkout, p.checkin, p.checkout)) return false;
+      if (b.id === skip || b.comp === DESK_HOLD || (b.status !== 'Pending' && b.status !== 'Confirmed' && b.status !== 'Checked in') || !overlaps(b.checkin, b.checkout, p.checkin, p.checkout)) return false;
       if (skip && (no.indexOf(b.id) >= 0 || String(b.notSame || '').split(',').indexOf(skip) >= 0)) return false;
       var sd = b.checkin === p.checkin && b.checkout === p.checkout, sp = !!ph && String(b.phone) === ph, sn = !!nk && nameKey(b.guest) === nk;
       return sp && !skip || sd && (sp || sn);
@@ -4298,7 +4303,8 @@ function deskCore(db, hooks) {
     var me = auth(req); needMgr(me);
     var b = find('bookings', 'id', req.id) || fail('no_booking');
     if (b.status !== 'Pending' && b.status !== 'Confirmed') fail('booking_closed');
-    var p = bookingInput(req, b);
+    var p = bookingInput(req, b), wasHold = b.comp === DESK_HOLD;
+    if (wasHold && p.phone && p.waOk !== 'Yes') fail('wa_consent_needed'); // the same rule as for a new booking
     var discNew = !discSame(p, b);
     if (b.status === 'Confirmed' && !p.comp && !b.comp && (discNew || Number(p.rate) !== Number(b.rate) && !inputAuto)) {
       var g0 = gate(me, 'bookingUpdate', req, 'Booking ' + b.id + ' · ' + b.guest + ': ' + (discNew ? 'discount from ' + discSay(b) + ' to ' + discSay(p) : 'change rate from ₹' + b.rate + ' to ₹' + p.rate + ' per room per night'));
@@ -4311,10 +4317,39 @@ function deskCore(db, hooks) {
       p.rooms = rooms.join(', '); p.roomsNeeded = rooms.length;
       if (rooms.length * DESK_MAX_GUESTS < p.guests) fail('max_guests');
     }
+    if (wasHold) { p.confirmedBy = me.name; p.confirmedAt = stamp(); }
     db.set('bookings', b, p);
     recomputeBooking(b);
     return { booking: bookingView(b, me) };
   };
+
+  /* ---- Hold a room for someone (owner, 26 Dec 2026): a rough name, rooms and dates. It really blocks the rooms, also on the website, until released or filled in. ---- */
+  api.hold = function (req) {
+    var me = auth(req); needMgr(me);
+    var b = req.id ? find('bookings', 'id', req.id) || fail('no_booking') : null;
+    if (b && (b.status !== 'Confirmed' || b.comp !== DESK_HOLD)) fail('booking_closed');
+    var g = personName(req.guest, 80); if (!g) fail('hold_name');
+    var ci = String(req.checkin), co = String(req.checkout);
+    if (!isYmd(ci) || !isYmd(co) || dayNum(co) <= dayNum(ci) || dayNum(co) - dayNum(ci) > 60 || (!b && ci < today()) || co <= today()) fail('bad_dates');
+    var rooms = (req.rooms || []).map(Number).filter(function (n, i, a) { return n && a.indexOf(n) === i; }).sort(function (x, y) { return x - y; });
+    if (!rooms.length) fail('pick_rooms');
+    rooms.forEach(function (n) { room(n); var c = roomClash(n, ci, co, { booking: b && b.id }); if (c) clashFail(n, c); });
+    var kinds = kindsOf(roomTypes(rooms)), p = { guest: g, guests: rooms.length, roomsNeeded: rooms.length, rooms: rooms.join(', '), roomType: kinds.length === 1 ? kinds[0] : 'Any', checkin: ci, checkout: co, notes: text(req.notes, 400) };
+    if (b) db.set('bookings', b, p);
+    else b = db.add('bookings', Object.assign(p, { id: id('B'), status: 'Confirmed', source: 'Hold', phone: '', email: '', rate: 0, rateNote: '', rates: '', comp: DESK_HOLD, compRef: '', waOk: 'No', nights: 0, total: 0, advanceDue: 0, advancePaid: 0, refunded: 0,
+      created: stamp(), createdBy: me.name, confirmedBy: me.name, confirmedAt: stamp(), closedBy: '', closedAt: '', closeNote: '' }));
+    recomputeBooking(b);
+    return { booking: bookingView(b, me) };
+  };
+  function holdEnd(b, by, why) { db.set('bookings', b, { status: 'Cancelled', closedBy: by, closedAt: stamp(), closeKind: 'house', closeNote: why }); }
+  api.holdRelease = function (req) {
+    var me = auth(req); needMgr(me);
+    var b = find('bookings', 'id', req.id) || fail('no_booking');
+    if (b.status !== 'Confirmed' || b.comp !== DESK_HOLD) fail('booking_closed');
+    holdEnd(b, me.name, 'Hold released');
+    return { booking: bookingView(b, me) };
+  };
+  function holdsTidy() { db.all('bookings').forEach(function (b) { if (b.comp === DESK_HOLD && b.status === 'Confirmed' && b.checkout <= today()) holdEnd(b, 'System', 'Hold ended: the dates are over'); }); }
 
   /* Reception confirms ONLY after money is received: amount, method and reference are recorded with their name. */
   api.bookingConfirm = function (req) {
@@ -4359,7 +4394,7 @@ function deskCore(db, hooks) {
   /* front desk: the advance this guest has to pay (blank / 0 = the usual 50%) */
   api.bookingAdvance = function (req) {
     var me = auth(req); needMgr(me);
-    var b = find('bookings', 'id', req.id) || fail('no_booking');
+    var b = find('bookings', 'id', req.id) || fail('no_booking'); if (b.comp === DESK_HOLD) fail('hold_details');
     if (b.status !== 'Pending' && b.status !== 'Confirmed') fail('booking_closed');
     var a = req.amount === '' || req.amount == null ? 0 : money(req.amount); if (isNaN(a) || a < 0) fail('invalid_amount');
     db.set('bookings', b, { advanceSet: a > 0 ? a : '' });
@@ -4387,7 +4422,7 @@ function deskCore(db, hooks) {
      Only the Owner may give back a different amount (recorded with a note). */
   api.bookingCancel = function (req) {
     var me = auth(req); needMgr(me);
-    var b = find('bookings', 'id', req.id) || fail('no_booking');
+    var b = find('bookings', 'id', req.id) || fail('no_booking'); if (b.comp === DESK_HOLD) fail('hold_details');
     if (b.status !== 'Pending' && b.status !== 'Confirmed') fail('booking_closed');
     var reason = text(req.reason, 160), why0 = reason;
     var kind = ['guest', 'house', 'nopay'].indexOf(req.kind) >= 0 ? req.kind : b.status === 'Pending' ? '' : 'guest';
@@ -4459,7 +4494,7 @@ function deskCore(db, hooks) {
 
   api.bookingNoShow = function (req) {
     var me = auth(req); needMgr(me);
-    var b = find('bookings', 'id', req.id) || fail('no_booking');
+    var b = find('bookings', 'id', req.id) || fail('no_booking'); if (b.comp === DESK_HOLD) fail('hold_details');
     if (b.status !== 'Confirmed') fail('booking_closed');
     if (b.checkin > today()) fail('not_arrival_day');
     db.set('bookings', b, { status: 'No-show', closedBy: me.name, closedAt: stamp(), closeKind: 'noshow', closeWhy: text(req.reason, 120), closeEdited: '', closeLog: closeLogAdd(b, me.name + ': guest did not come'), closeNote: text('No-show · advance ₹' + b.advancePaid + ' kept (policy) ' + text(req.reason, 120), 300) });
@@ -4471,7 +4506,7 @@ function deskCore(db, hooks) {
      Money does not move here: refunds are recorded or corrected on their own lines. The invoice and the messages are built from this. */
   api.bookingCloseEdit = function (req) {
     var me = auth(req); needMgr(me);
-    var b = find('bookings', 'id', req.id) || fail('no_booking');
+    var b = find('bookings', 'id', req.id) || fail('no_booking'); if (b.comp === DESK_HOLD) fail('hold_details');
     if (b.status !== 'Cancelled' && b.status !== 'No-show') fail('not_cancelled');
     var kind = CLOSE_KINDS[req.kind] ? req.kind : fail('close_kind'), was = closeKindOf(b), why = text(req.reason, 160), oldDay = String(b.closedAt || today()).slice(0, 10), d = isYmd(req.date) ? req.date : oldDay;
     if (d > today()) fail('close_date');
@@ -4497,7 +4532,7 @@ function deskCore(db, hooks) {
      with nothing held it goes back to Pending, waiting for the advance. undo = refunds that were never really sent. */
   api.bookingReopen = function (req) {
     var me = auth(req); needMgr(me);
-    var b = find('bookings', 'id', req.id) || fail('no_booking');
+    var b = find('bookings', 'id', req.id) || fail('no_booking'); if (b.comp === DESK_HOLD) fail('hold_details');
     if (b.status !== 'Cancelled' && b.status !== 'No-show') fail('not_cancelled');
     if (String(b.checkout) <= today()) fail('stay_over');
     var undo = (Array.isArray(req.undo) ? req.undo : []).map(function (pid) { var p = find('payments', 'id', pid); if (!p || p.booking !== b.id || p.stay || p.voided || !(Number(p.amount) < 0)) fail('no_payment'); return p; });
@@ -4524,6 +4559,7 @@ function deskCore(db, hooks) {
     var me = auth(req); needMgr(me);
     var b = find('bookings', 'id', req.id) || fail('no_booking');
     if (b.status !== 'Confirmed') fail('booking_closed');
+    if (b.comp === DESK_HOLD) fail('hold_details');
     if (b.checkin > today()) fail('too_early');
     var rooms = roomList(b.rooms);
     rooms.forEach(function (n) { var r = room(n); if (r.status !== 'Ready') fail(r.status === 'Occupied' ? 'room_occupied' : 'room_not_clean'); });

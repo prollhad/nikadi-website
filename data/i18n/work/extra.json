@@ -4163,5 +4163,26 @@
 "<b>При полной оплате те же правила действуют для всей суммы: если предоплата не возвращается, вся сумма также не возвращается.</b>",
 "<b>如果一次付清，同样的规则适用于全部金额：当定金不可退时，全部付款也不予退还。</b>",
 "<b>Si paga el total, las mismas reglas se aplican al importe completo: cuando el anticipo no es reembolsable, el pago total tampoco se reembolsa.</b>"
+],
+"{0} left": [
+"{0}টি বাকি",
+"{0} बचे",
+"ещё {0}",
+"剩{0}间",
+"quedan {0}"
+],
+"Only 1 room left for these dates. Hurry, book now!": [
+"এই তারিখে মাত্র ১টি রুম বাকি। তাড়াতাড়ি বুক করুন!",
+"इन तारीखों के लिए सिर्फ़ 1 कमरा बचा है। जल्दी बुक करें!",
+"На эти даты остался всего 1 номер. Успейте забронировать!",
+"这些日期仅剩1间客房，请尽快预订！",
+"Solo queda 1 habitación para estas fechas. ¡Date prisa y reserva!"
+],
+"Only {0} rooms left for these dates. Hurry, book now!": [
+"এই তারিখে মাত্র {0}টি রুম বাকি। তাড়াতাড়ি বুক করুন!",
+"इन तारीखों के लिए सिर्फ़ {0} कमरे बचे हैं। जल्दी बुक करें!",
+"На эти даты осталось всего номеров: {0}. Успейте забронировать!",
+"这些日期仅剩{0}间客房，请尽快预订！",
+"Solo quedan {0} habitaciones para estas fechas. ¡Date prisa y reserva!"
 ]
 }

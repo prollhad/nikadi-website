@@ -655,7 +655,7 @@ try{
     }
     if(total){var q=rooms?Math.max(1,+rooms.value||1):1,tt=mix?(nights>0?mq.reduce(function(a,x){return a+x.total;},0):0):qq?qq.total*q:0;total.value=nights>0?inr(tt):'';
       var a50=f.querySelector('[data-role=adv50]');if(a50)a50.value=nights>0?inr(Math.ceil(tt/2)):'';}
-    if(f.id==='fAdv'){typeMarks(f);var sn=!!soldNight(f);soldShow(f,sn);if(ci.value&&co.value)lockShow(sn);}
+    if(f.id==='fAdv'){typeMarks(f);var sn=!!soldNight(f);soldShow(f,sn);var lp=f.querySelector('[data-role=leftmsg]'),lk=f.querySelector('[data-role=mixsum]'),lt=!sn&&window.nkLeft&&!(lk&&lk.value)?window.nkLeftMsg(window.nkLeft(roomKey(f.querySelector('[data-role=room]').value),ci.value,co.value)):'';if(lp){lp.textContent=lt;lp.hidden=!lt;}if(ci.value&&co.value)lockShow(sn);}
   }
   document.querySelectorAll('.wform').forEach(function(f){
     var t=new Date();t.setHours(12,0,0,0);
@@ -1398,7 +1398,7 @@ try{
   function stat(d){
     if(!AV)return '';var row=AV[d];if(!row)return '';
     var re=type==='Large Twin'?/large/i:type==='Deluxe Twin'?/^(?!.*large).*twin/i:/double/i,best='';
-    Object.keys(row).forEach(function(k){if(!re.test(k))return;var v=row[k];if(v==='free'||(v==='few'&&best!=='free')||(v==='full'&&!best))best=v;else if(!best)best=v;});
+    Object.keys(row).forEach(function(k){if(k==='_n'||!re.test(k))return;var v=row[k];if(v==='free'||(v==='few'&&best!=='free')||(v==='full'&&!best))best=v;else if(!best)best=v;});
     return best;
   }
   /* Demand shading until the end of March: Fridays, Saturdays and festival days are our busiest nights,
@@ -1415,6 +1415,12 @@ try{
     return h<.1?'busy':h<.38?'fill':'free';} /* overall about 40% of ordinary nights show green */
   function statOf(k,d){var was=type;type=k;try{return stat(d);}finally{type=was;}}
   window.nkSold=function(k,a,b){for(var d=a;d<b;d=addDay(d,1))if(statOf(k,d)==='full')return d;return '';};
+  /* the true number of rooms left (3 or fewer), counted by the front desk's bookings; 0 = more than that, or not known yet */
+  function leftOn(k,d){var o=AV&&AV[d]&&AV[d]._n;if(!o)return 0;var re=k==='Large Twin'?/large/i:k==='Deluxe Twin'?/^(?!.*large).*twin/i:/double/i,r=0;Object.keys(o).forEach(function(t){if(re.test(t))r+=o[t];});return r;}
+  window.nkLeft=function(k,a,b){if(!a||!b||b<=a||window.nkSold(k,a,b))return 0;var m=0;for(var d=a;d<b;d=addDay(d,1)){var n=leftOn(k,d);if(n&&(!m||n<m))m=n;}return m;};
+  window.nkLeftMsg=function(n){return n>0?nkT(n===1?'Only 1 room left for these dates. Hurry, book now!':'Only {0} rooms left for these dates. Hurry, book now!').replace('{0}',n):'';};
+  function barLeft(){var p=$('barLeft'),a=$('ci'),b=$('co'),r=$('rm');if(!p||!a||!r)return;if(!AV&&a.value&&b.value&&!barLeft.asked){barLeft.asked=1;load();}var m=window.nkLeftMsg(window.nkLeft(r.selectedIndex===2?'Large Twin':r.selectedIndex===1?'Deluxe Twin':'Deluxe Double',a.value,b.value));p.textContent=m;p.hidden=!m;}
+  ['ci','co','rm'].forEach(function(i){var e=$(i);if(e)e.addEventListener('change',barLeft);});window.addEventListener('nkav',barLeft);
   function said(){try{window.dispatchEvent(new Event('nkav'));}catch(e){}}
   function price(d){if(!R)return '';var r=R.rate(type,d);return '₹'+r.toLocaleString('en-IN');}
   function fullBetween(a,b){for(var d=a;d<b;d=addDay(d,1))if(stat(d)==='full')return d;return null;}
@@ -1426,7 +1432,8 @@ try{
     for(var d=1;d<=days;d++){
       var k=ymd(y,m,d),c=['avd'],raw=stat(k),twinFew=raw==='few'&&/Twin/.test(type),st=(raw==='busy'||raw==='fill'||raw==='open'||twinFew)?'free':raw==='fewset'?'few':raw,lbl=price(k),past=k<today; /* the Twin types have only one or two rooms, so 'few left' is their everyday state: they show the price and the usual colours. 'fewset' = the front desk chose Almost full for this date */
       var dm=past?'':raw==='busy'?'busy':raw==='fill'?'fill':raw==='open'?'free':st==='few'?'busy':st==='full'?'':demand(k); /* busy / fill / open: the front desk chose what this date shows */if(dm)c.push('a-dm-'+dm);
-      if(past)c.push('a-past');else{if(st&&!(dm&&st==='free'))c.push('a-'+st);if(st==='few')lbl=nkT(/Twin/.test(type)?'Few rooms':'Almost full');if(st==='full')lbl=nkT('Sold out');if(R&&R.period(k).offer)c.push('a-offer');}
+      if(past)c.push('a-past');else{if(st&&!(dm&&st==='free'))c.push('a-'+st);if(st==='few')lbl=nkT(/Twin/.test(type)?'Few rooms':'Almost full');if(st==='full')lbl=nkT('Sold out');if(R&&R.period(k).offer)c.push('a-offer');
+        var nl=st==='full'||raw==='open'?0:leftOn(type,k);if(nl&&(nl===1||!/Twin/.test(type))){c.push('a-left');lbl=nkT('{0} left').replace('{0}',nl);}}
       if(k===today)c.push('a-today');
       if(ci&&(k===ci||k===co))c.push('a-sel');else if(ci&&co&&k>ci&&k<co)c.push('a-in');
       h+='<button type="button" class="'+c.join(' ')+'" data-d="'+k+'"'+(past?' disabled':'')+' aria-label="'+nice(k)+(dm?', '+nkT(st==='few'?'only a few rooms left':dm==='busy'?'high demand':dm==='fill'?'popular night':'available'):st?', '+nkT(st==='free'?'available':st==='few'?'only a few rooms left':'sold out'):'')+'"><b>'+d+'</b><small>'+(past?'&nbsp;':lbl)+'</small><i></i></button>';
@@ -1442,6 +1449,7 @@ try{
     if(!ci)sel.textContent=nkT('Pick your check-in date.');
     else if(!co)sel.innerHTML=nkT('Check-in <b>{0}</b>. Now pick your check-out date.').replace('{0}',nice(ci)).replace('.</b>.','.</b>');
     else{var n=0;for(var d=ci;d<co;d=addDay(d,1))n++;var q=R?R.quote(type,ci,co,1,0):null;sel.innerHTML=nkT('<b>{0}</b> to <b>{1}</b>').replace('{0}',nice(ci)).replace('{1}',nice(co))+' · '+nkT(n+' night'+(n>1?'s':''))+(q&&q.total?' · '+nkT('<b>₹'+q.total.toLocaleString('en-IN')+'</b> for one '+type+' room'):'');}
+    var lm=ci&&co?window.nkLeftMsg(window.nkLeft(type,ci,co)):'';$('avcLeft').textContent=lm;$('avcLeft').hidden=!lm;
     $('avcBook').hidden=!(ci&&co);$('avcClear').hidden=!ci;
     // refund rule for the dates picked, or for the months on show: festival months (24 Dec to 31 Mar) = non-refundable advance
     var pol=$('avcPol'),F=window.nkFest,pad2=function(n){return (n<10?'0':'')+n;},v1=y+'-'+pad2(m+1)+'-01',v2=(m2===11?y2+1:y2)+'-'+pad2(m2===11?1:m2+2)+'-01';
@@ -1490,7 +1498,7 @@ try{
     fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'deskSiteAvailability',days:180})})
     .then(function(r){return r.json();}).then(function(j){
       if(!j||!j.ok||!j.days)throw 0;
-      var map={};j.days.forEach(function(x){map[x.d]=x.t;});AV=map;
+      var map={};j.days.forEach(function(x){map[x.d]=x.t;x.t._n=x.n||{};});AV=map;
       if(R&&R.setDeal){R.setDeal(j.deal||null);if(window.nkTonight)nkTonight();} /* tonight's late price, when the front desk has switched it on */
       try{sessionStorage.setItem('nk_av',JSON.stringify({at:Date.now(),from:today,map:map}));}catch(e){}
       $('avcNote').textContent='Sold-out nights come live from our front desk. The colours show how busy we expect each night to be. Your booking is confirmed once we reply on WhatsApp.';
@@ -1704,7 +1712,7 @@ try{
   if(cur!=='en')document.addEventListener('click',function(e){var a=e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href');if(/^\/(?:[\w-]+\.html)?(?:#.*)?$/.test(h)){var u=new URL(h,location.href);u.searchParams.set('lang',cur);a.href=u.pathname+u.search+u.hash;}},true);
   if(cur==='en')return;
   var done=function(){document.documentElement.classList.remove('i18n-wait');};
-  fetch('/data/i18n/'+cur+'.json?v=7').then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(D){try{apply(D);}catch(e){console.error(e);}done();try{document.dispatchEvent(new Event('nk:lang'));}catch(e){}}).catch(done);
+  fetch('/data/i18n/'+cur+'.json?v=8').then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(D){try{apply(D);}catch(e){console.error(e);}done();try{document.dispatchEvent(new Event('nk:lang'));}catch(e){}}).catch(done);
 })();
 
 }catch(e){console.error("[nikadi part 26]",e);}

@@ -989,4 +989,26 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
     else ok(false, 'rooms', JSON.stringify(cf2).slice(0, 200));
   } else ok(false, 'no free rooms');
   console.log('discounts, same booking, joining: true');
+
+  {
+  /* rooms on hold (rough name), and "only 2 rooms left" on the website */
+  const av0 = (await call('deskSiteAvailability', { days: 180 })).days, hd = av0[150].d, hd1 = av0[151].d, dbl = (await call('deskState', { token: ow })).rooms.filter(x => x.type === 'Deluxe Double').map(x => x.room);
+  const calD = await call('deskCalendar', { token: ow, from: hd, days: 1 }), freeD = dbl.filter(n => !calD.bars.some(x => x.room === n));
+  ok(freeD.length > 3 && av0[150].n['Deluxe Double'] === undefined, 'many free: no number shown ' + freeD.length);
+  const H = { token: ow, guest: "Vapi's guest", checkin: hd, checkout: hd1, rooms: freeD.slice(0, freeD.length - 2) };
+  ok((await call('deskHold', { ...H, guest: '' })).error === 'hold_name' && (await call('deskHold', { ...H, rooms: [] })).error === 'pick_rooms', 'name and rooms needed');
+  const h1 = (await call('deskHold', H)).booking; ok(h1 && h1.status === 'Confirmed' && h1.comp === 'Held' && h1.guest === "VAPI'S GUEST", 'held ' + JSON.stringify(h1).slice(0, 200));
+  ok((await call('deskSiteAvailability', { days: 180 })).days[150].n['Deluxe Double'] === 2, 'website: only 2 left');
+  ok((await call('deskHold', { ...H, guest: 'Other', rooms: [freeD[0]] })).error === 'room_booked', 'cannot be held twice');
+  ok((await call('deskBookingCheckIn', { token: ow, id: h1.id })).error === 'hold_details' && (await call('deskBookingUpdate', { token: ow, id: h1.id, notes: 'x' })).error === 'hold_details' && (await call('deskBookingCancel', { token: ow, id: h1.id })).error === 'hold_details', 'details first');
+  const h2 = (await call('deskHold', { ...H, id: h1.id, rooms: freeD.slice(0, freeD.length - 1) })).booking; ok(h2.rooms.length === freeD.length - 1, 'changed');
+  const wsold = await call('deskBookingRequest', { guest: 'Web Two', phone: '9800077081', guests: 4, roomsNeeded: 2, roomType: 'Deluxe Double', checkin: hd, checkout: hd1, waOk: true, email: 'w@example.com' }); ok(wsold.error === 'sold_out', 'website cannot book held rooms ' + JSON.stringify(wsold).slice(0, 120));
+  ok((await call('deskHoldRelease', { token: ow, id: h1.id })).ok && (await call('deskSiteAvailability', { days: 180 })).days[150].n['Deluxe Double'] === undefined, 'released');
+  const hr = (await call('deskState', { token: ow })).rooms.filter(x => x.status === 'Ready' && !x.arriving)[0];
+  if (hr) { const h3 = (await call('deskHold', { token: ow, guest: 'Gopi guest', checkin: td, checkout: D(1), rooms: [hr.room] })).booking; ok(h3, 'held today');
+    ok((await call('deskBookingUpdate', { token: ow, id: h3.id, guest: 'Real Name', phone: '9800077090', guests: 2, comp: '', rate: 3900, rooms: [hr.room], waOk: false })).error === 'wa_consent_needed', 'consent');
+    const h4 = await call('deskBookingUpdate', { token: ow, id: h3.id, guest: 'Real Name', phone: '9800077090', guests: 2, comp: '', rate: 3900, rooms: [hr.room], waOk: true }); ok(h4.booking && !h4.booking.comp && h4.booking.total === 3900 && h4.booking.guest === 'REAL NAME', 'real guest ' + JSON.stringify(h4).slice(0, 200));
+    const h5 = await call('deskBookingCheckIn', { token: ow, id: h3.id }); ok(h5.ok && (await call('deskStay', { token: ow, id: h5.stays[0] })).stay.rate === 3900, 'checked in'); } else ok(false, 'no ready room');
+  console.log('hold rooms, rooms left: true');
+  }
 }

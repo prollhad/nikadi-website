@@ -118,7 +118,7 @@ nav.main{gap:24px}.top .btn{white-space:nowrap}
 .hero{position:relative;overflow:hidden;background:radial-gradient(1200px 600px at 85% 20%,rgba(217,173,85,.10),transparent 60%),radial-gradient(900px 500px at 0% 100%,rgba(217,173,85,.06),transparent 60%),var(--bg)}
 .hero::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(217,173,85,.05) 1px,transparent 1px);background-size:100% 120px;mask-image:linear-gradient(180deg,transparent,#000 30%,#000 70%,transparent);-webkit-mask-image:linear-gradient(180deg,transparent,#000 30%,#000 70%,transparent);pointer-events:none}
 .hero-grid{position:relative;display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:40px 64px;align-items:center;padding-block:56px 44px}
-.hero-grid .book,.hero-grid .book-sum{grid-column:1/-1}
+.hero-grid .book,.hero-grid .book-sum,.hero-grid .left-msg{grid-column:1/-1}
 .hero-copy{min-width:0;display:grid;gap:0;align-content:center}
 .hero h1{font-size:clamp(2.4rem,4.2vw,3.7rem);font-weight:500;line-height:1.04;margin-top:22px;max-width:15ch}
 .hero h1 em{font-style:italic;color:var(--gold-hi)}
@@ -1139,6 +1139,8 @@ html[data-lang=ru] h1,html[data-lang=ru] h2,html[data-lang=ru] h3{font-weight:60
 .avc{position:relative;overflow:hidden;isolation:isolate}.avc::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(380px circle at var(--mx,50%) var(--my,-40%),rgba(217,173,85,.16),rgba(217,173,85,.05) 45%,transparent 70%);opacity:0;transition:opacity .35s}.avc.glow::before{opacity:1}
 .avd{transition:border-color .2s,background .2s,box-shadow .2s,transform .15s}.avd:hover:not(.a-full):not(.a-past){box-shadow:0 0 18px rgba(217,173,85,.4);transform:translateY(-1px)}.avd.a-dm-busy:hover{box-shadow:0 0 22px rgba(255,140,40,.6),inset 0 0 12px rgba(255,170,80,.25)}
 .avc-legend .lg{width:11px;height:11px;flex:none}
+.avd.a-left:not(.a-sel) small{color:#ff6f61;font-weight:700}.avd.a-left:not(.a-sel) i{background:#ff5a4a;box-shadow:0 0 6px #ff5a4a}
+.left-msg{color:#ff6f61;font-weight:700;font-size:1rem;margin:10px 0 0}.left-msg::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#ff5a4a;margin-right:8px;vertical-align:.1em}.left-msg.fld{display:block}.left-msg[hidden]{display:none!important}.hero .left-msg{justify-self:start;width:fit-content;margin:10px 0 0;padding:9px 16px;border-radius:999px;background:rgba(24,8,18,.78);border:1px solid rgba(255,90,74,.6);color:#ff8578;line-height:1.35}@media(max-width:760px){.hero .left-msg{margin:-8px 0;font-size:.92rem;border-radius:14px}}
 .avc-nav{width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--gold-hi);font-size:1.4rem;cursor:pointer;flex:none}
 .avc-nav:hover:not(:disabled){border-color:var(--gold)}
 .avc-nav:disabled{opacity:.3;cursor:default}
@@ -1397,7 +1399,7 @@ header.top nav.main{flex:1 1 auto;justify-content:center;min-width:0;gap:18px;fo
   .hero{min-height:0;display:flex;align-items:stretch;background:#05080f}
   .hero::before{z-index:1;opacity:.5}
   .hero>.wrap.hero-grid{position:static;width:100%;grid-template-columns:minmax(0,760px) 1fr;align-content:start;padding-block:clamp(26px,3.6vh,40px) 36px;gap:28px 64px}
-  .hero-copy,.hero .book,.hero .book-sum{position:relative;z-index:3}
+  .hero-copy,.hero .book,.hero .left-msg,.hero .book-sum{position:relative;z-index:3}
   .hero-media{position:absolute;inset:0;max-width:none;width:auto;justify-self:auto;z-index:0}
   .hero-media::before{display:none}
   .hero .slides{aspect-ratio:auto;height:100%;border-radius:0!important;box-shadow:none}
@@ -1429,7 +1431,7 @@ header.top nav.main{flex:1 1 auto;justify-content:center;min-width:0;gap:18px;fo
   .hero-prog{left:auto;right:28px;width:min(420px,60%);bottom:18px}
   .hero-nav{top:auto;bottom:26px;left:24px;right:auto;width:auto;gap:10px;padding:0;transform:none}
   .hero h1{text-shadow:0 3px 26px rgba(0,0,0,.55)}
-  .hero .lede,.hero .book-sum{text-shadow:0 1px 14px rgba(0,0,0,.6)}
+  .hero .lede,.hero .left-msg,.hero .book-sum{text-shadow:0 1px 14px rgba(0,0,0,.6)}
   /* bigger, calmer type on big screens */
   .head h2{font-size:clamp(2.4rem,3.3vw,4.4rem)}
   .head{max-width:900px}
@@ -1830,6 +1832,7 @@ header.top nav.main{flex:1 1 auto;justify-content:center;min-width:0;gap:18px;fo
         <select id="gu"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option></select></div>
       <div class="go"><button class="btn btn-gold" type="submit">Check availability</button></div>
     </form>
+    <p class="left-msg" id="barLeft" aria-live="polite" hidden></p>
     <p class="book-sum" id="bookSum" aria-live="polite"></p>
   </div>
 </section>
@@ -2104,6 +2107,7 @@ At least you should visit this hotel once.It is right next to the temple.</p><bu
         <button type="button" class="avc-nav" id="avcNext" aria-label="Next month">›</button>
       </div>
       <div class="avc-months" id="avcMonths"></div>
+      <p class="left-msg" id="avcLeft" aria-live="polite" hidden></p>
       <div class="avc-foot">
         <p id="avcSel" aria-live="polite">Pick your check-in date.</p>
         <div class="avc-acts"><button type="button" class="btn btn-line" id="avcClear" hidden>Clear dates</button><a class="btn btn-gold" id="avcBook" href="#home" hidden>Book these dates</a></div>
@@ -2837,6 +2841,7 @@ At least you should visit this hotel once.It is right next to the temple.</p><bu
           <label class="fld"><span>Arrival date <i>*</i></span><input id="a_ci" type="date" required data-role="ci" data-l="Arrival date"></label>
           <label class="fld"><span>Arrival time</span><input id="a_cit" type="time" data-l="Arrival time"></label>
           <label class="fld"><span>Departure date <i>*</i></span><input id="a_co" type="date" required data-role="co" data-l="Departure date"></label>
+          <p class="left-msg fld full" data-role="leftmsg" aria-live="polite" hidden></p>
           <div class="festwarn soldout fld full" data-role="soldout" role="alert" hidden><b>SOLD OUT FOR THESE DATES</b>This room type is not free for all your nights. Please do not make any payment. Choose other dates or another room type.</div>
           <label class="fld"><span>No. of nights</span><input id="a_n" readonly tabindex="-1" data-role="n" data-l="No. of nights"></label>
           <label class="fld"><span>Adults <i>*</i></span><input id="a_ad" type="number" min="1" max="20" value="2" required data-role="adults" data-l="Adults"></label>
@@ -4115,7 +4120,7 @@ var WA = "917501101137";
     }
     if(total){var q=rooms?Math.max(1,+rooms.value||1):1,tt=mix?(nights>0?mq.reduce(function(a,x){return a+x.total;},0):0):qq?qq.total*q:0;total.value=nights>0?inr(tt):'';
       var a50=f.querySelector('[data-role=adv50]');if(a50)a50.value=nights>0?inr(Math.ceil(tt/2)):'';}
-    if(f.id==='fAdv'){typeMarks(f);var sn=!!soldNight(f);soldShow(f,sn);if(ci.value&&co.value)lockShow(sn);}
+    if(f.id==='fAdv'){typeMarks(f);var sn=!!soldNight(f);soldShow(f,sn);var lp=f.querySelector('[data-role=leftmsg]'),lk=f.querySelector('[data-role=mixsum]'),lt=!sn&&window.nkLeft&&!(lk&&lk.value)?window.nkLeftMsg(window.nkLeft(roomKey(f.querySelector('[data-role=room]').value),ci.value,co.value)):'';if(lp){lp.textContent=lt;lp.hidden=!lt;}if(ci.value&&co.value)lockShow(sn);}
   }
   document.querySelectorAll('.wform').forEach(function(f){
     var t=new Date();t.setHours(12,0,0,0);
@@ -4825,7 +4830,7 @@ row.querySelectorAll('.igc').forEach(function(c){var q=c.querySelector('[data-in
   function stat(d){
     if(!AV)return '';var row=AV[d];if(!row)return '';
     var re=type==='Large Twin'?/large/i:type==='Deluxe Twin'?/^(?!.*large).*twin/i:/double/i,best='';
-    Object.keys(row).forEach(function(k){if(!re.test(k))return;var v=row[k];if(v==='free'||(v==='few'&&best!=='free')||(v==='full'&&!best))best=v;else if(!best)best=v;});
+    Object.keys(row).forEach(function(k){if(k==='_n'||!re.test(k))return;var v=row[k];if(v==='free'||(v==='few'&&best!=='free')||(v==='full'&&!best))best=v;else if(!best)best=v;});
     return best;
   }
   /* Demand shading until the end of March: Fridays, Saturdays and festival days are our busiest nights,
@@ -4842,6 +4847,12 @@ row.querySelectorAll('.igc').forEach(function(c){var q=c.querySelector('[data-in
     return h<.1?'busy':h<.38?'fill':'free';} /* overall about 40% of ordinary nights show green */
   function statOf(k,d){var was=type;type=k;try{return stat(d);}finally{type=was;}}
   window.nkSold=function(k,a,b){for(var d=a;d<b;d=addDay(d,1))if(statOf(k,d)==='full')return d;return '';};
+  /* the true number of rooms left (3 or fewer), counted by the front desk's bookings; 0 = more than that, or not known yet */
+  function leftOn(k,d){var o=AV&&AV[d]&&AV[d]._n;if(!o)return 0;var re=k==='Large Twin'?/large/i:k==='Deluxe Twin'?/^(?!.*large).*twin/i:/double/i,r=0;Object.keys(o).forEach(function(t){if(re.test(t))r+=o[t];});return r;}
+  window.nkLeft=function(k,a,b){if(!a||!b||b<=a||window.nkSold(k,a,b))return 0;var m=0;for(var d=a;d<b;d=addDay(d,1)){var n=leftOn(k,d);if(n&&(!m||n<m))m=n;}return m;};
+  window.nkLeftMsg=function(n){return n>0?nkT(n===1?'Only 1 room left for these dates. Hurry, book now!':'Only {0} rooms left for these dates. Hurry, book now!').replace('{0}',n):'';};
+  function barLeft(){var p=$('barLeft'),a=$('ci'),b=$('co'),r=$('rm');if(!p||!a||!r)return;if(!AV&&a.value&&b.value&&!barLeft.asked){barLeft.asked=1;load();}var m=window.nkLeftMsg(window.nkLeft(r.selectedIndex===2?'Large Twin':r.selectedIndex===1?'Deluxe Twin':'Deluxe Double',a.value,b.value));p.textContent=m;p.hidden=!m;}
+  ['ci','co','rm'].forEach(function(i){var e=$(i);if(e)e.addEventListener('change',barLeft);});window.addEventListener('nkav',barLeft);
   function said(){try{window.dispatchEvent(new Event('nkav'));}catch(e){}}
   function price(d){if(!R)return '';var r=R.rate(type,d);return '₹'+r.toLocaleString('en-IN');}
   function fullBetween(a,b){for(var d=a;d<b;d=addDay(d,1))if(stat(d)==='full')return d;return null;}
@@ -4853,7 +4864,8 @@ row.querySelectorAll('.igc').forEach(function(c){var q=c.querySelector('[data-in
     for(var d=1;d<=days;d++){
       var k=ymd(y,m,d),c=['avd'],raw=stat(k),twinFew=raw==='few'&&/Twin/.test(type),st=(raw==='busy'||raw==='fill'||raw==='open'||twinFew)?'free':raw==='fewset'?'few':raw,lbl=price(k),past=k<today; /* the Twin types have only one or two rooms, so 'few left' is their everyday state: they show the price and the usual colours. 'fewset' = the front desk chose Almost full for this date */
       var dm=past?'':raw==='busy'?'busy':raw==='fill'?'fill':raw==='open'?'free':st==='few'?'busy':st==='full'?'':demand(k); /* busy / fill / open: the front desk chose what this date shows */if(dm)c.push('a-dm-'+dm);
-      if(past)c.push('a-past');else{if(st&&!(dm&&st==='free'))c.push('a-'+st);if(st==='few')lbl=nkT(/Twin/.test(type)?'Few rooms':'Almost full');if(st==='full')lbl=nkT('Sold out');if(R&&R.period(k).offer)c.push('a-offer');}
+      if(past)c.push('a-past');else{if(st&&!(dm&&st==='free'))c.push('a-'+st);if(st==='few')lbl=nkT(/Twin/.test(type)?'Few rooms':'Almost full');if(st==='full')lbl=nkT('Sold out');if(R&&R.period(k).offer)c.push('a-offer');
+        var nl=st==='full'||raw==='open'?0:leftOn(type,k);if(nl&&(nl===1||!/Twin/.test(type))){c.push('a-left');lbl=nkT('{0} left').replace('{0}',nl);}}
       if(k===today)c.push('a-today');
       if(ci&&(k===ci||k===co))c.push('a-sel');else if(ci&&co&&k>ci&&k<co)c.push('a-in');
       h+='<button type="button" class="'+c.join(' ')+'" data-d="'+k+'"'+(past?' disabled':'')+' aria-label="'+nice(k)+(dm?', '+nkT(st==='few'?'only a few rooms left':dm==='busy'?'high demand':dm==='fill'?'popular night':'available'):st?', '+nkT(st==='free'?'available':st==='few'?'only a few rooms left':'sold out'):'')+'"><b>'+d+'</b><small>'+(past?'&nbsp;':lbl)+'</small><i></i></button>';
@@ -4869,6 +4881,7 @@ row.querySelectorAll('.igc').forEach(function(c){var q=c.querySelector('[data-in
     if(!ci)sel.textContent=nkT('Pick your check-in date.');
     else if(!co)sel.innerHTML=nkT('Check-in <b>{0}</b>. Now pick your check-out date.').replace('{0}',nice(ci)).replace('.</b>.','.</b>');
     else{var n=0;for(var d=ci;d<co;d=addDay(d,1))n++;var q=R?R.quote(type,ci,co,1,0):null;sel.innerHTML=nkT('<b>{0}</b> to <b>{1}</b>').replace('{0}',nice(ci)).replace('{1}',nice(co))+' · '+nkT(n+' night'+(n>1?'s':''))+(q&&q.total?' · '+nkT('<b>₹'+q.total.toLocaleString('en-IN')+'</b> for one '+type+' room'):'');}
+    var lm=ci&&co?window.nkLeftMsg(window.nkLeft(type,ci,co)):'';$('avcLeft').textContent=lm;$('avcLeft').hidden=!lm;
     $('avcBook').hidden=!(ci&&co);$('avcClear').hidden=!ci;
     // refund rule for the dates picked, or for the months on show: festival months (24 Dec to 31 Mar) = non-refundable advance
     var pol=$('avcPol'),F=window.nkFest,pad2=function(n){return (n<10?'0':'')+n;},v1=y+'-'+pad2(m+1)+'-01',v2=(m2===11?y2+1:y2)+'-'+pad2(m2===11?1:m2+2)+'-01';
@@ -4917,7 +4930,7 @@ row.querySelectorAll('.igc').forEach(function(c){var q=c.querySelector('[data-in
     fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'deskSiteAvailability',days:180})})
     .then(function(r){return r.json();}).then(function(j){
       if(!j||!j.ok||!j.days)throw 0;
-      var map={};j.days.forEach(function(x){map[x.d]=x.t;});AV=map;
+      var map={};j.days.forEach(function(x){map[x.d]=x.t;x.t._n=x.n||{};});AV=map;
       if(R&&R.setDeal){R.setDeal(j.deal||null);if(window.nkTonight)nkTonight();} /* tonight's late price, when the front desk has switched it on */
       try{sessionStorage.setItem('nk_av',JSON.stringify({at:Date.now(),from:today,map:map}));}catch(e){}
       $('avcNote').textContent='Sold-out nights come live from our front desk. The colours show how busy we expect each night to be. Your booking is confirmed once we reply on WhatsApp.';
@@ -5119,7 +5132,7 @@ setInterval(function(){if(document.hidden)return;im[i].classList.remove('on');i=
   if(cur!=='en')document.addEventListener('click',function(e){var a=e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href');if(/^\/(?:[\w-]+\.html)?(?:#.*)?$/.test(h)){var u=new URL(h,location.href);u.searchParams.set('lang',cur);a.href=u.pathname+u.search+u.hash;}},true);
   if(cur==='en')return;
   var done=function(){document.documentElement.classList.remove('i18n-wait');};
-  fetch('/data/i18n/'+cur+'.json?v=7').then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(D){try{apply(D);}catch(e){console.error(e);}done();try{document.dispatchEvent(new Event('nk:lang'));}catch(e){}}).catch(done);
+  fetch('/data/i18n/'+cur+'.json?v=8').then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(D){try{apply(D);}catch(e){console.error(e);}done();try{document.dispatchEvent(new Event('nk:lang'));}catch(e){}}).catch(done);
 })();
 </script>
 <script>

@@ -14,7 +14,7 @@
     busy_retry: 'The Sheet was just changed. Please try again.',
     hk_checklist: 'Tick every line of the checklist first.',
     changelog_unavailable: 'The change log starts when the app moves to the new fast server.',
-    comp_host: 'Pick whose guest this is.',
+    comp_host: 'Pick whose guest this is.', hold_name: 'Write who the room is held for.', hold_details: 'This room is on hold. Fill in the guest\'s details first.',
     no_charge: 'This was already taken back or removed.', comp_no_money: 'This is a free stay. No money is taken.', wa_no_consent: 'The guest has not agreed to WhatsApp messages. Ask them first.', wa_paused: 'Automatic WhatsApp is off. Use “WhatsApp to send” (owner / manager) to send it by hand.', wa_opted_out: 'This guest replied STOP, so we cannot send WhatsApp messages to them.', linen_not_empty: 'This item still has pieces counted (in store, rooms or laundry). Set its counts to 0 first, or untick “In use” to hide it.', laundry_paid: 'This list is already paid, so it cannot be deleted. Change the counts instead.', laundry_empty: 'Write how many of at least one item.', laundry_approved: 'This was already approved. A manager can change it.', laundry_return_open: 'There is already a return waiting to be checked.', laundry_not_out: 'This list has not been given to the laundry yet.', laundry_no_return: 'Nothing to check.', nothing_to_pay: 'Nothing to pay.', comp_has_advance: 'Money was already received for this booking. Refund it first, then make it a free stay.',
     bill_no_required: 'Write the invoice number.',
     old_record: 'This record is more than a few months old and is kept in the archive Sheet. It can be viewed but not changed.',
@@ -770,7 +770,7 @@
         if (isDummy(r)) return '<button type="button" class="tile k-dummy" data-room="' + r.room + '" data-dummy="1" aria-label="Room ' + r.room + ', booked">' +
           '<span class="n">' + r.room + '</span><span class="ty">' + esc(r.type) + '</span><span class="g">' + esc(dummyGuest(r.room).name) + '<small>' + dummyGuest(r.room).sub + '</small></span><span class="st"><span>Booked</span></span></button>';
         var g = s ? esc(s.guest) + '<small>' + s.guests + (s.guests > 1 ? ' guests' : ' guest') + ' · till ' + esc(dShort(s.checkout)) + '</small>'
-          : r.arriving && k === 'arr' ? esc(r.arriving.guest) + '<small>' + (r.arriving.comp ? 'Free stay · ' : '') + 'Booked · ' + (r.arriving.late ? 'was due earlier' : 'arrives today') + '</small>'
+          : r.arriving && k === 'arr' ? esc(r.arriving.guest) + '<small>' + (r.arriving.comp === HOLD ? 'On hold' : (r.arriving.comp ? 'Free stay · ' : '') + 'Booked · ' + (r.arriving.late ? 'was due earlier' : 'arrives today')) + '</small>'
           : k === 'dirty' ? '<small>' + esc(r.by ? 'Since ' + tShort(r.updated) : 'Clean before next guest') + '</small>' : '<small>' + esc(r.beds) + '</small>';
         var bal = s && s.comp ? '<span class="bal comp">Free · ' + esc(s.comp) + '</span>' : mgr() && s && s.balance > 0 ? '<span class="bal">' + inr(s.balance) + ' due</span>' : '';
         if (r.service) bal += '<span class="hk-tag ' + (r.service.done ? 'done' : '') + '">' + (r.service.done ? '✓ Serviced' : 'Housekeeping') + '</span>';
@@ -911,12 +911,12 @@
       };
       return;
     }
-    body.innerHTML = (r.arriving ? '<div class="note gold"><b>Booked: ' + esc(r.arriving.guest) + '</b>' + (r.arriving.late ? 'This booking was due earlier and has not checked in.' : 'Arrives today.') +
+    body.innerHTML = (r.arriving && r.arriving.comp === HOLD ? '<div class="note gold"><b>On hold for: ' + esc(r.arriving.guest) + '</b>' + (mgr() ? 'When the guest is here, open the hold and fill in the details. <button class="linkbtn" type="button" id="ob">Open hold</button>' : '') + '</div>' : r.arriving ? '<div class="note gold"><b>Booked: ' + esc(r.arriving.guest) + '</b>' + (r.arriving.late ? 'This booking was due earlier and has not checked in.' : 'Arrives today.') +
         (mgr() ? ' <button class="linkbtn" type="button" id="ob">Open booking</button>' : '') + '</div>' : '') +
       '<div class="note"><b>Ready for guests</b>' + esc(r.beds) + (mgr() ? ' · usual rate ' + inr(r.rate) + ' per night' : '') + '</div>' +
-      (mgr() ? '<button class="btn ' + (r.arriving ? 'btn-line' : 'btn-gold big-cta') + '" id="ci" type="button">' + (r.arriving ? 'Check in a walk-in guest instead' : 'Check in a guest') + '</button>' : '') +
+      (mgr() ? '<button class="btn ' + (r.arriving ? 'btn-line' : 'btn-gold big-cta') + '" id="ci" type="button">' + (r.arriving ? 'Check in a walk-in guest instead' : 'Check in a guest') + '</button><button class="btn btn-line" id="hold" type="button">Hold this room for someone</button>' : '') +
       '<button class="btn btn-quiet" id="dirty" type="button">Mark as needs cleaning</button><button class="btn btn-line" id="rl" type="button">Bedding &amp; towels in this room</button>';
-    if (mgr()) $('#ci', body).onclick = function () { openCheckIn(r); };
+    if (mgr()) { $('#ci', body).onclick = function () { openCheckIn(r); }; $('#hold', body).onclick = function () { openHold({ rooms: r.arriving ? [] : [r.room] }); }; }
     $('#rl', body).onclick = function () { openRoomLinen(r.room); };
     if ($('#ob', body)) $('#ob', body).onclick = function () { openBooking(r.arriving.id); };
     $('#dirty', body).onclick = function () { var b = this; busy(b, true); api('deskRoomStatus', { room: r.room, status: 'Needs cleaning' }).then(function () { toast('Room ' + r.room + ' marked for cleaning'); closeSheet(); }, function (e) { busy(b, false); toast(errText(e)); }); };
@@ -2403,7 +2403,7 @@
     var dirty = st.rooms.filter(function (r) { return r.status === 'Needs cleaning'; });
     function row(r) { return '<div class="bl tap" data-room="' + r.room + '"><span class="t">Room ' + r.room + ' · ' + esc(r.stay.guest) + '</span><span class="d">' + r.stay.guests + ' guests · ' + esc(dShort(r.stay.checkin)) + ' to ' + esc(dShort(r.stay.checkout)) + '</span><span class="a">' + (r.stay.balance > 0 ? inr(r.stay.balance) + ' due' : 'Paid') + '</span></div>'; }
     var arrivals = '<div class="panel"><div class="sec-h"><h2>Arriving</h2><span class="small">confirmed bookings</span></div><div class="list">' + (st.arrivals.length ? st.arrivals.map(function (b) {
-      return '<div class="bl tap" data-booking="' + esc(b.id) + '"><span class="t">' + esc(b.guest) + ' · Room ' + b.rooms.join(', ') + '</span><span class="d">' + b.guests + ' guests · ' + (b.checkin < st.today ? 'was due ' + esc(dShort(b.checkin)) : 'today') + ' · advance ' + inr(b.advancePaid) + '</span><span class="a"><span class="pill gold">Check in</span></span></div>';
+      return '<div class="bl tap" data-booking="' + esc(b.id) + '"><span class="t">' + esc(b.guest) + ' · Room ' + b.rooms.join(', ') + '</span><span class="d">' + (b.comp === HOLD ? '' : b.guests + ' guests · ') + (b.checkin < st.today ? 'was due ' + esc(dShort(b.checkin)) : 'today') + (b.comp === HOLD ? ' · on hold' : ' · advance ' + inr(b.advancePaid)) + '</span><span class="a"><span class="pill gold">' + (b.comp === HOLD ? 'Open' : 'Check in') + '</span></span></div>';
     }).join('') : '<div class="bl"><span class="d">No booked arrivals today</span></div>') + '</div></div>';
     var leavingP = '<div class="panel"><div class="sec-h"><h2>Leaving today</h2></div><div class="list">' + (leaving.length ? leaving.map(row).join('') : '<div class="bl"><span class="d">No one leaves today</span></div>') + '</div></div>';
     var stayingP = '<div class="panel"><div class="sec-h"><h2>Staying now</h2></div><div class="list">' + (inHouse.length ? inHouse.filter(function (r) { return !r.stay.leavesToday; }).map(row).join('') || '<div class="bl"><span class="d">Everyone staying leaves today</span></div>' : '<div class="bl"><span class="d">No guests</span></div>') + '</div></div>';
@@ -2524,8 +2524,8 @@
     var last = addDays(c.from, c.days - 1), mm = MON[+c.from.slice(5, 7) - 1] + (c.from.slice(5, 7) !== last.slice(5, 7) ? ' – ' + MON[+last.slice(5, 7) - 1] : '') + ' ' + last.slice(0, 4);
     var head = '<div class="hrow"><div><p class="kicker">Availability · ' + mm + '</p><h1>Calendar</h1></div><div class="upd">' +
       '<button class="refresh" type="button" id="cp" aria-label="Earlier dates">‹' + (isDesk() ? ' Earlier' : '') + '</button><button class="refresh" type="button" id="ct">Today</button><button class="refresh" type="button" id="cn" aria-label="Later dates">' + (isDesk() ? 'Later ' : '') + '›</button>' +
-      (mgr() ? '<button class="refresh gold" type="button" id="cb">+ ' + (isDesk() ? 'New booking' : 'Book') + '</button>' : '') + '</div></div>' + siteBox(c, X.day) +
-      '<div class="legend"><span class="k-occ"><i></i>Guest staying</span><span class="k-arr"><i></i>Booked (advance paid)</span><span class="k-past"><i></i>Stayed</span><span><i style="background:transparent;border:1px solid var(--line)"></i>Free</span><span class="k-gp"><i></i>Gaura Purnima festival</span><span class="k-fs"><i></i>Friday / Saturday</span><span class="k-hf"><i></i>Mayapur festival</span><span class="k-hin"><i></i>Indian holiday</span><span class="k-hx"><i></i>International</span></div>';
+      (mgr() ? '<button class="refresh gold" type="button" id="cb">+ ' + (isDesk() ? 'New booking' : 'Book') + '</button><button class="refresh" type="button" id="chold">Hold</button><button class="refresh" type="button" id="cshow">Show guest</button>' : '') + '</div></div>' + siteBox(c, X.day) +
+      '<div class="legend"><span class="k-occ"><i></i>Guest staying</span><span class="k-arr"><i></i>Booked (advance paid)</span><span class="k-hold"><i></i>On hold</span><span class="k-past"><i></i>Stayed</span><span><i style="background:transparent;border:1px solid var(--line)"></i>Free</span><span class="k-gp"><i></i>Gaura Purnima festival</span><span class="k-fs"><i></i>Friday / Saturday</span><span class="k-hf"><i></i>Mayapur festival</span><span class="k-hin"><i></i>Indian holiday</span><span class="k-hx"><i></i>International</span></div>';
     var pend = c.pending.length ? '<div class="panel"><div class="sec-h"><h2>Waiting for payment</h2><span class="small">not on the calendar yet</span></div><div class="list">' + c.pending.map(function (b) {
       return '<div class="bl tap" data-booking="' + esc(b.id) + '"><span class="t">' + esc(b.guest) + '</span><span class="d">' + esc(dShort(b.checkin)) + ' to ' + esc(dShort(b.checkout)) + ' · ' + b.guests + ' guests · ' + b.roomsNeeded + (b.roomsNeeded > 1 ? ' rooms' : ' room') + '</span><span class="a"><span class="pill">Pending</span></span></div>';
     }).join('') + '</div></div>' : '';
@@ -2544,7 +2544,7 @@
         c.bars.filter(function (b) { return b.room === r.room; }).forEach(function (b) {
           var s0 = Math.max(0, nights(c.from, b.from)), e0 = Math.min(c.days, nights(c.from, b.to));
           if (e0 <= s0) return;
-          g += '<button type="button" class="cal-bar b-' + b.kind + (nights(c.from, b.from) < 0 ? ' cut-l' : '') + (nights(c.from, b.to) > c.days ? ' cut-r' : '') + '" style="grid-row:' + row + ';grid-column:' + (s0 + 2) + ' / ' + (e0 + 2) + '" data-kind="' + b.kind + '" data-id="' + esc(b.id) + '" title="' + esc(b.guest + ' · ' + dShort(b.from) + ' to ' + dShort(b.to)) + '">' + esc(b.guest) + (b.guests ? ' · ' + b.guests : '') + '</button>';
+          g += '<button type="button" class="cal-bar b-' + (b.comp === HOLD ? 'hold' : b.kind) + (nights(c.from, b.from) < 0 ? ' cut-l' : '') + (nights(c.from, b.to) > c.days ? ' cut-r' : '') + '" style="grid-row:' + row + ';grid-column:' + (s0 + 2) + ' / ' + (e0 + 2) + '" data-kind="' + b.kind + '" data-id="' + esc(b.id) + '" title="' + esc(b.guest + ' · ' + dShort(b.from) + ' to ' + dShort(b.to)) + '">' + (b.comp === HOLD ? 'Hold: ' : '') + esc(b.guest) + (b.guests && b.comp !== HOLD ? ' · ' + b.guests : '') + '</button>';
         });
       });
       var fr = c.rooms.length + 2;
@@ -2564,6 +2564,7 @@
     $('#cp', v).onclick = function () { X.calFrom = addDays(c.from, -Math.round(c.days / 2)); X.cal = null; render(); loadExtra(); };
     $('#cn', v).onclick = function () { X.calFrom = addDays(c.from, Math.round(c.days / 2)); X.cal = null; render(); loadExtra(); };
     $('#ct', v).onclick = function () { X.calFrom = addDays(c.today, isDesk() ? -2 : 0); X.day = c.today; X.cal = null; render(); loadExtra(); };
+    if ($('#chold', v)) { $('#chold', v).onclick = function () { openHold({ checkin: X.day < c.today ? c.today : X.day }); }; $('#cshow', v).onclick = function () { openGuestView(X.day < c.today ? c.today : X.day); }; }
     if ($('#cb', v)) $('#cb', v).onclick = function () { openBookingForm({ checkin: X.day, checkout: addDays(X.day, 1) }); };
     $$('[data-day]:not(.cal-cell)', v).forEach(function (b) { b.onclick = function () { X.day = b.dataset.day; render(); var dp = $('#daypanel'); if (dp && isDesk()) dp.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }; });
     $$('.cal-cell', v).forEach(function (b) { b.onclick = function () { if (mgr()) openBookingForm({ checkin: b.dataset.day, checkout: addDays(b.dataset.day, 1), roomPick: Number(b.dataset.room) }); else { X.day = b.dataset.day; render(); } }; });
@@ -2608,8 +2609,8 @@
     return '<div class="panel' + (isFS(d) ? ' fs-panel' : '') + '" id="daypanel"><div class="sec-h"><h2>Night of ' + esc(dLong(d)) + '</h2><span class="small">' + (d === c.today ? 'tonight' : '') + (isFS(d) ? (d === c.today ? ' · ' : '') + '<span class="htag h-fs">' + WD[new Date(d + 'T00:00:00Z').getUTCDay()] + ' night</span>' : '') + '</span></div>' + holBox(hols(d), 'On this date') +
       '<div class="counts"><div class="count c-ready"><b>' + fr + '</b><span>Free</span></div><div class="count c-arr"><b>' + bk + '</b><span>Booked</span></div><div class="count c-occ"><b>' + occ + '</b><span>' + (d < c.today ? 'Stayed' : 'Occupied') + '</span></div><div class="count"><b>' + rows.length + '</b><span>Rooms</span></div></div>' +
       '<div class="list daylist">' + rows.map(function (o) {
-        var x = o.x, k = x ? (x.kind === 'booked' ? 'arr' : x.kind === 'past' ? 'past' : 'occ') : (d === c.today && o.r.status === 'Needs cleaning' ? 'dirty' : 'ready');
-        var label = x ? (x.kind === 'booked' ? (x.comp ? 'Reserved · free' : 'Booked') : x.kind === 'past' ? 'Stayed' : 'Occupied') : (k === 'dirty' ? 'Free · to clean' : 'Free');
+        var x = o.x, k = x ? (x.comp === HOLD ? 'hold' : x.kind === 'booked' ? 'arr' : x.kind === 'past' ? 'past' : 'occ') : (d === c.today && o.r.status === 'Needs cleaning' ? 'dirty' : 'ready');
+        var label = x ? (x.kind === 'booked' ? (x.comp === HOLD ? 'On hold' : x.comp ? 'Reserved · free' : 'Booked') : x.kind === 'past' ? 'Stayed' : 'Occupied') : (k === 'dirty' ? 'Free · to clean' : 'Free');
         return '<div class="bl' + (x || mgr() ? ' tap' : '') + ' k-' + k + '"' + (x ? ' data-bar="1" data-kind="' + x.kind + '" data-id="' + esc(x.id) + '"' : mgr() ? ' data-new="' + o.r.room + '"' : '') + '>' +
           '<span class="t"><i class="dot"></i>Room ' + o.r.room + ' · ' + esc(o.r.type.replace('Deluxe ', '')) + '</span><span class="d">' + (x ? esc(x.guest) + ' · ' + esc(dShort(x.from)) + ' to ' + esc(dShort(x.to)) : esc(o.r.beds)) + '</span><span class="a">' + label + '</span></div>';
       }).join('') + '</div></div>';
@@ -2624,7 +2625,7 @@
   function viewBookings(v) {
     if (!mgr()) { S.tab = 'rooms'; return render(); }
     var r = X.bookings;
-    var head = '<div class="hrow"><div><p class="kicker">Advance bookings</p><h1>Bookings</h1></div><div class="upd"><button class="refresh" type="button" id="rf">Refresh</button><button class="refresh gold" type="button" id="nb">+ New booking</button></div></div>' +
+    var head = '<div class="hrow"><div><p class="kicker">Advance bookings</p><h1>Bookings</h1></div><div class="upd"><button class="refresh" type="button" id="rf">Refresh</button><button class="refresh gold" type="button" id="nb">+ New booking</button><button class="refresh" type="button" id="nh">Hold rooms</button></div></div>' +
       '<div class="seg narrow" id="bv"><button type="button" data-v="open" aria-pressed="' + (X.bview === 'open') + '">Open</button><button type="button" data-v="closed" aria-pressed="' + (X.bview === 'closed') + '">Closed</button></div>';
     if (!r) { v.innerHTML = head + '<div class="loading">Loading bookings…</div>'; wire(); return; }
     var list = X.bview === 'open' ? r.open : r.closed;
@@ -2634,22 +2635,23 @@
     else if (isDesk()) {
       html += '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Status</th><th>Guest</th><th>Check-in</th><th>Nights</th><th>Guests</th><th>Rooms</th><th class="r">Total</th><th class="r">Advance</th><th>Source</th></tr></thead><tbody>' +
         list.map(function (b) {
-          return '<tr data-booking="' + esc(b.id) + '"><td><span class="st-pill s-' + BSTAT[b.status] + '">' + esc(b.status) + '</span></td><td><b>' + esc(b.guest) + '</b><small>' + esc(nkPhoneShow(b.phone)) + '</small></td>' +
+          return '<tr data-booking="' + esc(b.id) + '"><td><span class="st-pill s-' + BSTAT[b.status] + '">' + bStat(b) + '</span></td><td><b>' + esc(b.guest) + '</b><small>' + esc(nkPhoneShow(b.phone)) + '</small></td>' +
             '<td>' + esc(dLong(b.checkin)) + '<small>to ' + esc(dShort(b.checkout)) + '</small></td><td>' + b.nights + '</td><td>' + b.guests + '</td>' +
-            '<td>' + (b.rooms.length ? b.rooms.join(', ') : '<span class="muted">' + b.roomsNeeded + ' needed</span>') + '</td>' + (b.comp ? '<td class="r" colspan="2"><span class="bal comp">Free · ' + esc(b.comp) + '</span></td>' : '<td class="r">' + inr(b.total) + '</td>' +
+            '<td>' + (b.rooms.length ? b.rooms.join(', ') : '<span class="muted">' + b.roomsNeeded + ' needed</span>') + '</td>' + (b.comp === HOLD ? '<td class="r" colspan="2"><span class="muted">Room held</span></td>' : b.comp ? '<td class="r" colspan="2"><span class="bal comp">Free · ' + esc(b.comp) + '</span></td>' : '<td class="r">' + inr(b.total) + '</td>' +
             '<td class="r">' + inr(b.advancePaid) + '<small>' + (b.said ? '<span class="said-tag">says paid ' + inr(b.said.amount) + ' · check</span>' : b.status === 'Pending' ? 'needs ' + inr(b.advanceDue) : b.refunded ? 'refunded ' + inr(b.refunded) : b.paidKind === 'full' ? 'Full payment' : 'of ' + inr(b.advanceDue)) + '</small></td>') + '<td>' + esc(b.source) + '</td></tr>';
         }).join('') + '</tbody></table></div>';
     } else {
       html += '<div class="bcards">' + list.map(function (b) {
-        return '<button type="button" class="bcard" data-booking="' + esc(b.id) + '"><span class="st-pill s-' + BSTAT[b.status] + '">' + esc(b.status) + '</span><b>' + esc(b.guest) + '</b>' +
-          '<span>' + esc(dShort(b.checkin)) + ' → ' + esc(dShort(b.checkout)) + ' · ' + b.nights + 'n · ' + b.guests + ' guests</span>' +
-          '<span>' + (b.rooms.length ? 'Room ' + b.rooms.join(', ') : b.roomsNeeded + (b.roomsNeeded > 1 ? ' rooms' : ' room') + ' needed') + ' · ' + (b.comp ? 'Free · ' + esc(b.comp) : b.status === 'Pending' ? 'advance ' + inr(b.advanceDue) + ' needed' : (b.paidKind === 'full' ? 'full payment received ' : b.paidKind === 'half' ? '50% advance received ' : 'paid ') + inr(b.advancePaid)) + '</span>' + (b.said ? '<span class="said-tag">Guest says ' + (b.said.full ? 'full payment ' : '50% advance ') + inr(b.said.amount) + ' · check</span>' : '') + '</button>';
+        return '<button type="button" class="bcard" data-booking="' + esc(b.id) + '"><span class="st-pill s-' + BSTAT[b.status] + '">' + bStat(b) + '</span><b>' + esc(b.guest) + '</b>' +
+          '<span>' + esc(dShort(b.checkin)) + ' → ' + esc(dShort(b.checkout)) + ' · ' + b.nights + 'n' + (b.comp === HOLD ? '' : ' · ' + b.guests + ' guests') + '</span>' +
+          '<span>' + (b.rooms.length ? 'Room ' + b.rooms.join(', ') : b.roomsNeeded + (b.roomsNeeded > 1 ? ' rooms' : ' room') + ' needed') + (b.comp === HOLD ? '' : ' · ') + (b.comp === HOLD ? '' : b.comp ? 'Free · ' + esc(b.comp) : b.status === 'Pending' ? 'advance ' + inr(b.advanceDue) + ' needed' : (b.paidKind === 'full' ? 'full payment received ' : b.paidKind === 'half' ? '50% advance received ' : 'paid ') + inr(b.advancePaid)) + '</span>' + (b.said ? '<span class="said-tag">Guest says ' + (b.said.full ? 'full payment ' : '50% advance ') + inr(b.said.amount) + ' · check</span>' : '') + '</button>';
       }).join('') + '</div>';
     }
     v.innerHTML = html; wire();
     function wire() {
       $('#rf', v).onclick = function () { var bt = this; busy(bt, true); loadExtra().then(function () { busy(bt, false); }); };
       $('#nb', v).onclick = function () { openBookingForm(null); };
+      $('#nh', v).onclick = function () { openHold({}); };
       $('#bv', v).onclick = function (e) { var b = e.target.closest('button'); if (b) { X.bview = b.dataset.v; render(); } };
       $$('[data-booking]', v).forEach(function (b) { b.onclick = function () { openBooking(b.dataset.booking); }; });
     }
@@ -2695,7 +2697,73 @@
     var pf = $('#k-cfile', body);
     if (pf) { job.then(mkPdf).catch(function () {}); pf.onclick = function () { pdfStep(pf, function () { return pdf; }, function () { return job.then(mkPdf); }, note, b.guest); }; }
   }
+  /* ---------- Hold a room for someone: only a rough name, rooms and dates; the website closes those rooms too ---------- */
+  var HOLD = 'Held';
+  function bStat(b) { return b.comp === HOLD ? (b.status === 'Confirmed' ? 'On hold' : 'Hold ended') : esc(b.status); }
+  function openHold(pre, parentBody) {
+    if (!mgr()) return;
+    var t = S.st.today, cin = pre.checkin || t, body = openSheet(pre.id ? 'Change the hold' : 'Hold rooms', 'arr'), picked = (pre.rooms || []).slice(), seq = 0;
+    body.innerHTML = field('Held for', '<input class="input" id="h-name" maxlength="80" value="' + esc(pre.guest || '') + '" placeholder="A rough name, e.g. Gopi’s guest">', true) +
+      '<div class="grid2">' + field('From', '<input class="input" type="date" id="h-in" value="' + esc(cin) + '"' + (pre.id ? '' : ' min="' + t + '"') + '>', true) + field('Until (leaves)', '<input class="input" type="date" id="h-out" value="' + esc(pre.checkout || addDays(cin, 1)) + '">', true) + '</div>' +
+      '<div class="field"><span>Rooms</span><div class="pick" id="h-pick"></div></div>' + field('Note (optional)', '<input class="input" id="h-note" maxlength="400" value="' + esc(pre.notes || '') + '">') +
+      '<p class="small">These rooms also close on the website until you release them.</p><p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" id="go" type="button">' + (pre.id ? 'Save the hold' : 'Hold') + '</button>';
+    function draw() {
+      var a = $('#h-in', body).value, b = $('#h-out', body).value, me = ++seq, pk = $('#h-pick', body);
+      if (!(nights(a, b) > 0)) { pk.innerHTML = '<span class="small">Until must be after From.</span>'; return; }
+      freeRooms(a, b, pre.id).then(function (fr) {
+        if (me !== seq) return;
+        picked = picked.filter(function (n) { return fr[n] === true; });
+        pk.innerHTML = S.st.rooms.map(function (r) { var ok = fr[r.room] === true; return '<button type="button" data-room="' + r.room + '" aria-pressed="' + (picked.indexOf(r.room) >= 0) + '"' + (ok ? '' : ' disabled') + '><b>' + r.room + '</b><small>' + esc(ok ? r.type.replace('Deluxe ', '') : 'Taken') + '</small></button>'; }).join('');
+      });
+    }
+    $('#h-pick', body).onclick = function (e) { var x = e.target.closest('button'); if (!x || x.disabled) return; var n = Number(x.dataset.room), i = picked.indexOf(n); if (i >= 0) picked.splice(i, 1); else picked.push(n); x.setAttribute('aria-pressed', i < 0); };
+    $('#h-in', body).addEventListener('change', function () { var o = $('#h-out', body); if (this.value && !(nights(this.value, o.value) > 0)) o.value = addDays(this.value, 1); draw(); });
+    $('#h-out', body).addEventListener('change', draw); draw();
+    $('#go', body).onclick = function () {
+      submit(this, $('#err', body), 'deskHold', { id: pre.id || '', guest: $('#h-name', body).value, checkin: $('#h-in', body).value, checkout: $('#h-out', body).value, rooms: picked, notes: $('#h-note', body).value }, function (r) {
+        vibrate(); toast('Room ' + r.booking.rooms.join(', ') + ' on hold for ' + r.booking.guest); X.cal = null; X.bookings = null;
+        if (parentBody) { closeSheet(); drawBooking(parentBody, r.booking); refresh(); } else after(sheets.length);
+      });
+    };
+  }
+  function drawHold(body, b) {
+    var open = b.status === 'Confirmed';
+    body.innerHTML = '<div class="hrow"><div><p class="kicker"><span class="st-pill s-' + BSTAT[b.status] + '">' + bStat(b) + '</span> · ' + esc(b.id) + '</p><h2 style="font-size:1.9rem">' + esc(b.guest) + '</h2></div></div>' +
+      '<dl class="facts"><div><dt>From</dt><dd>' + esc(dLong(b.checkin)) + '</dd></div><div><dt>Until</dt><dd>' + esc(dLong(b.checkout)) + '</dd></div><div><dt>Rooms</dt><dd>Room ' + b.rooms.join(', ') + '</dd></div><div><dt>Held by</dt><dd>' + esc(b.createdBy) + '<small class="muted"> · ' + esc(tShort(b.created)) + '</small></dd></div></dl>' +
+      (b.notes ? '<div class="note"><b>Note</b>' + esc(b.notes) + '</div>' : '') + (b.closeNote ? '<p class="small">' + esc(b.closeNote) + (b.closedBy ? ' · ' + esc(b.closedBy) : '') + '</p>' : '') +
+      (open && mgr() ? '<div class="btns">' + (b.checkin <= S.st.today ? '<button class="btn btn-gold wide big-cta" id="h-in" type="button">Guest has arrived</button>' : '') +
+        '<button class="btn btn-line" id="h-book" type="button">Make it a booking</button><button class="btn btn-quiet" id="h-edit" type="button">Change the hold</button><button class="btn btn-danger wide" id="h-rel" type="button">Release the room' + (b.rooms.length > 1 ? 's' : '') + '</button></div>' : '');
+    if (!open || !mgr()) return;
+    function details(arrived) { openBookingForm(Object.assign({}, b, { fromHold: b.guest, arrived: arrived, guest: '', phone: '', comp: '', rate: 0, rateNote: '', guests: Math.max(1, b.rooms.length * 2), notes: 'Held for ' + b.guest + (b.notes ? ' · ' + b.notes : '') }), body); }
+    if ($('#h-in', body)) $('#h-in', body).onclick = function () { details(true); };
+    $('#h-book', body).onclick = function () { details(false); };
+    $('#h-edit', body).onclick = function () { openHold(b, body); };
+    $('#h-rel', body).onclick = function () {
+      var x = this; if (!x.dataset.sure) { x.dataset.sure = 1; x.textContent = 'Tap again to release'; return; }
+      busy(x, true); api('deskHoldRelease', { id: b.id }).then(function () { vibrate(); toast('Room ' + b.rooms.join(', ') + ' is free again'); X.cal = null; X.bookings = null; after(sheets.length); }, function (e) { busy(x, false); toast(errText(e)); });
+    };
+  }
+  /* what the guest at the desk may see: no names, phones or money; the numbers are the real ones */
+  function openGuestView(day) {
+    var body = openSheet('Room availability');
+    body.innerHTML = '<div class="grid2">' + field('Check-in', '<input class="input" type="date" id="g-in" min="' + S.st.today + '" value="' + esc(day) + '">') + field('Check-out', '<input class="input" type="date" id="g-out" value="' + esc(addDays(day, 1)) + '">') + '</div><div id="g-list" class="gv"></div>';
+    var seq = 0;
+    function draw() {
+      var a = $('#g-in', body).value, b = $('#g-out', body).value, me = ++seq, L = $('#g-list', body); if (!(nights(a, b) > 0)) { L.innerHTML = '<p class="small">Check-out must be after check-in.</p>'; return; }
+      L.innerHTML = '<div class="loading">Checking…</div>';
+      api('deskCalendar', { from: a, days: Math.min(62, nights(a, b)) }).then(function (c) {
+        if (me !== seq) return;
+        var T = {}; c.rooms.forEach(function (r) { var o = T[r.type] = T[r.type] || { n: 0, all: 0 }; o.all++; if (!c.bars.some(function (x) { return x.room === r.room && x.kind !== 'past' && x.from < b && a < x.to; })) o.n++; });
+        L.innerHTML = Object.keys(T).map(function (k) { var n = T[k].n; return '<div class="gv-r' + (n ? n <= 3 ? ' low' : '' : ' none') + '"><b>' + esc(k) + '</b><span>' + (!n ? 'Not available' : n > 3 ? 'Available' : 'Only ' + n + (n > 1 ? ' rooms' : ' room') + ' left') + '</span></div>'; }).join('') +
+          (Object.keys(T).some(function (k) { return T[k].n > 0 && T[k].n <= 3; }) ? '<p class="gv-h">Please book soon: a room is kept only after the advance is paid.</p>' : '');
+      }, function (e) { if (me === seq) L.innerHTML = '<p class="err">' + esc(errText(e)) + '</p>'; });
+    }
+    $('#g-in', body).addEventListener('change', function () { var o = $('#g-out', body); if (this.value && !(nights(this.value, o.value) > 0)) o.value = addDays(this.value, 1); draw(); });
+    $('#g-out', body).addEventListener('change', draw); draw();
+  }
+
   function drawBooking(body, b) {
+    if (b.comp === HOLD) return drawHold(body, b);
     var t = S.st.today, open = b.status === 'Pending' || b.status === 'Confirmed';
     var bal = Math.max(0, b.total - b.advancePaid + b.refunded), conf = b.status === 'Confirmed' && !b.comp && mgr() && b.advancePaid - b.refunded > 0;
     var h = '<div class="hrow"><div><p class="kicker"><span class="st-pill s-' + BSTAT[b.status] + '">' + esc(b.status) + '</span> · ' + esc(b.id) + '</p><h2 style="font-size:1.9rem">' + esc(b.guest) + '</h2>' + (b.paidKind ? '<p class="pk pk-' + b.paidKind + '">' + PAIDK[b.paidKind] + (b.paidKind === 'full' ? ' · nothing to pay at check-in' : '') + '</p>' : '') + '</div></div>' +
@@ -2801,12 +2869,12 @@
   /* new booking or edit (pending: details; confirmed: also dates and rooms) */
   function openBookingForm(b, parentBody) {
     var isNew = !b || !b.id, pre = b || {};
-    var body = openSheet(isNew ? 'New booking' : 'Edit booking');
+    var body = openSheet(isNew ? 'New booking' : pre.arrived ? 'Guest has arrived' : pre.fromHold ? 'Guest details' : 'Edit booking');
     var t = S.st.today, cin = pre.checkin || t, cout = pre.checkout || addDays(cin, 1);
     var types = ['Any', 'Deluxe Double (King)', 'Deluxe Twin', 'Large Twin'];
-    body.innerHTML = (isNew ? '<p class="small">Saved as <b>Pending</b>. It goes on the calendar only after you confirm it (paying guests: after the advance is recorded; free stays: just pick the rooms).</p>' : '') +
+    body.innerHTML = (isNew ? '<p class="small">Saved as <b>Pending</b>. It goes on the calendar only after you confirm it (paying guests: after the advance is recorded; free stays: just pick the rooms). <button class="linkbtn" type="button" id="b-hold">Only hold the room instead</button></p>' : pre.fromHold ? '<div class="note gold"><b>On hold for: ' + esc(pre.fromHold) + '</b>Now write the guest’s own name and number.</div>' : '') +
       '<div class="grid2">' + field('Guest name', '<input class="input" id="b-guest" maxlength="80" value="' + esc(pre.guest || '') + '">', true) +
-      field('Phone', nkPhoneHtml('b-phone', pre.phone || ''), true) + '</div>' + waConsentHtml(pre.id ? !!pre.waOk : undefined, false, false) +
+      field('Phone', nkPhoneHtml('b-phone', pre.phone || ''), true) + '</div>' + waConsentHtml(pre.id && !pre.fromHold ? !!pre.waOk : undefined, false, false) +
       field('Email', '<input class="input" id="b-email" type="email" maxlength="80" value="' + esc(pre.email || '') + '">') +
       '<div class="grid2">' + field('Check-in', '<input class="input" type="date" id="b-in" value="' + esc(cin) + '">', true) + field('Check-out', '<input class="input" type="date" id="b-out" value="' + esc(cout) + '">', true) + '</div>' +
       '<div class="grid2">' + field('Guests', '<input class="input" id="b-guests" inputmode="numeric" value="' + (pre.guests || 2) + '">', true) +
@@ -2820,8 +2888,9 @@
       '<div id="b-paidw"' + (pre.comp ? ' hidden' : '') + '><div id="b-ratew">' + field('Rate per room per night (₹)', '<input class="input" id="b-rate" inputmode="numeric" value="' + (Math.round(pre.rate || 0) || (pre.roomPick && roomOf(pre.roomPick) ? roomOf(pre.roomPick).rate : 5000)) + '">', true) + '</div><div id="b-trates"></div><div id="b-rnote">' + (pre.rateNote ? '<p class="small">' + esc(pre.rateNote) + '</p>' : '') + '</div>' + discBox(pre) + '</div>' +
       (isNew ? '<div class="field"><span>Booked by</span>' + seg('src', ['Phone', 'WhatsApp', 'Walk-in', 'Website', 'Other'], 'Phone') + '</div>' : '') +
       field('Notes', '<textarea class="input" id="b-notes" rows="2" maxlength="400" placeholder="Arrival time, requests, negotiation…">' + esc(pre.notes || '') + '</textarea>') +
-      (rcp() && pre.status === 'Confirmed' ? '<p class="small">Changing the rate or discount of a confirmed booking needs a manager\'s approval.</p>' + field('Reason for the change', '<input class="input" id="b-why" maxlength="200">') : '') +
-      '<div class="calc" id="b-calc"></div><div id="b-fest"></div><p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" id="go" type="button">' + (isNew ? 'Save booking (pending)' : 'Save changes') + '</button>';
+      (rcp() && pre.status === 'Confirmed' && !pre.fromHold ? '<p class="small">Changing the rate or discount of a confirmed booking needs a manager\'s approval.</p>' + field('Reason for the change', '<input class="input" id="b-why" maxlength="200">') : '') +
+      '<div class="calc" id="b-calc"></div><div id="b-fest"></div><p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" id="go" type="button">' + (isNew ? 'Save booking (pending)' : pre.arrived ? 'Save and check in' : pre.fromHold ? 'Save booking' : 'Save changes') + '</button>';
+    if ($('#b-hold', body)) $('#b-hold', body).onclick = function () { var a = $('#b-in', body).value, o = $('#b-out', body).value; closeSheet(); setTimeout(function () { openHold({ checkin: a, checkout: o, rooms: pre.roomPick ? [pre.roomPick] : [], guest: pre.guest }); }, 60); };
     var bFree = function () { return segVal(body, 'bstype') === 'Free stay'; };
     wireSegs(body, function () { $('#b-freew', body).hidden = !bFree(); $('#b-paidw', body).hidden = bFree(); calc(); });
     var picked = (pre.rooms || []).slice();
@@ -2930,7 +2999,7 @@
       $('#b-type2', body).onchange = function () { type2 = this.value; mixSig = ''; calc(); requote(); };
     }
     /* the rate fills itself (usual price of these rooms and dates, or the member price for a member's number) until someone types a rate by hand */
-    var autoRate = isNew ? true : !!pre.rateAuto, quoteT = 0;
+    var autoRate = isNew || pre.fromHold ? true : !!pre.rateAuto, quoteT = 0;
     function requote() {
       clearTimeout(quoteT); quoteT = setTimeout(function () {
         var cin = $('#b-in', body).value, cout = $('#b-out', body).value; if (!(nights(cin, cout) > 0) || bFree()) return;
@@ -2983,7 +3052,7 @@
       if (bFree() && !d.comp) { $('#err', body).textContent = 'Pick whose guest this is.'; vibrate(); return; }
       var wok3 = waConsentVal(body, d.phone);
       if (wok3 === undefined) { $('#err', body).textContent = 'Ask the guest: may we message them on WhatsApp about the booking, updates, the bill and a review? Tap Guest agreed or No.'; vibrate(); return; }
-      if (isNew && wok3 === false) { $('#err', body).textContent = 'The guest has to agree to WhatsApp messages (booking, updates, bill, review) before we can take the booking. On WhatsApp: they reply YES.'; vibrate(); return; }
+      if ((isNew || pre.fromHold) && d.phone && wok3 === false) { $('#err', body).textContent = 'The guest has to agree to WhatsApp messages (booking, updates, bill, review) before we can take the booking. On WhatsApp: they reply YES.'; vibrate(); return; }
       if (wok3 != null) d.waOk = wok3;
       if (bFree()) delete d.rate; else Object.assign(d, discRead(body));
       if ($('#b-rooms', body)) d.roomsNeeded = $('#b-rooms', body).value.replace(/\D/g, '');
@@ -3006,6 +3075,10 @@
       function send(newOk) { if (isNew) d.newOk = newOk; submit(btn, $('#err', body), isNew ? 'deskBookingCreate' : 'deskBookingUpdate', d, function (r) {
         if (r.same) return sameAsk(body, r.same, { again: function () { send(true); }, dates: '#b-in' });
         X.cal = null; X.bookings = null;
+        if (pre.arrived) { // from a hold: check in straight away
+          return api('deskBookingCheckIn', { id: r.booking.id }).then(function () { vibrate(); toast(r.booking.guest + ' checked in to room ' + r.booking.rooms.join(', ')); after(sheets.length); },
+            function (e) { toast('Details saved. ' + errText(e)); closeSheet(); if (parentBody) drawBooking(parentBody, r.booking); refresh(); });
+        }
         toast(isNew ? 'Booking saved as pending' : 'Booking updated');
         closeSheet();
         if (parentBody) drawBooking(parentBody, r.booking); else setTimeout(function () { openBooking(r.booking.id); }, 60);
@@ -3982,6 +4055,8 @@
       ['ID copies', 'Room → ID copies → photo of each ID (front / back). They are cropped and saved to the stay; print 3 people per A4.'],
       ['Payments', 'Room → Take payment (cash / UPI / card / bank). For UPI or bank write the transaction number.'],
       ['Check-out', 'Room → Check out: nights, bill details (email, company, GSTIN) → the bill is made. It goes to the guest by email and WhatsApp 12 hours later, or press "Send bill on WhatsApp" now.'],
+      ['Hold a room', 'Rooms (tap a free room), Calendar or Bookings → Hold. Write a rough name, the dates and the rooms. They close on the website too. When the guest comes: open the hold → Guest has arrived → the real name, number and price. Not coming: Release.'],
+      ['Show guest', 'Calendar → Show guest: a page you can turn to the guest. It shows which room types are free and the real number of rooms left, without names or money.'],
       ['Bookings', 'Bookings → new / pending / confirmed. Confirm only after the advance is paid; on the day the booking shows on the room in gold.'],
       ['Registration cards', 'Send the guest the “Registration form” message. When they fill it on the website, the card appears in More → Registration cards (gold “New”), linked to their booking. They send their ID photo on WhatsApp. Open it, check it, and tap Mark as checked.'],
       ['Done (check-out folder)', 'In Ready messages → Check-out, bill & review, each guest has a Done button. Send the messages you want, tap Done, then Confirm: the guest leaves the list and the waiting number goes down. Cancel keeps them. Mark all as done clears the whole folder (also with Confirm).'],

@@ -88,7 +88,7 @@ nav.main{gap:24px}.top .btn{white-space:nowrap}
 .hero{position:relative;overflow:hidden;background:radial-gradient(1200px 600px at 85% 20%,rgba(217,173,85,.10),transparent 60%),radial-gradient(900px 500px at 0% 100%,rgba(217,173,85,.06),transparent 60%),var(--bg)}
 .hero::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(217,173,85,.05) 1px,transparent 1px);background-size:100% 120px;mask-image:linear-gradient(180deg,transparent,#000 30%,#000 70%,transparent);-webkit-mask-image:linear-gradient(180deg,transparent,#000 30%,#000 70%,transparent);pointer-events:none}
 .hero-grid{position:relative;display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:40px 64px;align-items:center;padding-block:56px 44px}
-.hero-grid .book,.hero-grid .book-sum{grid-column:1/-1}
+.hero-grid .book,.hero-grid .book-sum,.hero-grid .left-msg{grid-column:1/-1}
 .hero-copy{min-width:0;display:grid;gap:0;align-content:center}
 .hero h1{font-size:clamp(2.4rem,4.2vw,3.7rem);font-weight:500;line-height:1.04;margin-top:22px;max-width:15ch}
 .hero h1 em{font-style:italic;color:var(--gold-hi)}
@@ -1109,6 +1109,8 @@ html[data-lang=ru] h1,html[data-lang=ru] h2,html[data-lang=ru] h3{font-weight:60
 .avc{position:relative;overflow:hidden;isolation:isolate}.avc::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(380px circle at var(--mx,50%) var(--my,-40%),rgba(217,173,85,.16),rgba(217,173,85,.05) 45%,transparent 70%);opacity:0;transition:opacity .35s}.avc.glow::before{opacity:1}
 .avd{transition:border-color .2s,background .2s,box-shadow .2s,transform .15s}.avd:hover:not(.a-full):not(.a-past){box-shadow:0 0 18px rgba(217,173,85,.4);transform:translateY(-1px)}.avd.a-dm-busy:hover{box-shadow:0 0 22px rgba(255,140,40,.6),inset 0 0 12px rgba(255,170,80,.25)}
 .avc-legend .lg{width:11px;height:11px;flex:none}
+.avd.a-left:not(.a-sel) small{color:#ff6f61;font-weight:700}.avd.a-left:not(.a-sel) i{background:#ff5a4a;box-shadow:0 0 6px #ff5a4a}
+.left-msg{color:#ff6f61;font-weight:700;font-size:1rem;margin:10px 0 0}.left-msg::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#ff5a4a;margin-right:8px;vertical-align:.1em}.left-msg.fld{display:block}.left-msg[hidden]{display:none!important}.hero .left-msg{justify-self:start;width:fit-content;margin:10px 0 0;padding:9px 16px;border-radius:999px;background:rgba(24,8,18,.78);border:1px solid rgba(255,90,74,.6);color:#ff8578;line-height:1.35}@media(max-width:760px){.hero .left-msg{margin:-8px 0;font-size:.92rem;border-radius:14px}}
 .avc-nav{width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--gold-hi);font-size:1.4rem;cursor:pointer;flex:none}
 .avc-nav:hover:not(:disabled){border-color:var(--gold)}
 .avc-nav:disabled{opacity:.3;cursor:default}
@@ -1367,7 +1369,7 @@ header.top nav.main{flex:1 1 auto;justify-content:center;min-width:0;gap:18px;fo
   .hero{min-height:0;display:flex;align-items:stretch;background:#05080f}
   .hero::before{z-index:1;opacity:.5}
   .hero>.wrap.hero-grid{position:static;width:100%;grid-template-columns:minmax(0,760px) 1fr;align-content:start;padding-block:clamp(26px,3.6vh,40px) 36px;gap:28px 64px}
-  .hero-copy,.hero .book,.hero .book-sum{position:relative;z-index:3}
+  .hero-copy,.hero .book,.hero .left-msg,.hero .book-sum{position:relative;z-index:3}
   .hero-media{position:absolute;inset:0;max-width:none;width:auto;justify-self:auto;z-index:0}
   .hero-media::before{display:none}
   .hero .slides{aspect-ratio:auto;height:100%;border-radius:0!important;box-shadow:none}
@@ -1399,7 +1401,7 @@ header.top nav.main{flex:1 1 auto;justify-content:center;min-width:0;gap:18px;fo
   .hero-prog{left:auto;right:28px;width:min(420px,60%);bottom:18px}
   .hero-nav{top:auto;bottom:26px;left:24px;right:auto;width:auto;gap:10px;padding:0;transform:none}
   .hero h1{text-shadow:0 3px 26px rgba(0,0,0,.55)}
-  .hero .lede,.hero .book-sum{text-shadow:0 1px 14px rgba(0,0,0,.6)}
+  .hero .lede,.hero .left-msg,.hero .book-sum{text-shadow:0 1px 14px rgba(0,0,0,.6)}
   /* bigger, calmer type on big screens */
   .head h2{font-size:clamp(2.4rem,3.3vw,4.4rem)}
   .head{max-width:900px}

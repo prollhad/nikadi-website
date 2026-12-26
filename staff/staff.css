@@ -996,3 +996,6 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .bar{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}.bar::-webkit-scrollbar{display:none}
 .bar>*,.bar .who>*{flex:none}.bar .iconbtn{white-space:nowrap}.bar .chip-me{max-width:42vw}.bar .chip-me b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
 @media(max-width:480px){.bar .brand-row>span{display:none}.bar .brand-logo{height:32px}.bar{gap:10px}.bar .who{gap:6px}.bar .iconbtn{padding-inline:11px}}
+/* rooms on hold, and the availability page for the guest at the desk (26 Dec 2026) */
+.k-hold,.b-hold{--k:#d9c7a8}.cal-bar.b-hold{border-style:dashed}
+.gv{display:grid;gap:10px}.gv-r{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:18px 16px;border:1px solid var(--line);border-radius:14px;font-size:1.05rem}.gv-r span{color:var(--green);text-align:right}.gv-r.low{border-color:#ff5a4a}.gv-r.low span{color:#ff6f61;font-weight:600}.gv-r.none span{color:var(--muted)}.gv-h{color:#ff6f61;margin:4px 0 0}
