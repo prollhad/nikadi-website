@@ -517,56 +517,7 @@ try{
 /* part 5 */
 try{
 
-/* ---- Pay online (Razorpay). Shows only after the Razorpay keys are added in the Apps Script settings. ---- */
-(function(){
-  var API="https://ebwdrqdsexjterbxyeoa.supabase.co/functions/v1/api";
-  var f=document.getElementById('payOnline'); if(!f) return;
-  function $(id){return document.getElementById(id);}
-  function api(a,d){return fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action:a},d||{}))}).then(function(r){return r.json();},function(){throw 'network';}).then(function(j){if(!j||!j.ok)throw (j&&j.error)||'server_error';return j;});}
-  var cfg=null;
-  api('payConfig').then(function(c){if(!c.enabled)return;cfg=c;f.hidden=false;prefill();},function(){});
-  function prefill(){
-    var m=window.NK_MEMBER; if(m&&!$('poName').value)$('poName').value=m.name||'';
-    var ci=$('ci'),co=$('co'),rm=$('rm'),gu=$('gu');
-    if(ci&&co&&co.value>ci.value&&window.NikadiRates){var k=Math.max(1,Math.ceil((+gu.value||1)/3));var q=NikadiRates.quote(rm.value,ci.value,co.value,k,m?m.discount:0);
-      if(!$('poAmt').dataset.manual)$('poAmt').value=Math.ceil(q.total/2);
-      $('poHint').textContent=nkT('50% advance for {0} in {1} (from the booking bar above) is ₹{2}. Please pay after we confirm your room on WhatsApp.').replace('{0}',nkT(q.nights+(q.nights>1?' nights':' night'))).replace('{1}',k+' × '+rm.options[rm.selectedIndex].text).replace('{2}',Math.ceil(q.total/2).toLocaleString('en-IN'));
-      if(!$('poNote').dataset.manual){var fd=function(v){return new Date(v+'T12:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'});};$('poNote').value=fd(ci.value)+' – '+fd(co.value)+' · '+rm.options[rm.selectedIndex].text;}}
-  }
-  ['ci','co','rm','gu'].forEach(function(id){var el=$(id);if(el)el.addEventListener('change',function(){if(cfg)prefill();});});
-  $('poAmt').addEventListener('input',function(){this.dataset.manual='1';});
-  $('poNote').addEventListener('input',function(){this.dataset.manual='1';});
-  var ERR={pay_bad_amount:'Please enter an amount between ₹100 and ₹3,00,000.',name_required:'Please enter your name.',invalid_phone:'Please check the mobile number (other countries: start with + and the country code).',pay_failed:'The payment could not start. Please try again or pay by UPI below.',network:'No connection. Please check your internet.',pay_unverified:'We could not confirm the payment. If money was taken, send us the Razorpay receipt on WhatsApp.'};
-  function loadRzp(){return new Promise(function(ok,no){if(window.Razorpay)return ok();var sc=document.createElement('script');sc.src='https://checkout.razorpay.com/v1/checkout.js';sc.onload=ok;sc.onerror=function(){no('network');};document.head.appendChild(sc);});}
-  f.addEventListener('submit',function(e){
-    e.preventDefault();var b=$('poGo');$('poErr').textContent='';
-    var ph=nkPh($('poPhone').value);
-    if(!$('poName').value.trim()){$('poErr').textContent=ERR.name_required;return;}
-    if(!ph){$('poErr').textContent=ERR.invalid_phone;return;}
-    b.disabled=true;b.textContent='Opening secure payment…';
-    Promise.all([loadRzp(),api('payOrder',{name:$('poName').value,phone:ph,amount:$('poAmt').value,note:$('poNote').value,room:$('rm')?$('rm').value:'',checkin:$('ci')?$('ci').value:'',checkout:$('co')?$('co').value:''})]).then(function(x){
-      var o=x[1];
-      var rz=new Razorpay({key:o.keyId,order_id:o.order,amount:o.amount,currency:'INR',name:'Nikadi Guest House',description:'Booking advance',prefill:{name:o.name,contact:(String(o.phone).length===10?'+91':'+')+o.phone},theme:{color:'#d9ad55'},
-        handler:function(r){b.textContent='Confirming…';api('payVerify',{order:r.razorpay_order_id,payment:r.razorpay_payment_id,signature:r.razorpay_signature}).then(function(v){
-          f.querySelectorAll('.po-grid,#poGo,.po-hint').forEach(function(el){el.hidden=true;});$('poOk').hidden=false;
-          $('poOk').textContent='Thank you! ₹'+Number(v.amount||$('poAmt').value).toLocaleString('en-IN')+' received (ref. '+v.ref+'). We will confirm your booking on WhatsApp shortly.';
-        },function(c){b.disabled=false;b.textContent='Pay securely';$('poErr').textContent=ERR[c]||ERR.pay_unverified;});},
-        modal:{ondismiss:function(){b.disabled=false;b.textContent='Pay securely';}}});
-      rz.on('payment.failed',function(){$('poErr').textContent='The payment did not go through. No money was taken, or it will be returned by your bank. Please try again.';});
-      rz.open();
-    },function(c){b.disabled=false;b.textContent='Pay securely';$('poErr').textContent=ERR[c]||ERR.pay_failed;});
-  });
-})();
-
-}catch(e){console.error("[nikadi part 5]",e);}
-/* part 6 */
-try{
-
-// ---- Settings: update these to change payment details ----
-var UPI_ID = "Vyapar.173921652511@hdfcbank"; /* Gourdham Enterprise HDFC SmartHub Vyapar merchant UPI (payment partner) until Nikadi's own company account is ready */
-var UPI_NAME = "Gourdham Enterprise";
-/* the exact code on HDFC's printed QR standee: used as-is so the merchant QR works in every app */
-var UPI_URI = "upi://pay?pa=Vyapar.173921652511@hdfcbank&pn=Default&mc=8999&tr=STQU173921652511&cu=INR";
+/* Payment details are NOT on the website (owner, 26 Dec 2026): each guest gets a personal link to /pay/, see DESK_PAY_LINK in staff/logic.js */
 var WA = "917501101137";
 // -----------------------------------------------------------
 
@@ -616,22 +567,12 @@ var WA = "917501101137";
     function fb(){var r=document.createRange();r.selectNodeContents(srcEl);var s=getSelection();s.removeAllRanges();s.addRange(r);msgEl.textContent='Selected. Use your device\'s copy option.';}
     try{navigator.clipboard.writeText(text).then(ok,fb);}catch(e){fb();}
   }
-  document.getElementById('copyBank').addEventListener('click',function(){copy('Account name: Gourdham Enterprise\nAccount no: 50200005796177\nAccount type: Current\nIFSC: HDFC0009856\nBank: HDFC Bank, Mayapur (Bamanpukur) branch',document.getElementById('bankMsg'),document.querySelector('.bank dl'));});
   document.getElementById('copyEmail').addEventListener('click',function(){copy('nikadiguesthouse@gmail.com',document.getElementById('emailMsg'),document.getElementById('email'));});
 
-  if(UPI_ID){
-    var uri=UPI_URI||('upi://pay?pa='+UPI_ID+'&pn='+encodeURIComponent(UPI_NAME)+'&cu=INR&tn='+encodeURIComponent('Nikadi booking advance'));
-    var box=document.getElementById('qr');box.innerHTML='';
-    try{new QRCode(box,{text:uri,width:400,height:400,correctLevel:QRCode.CorrectLevel.M});}catch(e){box.innerHTML='<p class="wait">Pay to the UPI ID below.</p>';}
-    document.getElementById('upiId').textContent=UPI_ID;
-    document.getElementById('upiActs').hidden=false;
-    document.getElementById('upiLink').href=uri;
-    document.getElementById('copyUpi').addEventListener('click',function(){copy(UPI_ID,document.getElementById('upiMsg'),document.getElementById('upiId'));});
-  }
 })();
 
-}catch(e){console.error("[nikadi part 6]",e);}
-/* part 7 */
+}catch(e){console.error("[nikadi part 5]",e);}
+/* part 6 */
 try{
 
 /* ---- Online forms (Advance Booking + Guest Registration) ---- */
@@ -670,6 +611,15 @@ try{
     box.querySelector('[data-role=mixtext]').textContent=txt;box.querySelector('[data-role=mixsum]').value=txt;
     return m;
   }
+  /* the first sold-out night for these rooms, from the front desk's live calendar ('' = free, or the calendar is not loaded yet) */
+  function soldNight(f){
+    var ci=f.querySelector('[data-role=ci]'),co=f.querySelector('[data-role=co]'),room=f.querySelector('[data-role=room]');
+    if(f.id!=='fAdv'||!ci.value||!co.value||!window.nkSold)return '';
+    var ms=f.querySelector('[data-role=mixsum]'),kinds=ms&&ms.value?ROOM_TYPES.filter(function(k){return ms.value.indexOf(k)>=0;}):[roomKey(room.value)];
+    for(var i=0;i<kinds.length;i++){var d=window.nkSold(kinds[i],ci.value,co.value);if(d)return d;}
+    return '';
+  }
+  function soldShow(f,on){var so=f.querySelector('[data-role=soldout]');if(!so)return;so.hidden=!on;f.querySelector('button[type=submit]').disabled=on;}
   // live calculations inside each form
   function calc(f){
     var ci=f.querySelector('[data-role=ci]'),co=f.querySelector('[data-role=co]'),n=f.querySelector('[data-role=n]'),
@@ -698,6 +648,7 @@ try{
     }
     if(total){var q=rooms?Math.max(1,+rooms.value||1):1,tt=mix?(nights>0?mq.reduce(function(a,x){return a+x.total;},0):0):qq?qq.total*q:0;total.value=nights>0?inr(tt):'';
       var a50=f.querySelector('[data-role=adv50]');if(a50)a50.value=nights>0?inr(Math.ceil(tt/2)):'';}
+    if(f.id==='fAdv')soldShow(f,!!soldNight(f));
   }
   document.querySelectorAll('.wform').forEach(function(f){
     var t=new Date();t.setHours(12,0,0,0);
@@ -725,9 +676,11 @@ try{
     sheets.forEach(function(s){var on=s.id===h;s.hidden=!on;if(on){open=true;}});
     document.documentElement.style.overflow=open?'hidden':'';
     if(open){prefill(h);document.getElementById(h).scrollTop=0;}
+    if(h==='advance-booking'&&window.nkAvLoad)window.nkAvLoad();
   }
   window.addEventListener('hashchange',route);
   route();
+  window.addEventListener('nkav',function(){var f=document.getElementById('fAdv');if(f)calc(f);});
 
   // foreign nationals section
   var nat=document.getElementById('r_nat'),fs=document.getElementById('foreignSet');
@@ -773,7 +726,7 @@ try{
       }
       if(lines.length)out.push('*'+s.querySelector('legend').textContent.toUpperCase()+'*\n'+lines.join('\n'));
     });
-    out.push({fReg:'I will send a photo of my ID proof in this chat.',fAdv:'I will send the payment screenshot in this chat.',fMem:'Please add me as a Nikadi member.'}[f.id]||'');
+    out.push({fReg:'I will send a photo of my ID proof in this chat.',fAdv:'Please check my room and send me the payment link. I have not paid yet.',fMem:'Please add me as a Nikadi member.'}[f.id]||'');
     return out.join('\n\n');
   }
 
@@ -789,7 +742,19 @@ try{
         var extras=[].slice.call(f.querySelectorAll('#a_x1:checked,#a_x2:checked')).map(function(x){return x.value;}).join(', ');
         var body={action:'deskBookingRequest',guest:g('a_name'),phone:g('a_mob'),email:g('a_email'),guests:(+g('a_ad')||0)+(+g('a_ch')||0),roomsNeeded:+g('a_rooms')||1,
           roomType:(f.querySelector('[data-role=mixsum]')||{}).value||g('a_room'),checkin:g('a_ci'),checkout:g('a_co'),waOk:!!(document.getElementById('a_wa')||{}).checked,notes:[g('a_city'),g('a_cit')?'Arrival '+g('a_cit'):'',extras,g('a_req')].filter(Boolean).join(' · ')};
-        try{fetch(BOOKING_API,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}).catch(function(){});}catch(err){}
+        /* the request is saved with our front desk first; only then does the guest see "Request received" */
+        var bt=f.querySelector('button[type=submit]'),lab=bt.textContent,er=f.querySelector('[data-role=senderr]'),no=done.querySelector('[data-role=bkno]');
+        var finish=function(id){bt.disabled=false;bt.textContent=lab;no.hidden=!id;no.textContent=id?nkT('Your request number: {0}').replace('{0}',id):'';if(id){text+='\n\nRequest number: '+id;ta.value=text;again.href='https://wa.me/'+WA_NO+'?text='+encodeURIComponent(text);}
+          f.hidden=true;done.hidden=false;var sh=f.closest('.sheet');if(sh)sh.scrollTop=0;};
+        er.hidden=true;bt.disabled=true;bt.textContent=nkT('Checking your room…');
+        var ctl=window.AbortController?new AbortController():null,tm=setTimeout(function(){if(ctl)ctl.abort();},25000);
+        fetch(BOOKING_API,{method:'POST',signal:ctl?ctl.signal:undefined,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}).then(function(r){return r.json();}).then(function(j){
+          clearTimeout(tm);if(j&&j.ok)return finish(j.id);
+          var c=j&&j.error;bt.disabled=false;bt.textContent=lab;
+          if(c==='sold_out'){soldShow(f,true);f.querySelector('[data-role=soldout]').scrollIntoView({block:'center'});return;}
+          er.hidden=false;er.textContent=nkT(c==='invalid_phone'||c==='phone_required'?'Please check the mobile number (other countries: start with + and the country code).':c==='bad_dates'?'Please check your dates.':'That did not go through. Please try again, or message us on WhatsApp: +91 75011 01137.');
+        }).catch(function(){clearTimeout(tm);bt.disabled=false;bt.textContent=lab;er.hidden=false;er.textContent=nkT('That did not go through. Please try again, or message us on WhatsApp: +91 75011 01137.');});
+        return;
       }
       if(BOOKING_API&&f.id==='fReg'){ // the registration card also goes straight to the staff app
         var fields=[],people=[];
@@ -815,8 +780,8 @@ try{
   });
 })();
 
-}catch(e){console.error("[nikadi part 7]",e);}
-/* part 8 */
+}catch(e){console.error("[nikadi part 6]",e);}
+/* part 7 */
 try{
 
 /* ---- Photo lightbox ---- */
@@ -844,8 +809,8 @@ try{
   lb.addEventListener('touchend',function(e){if(sx==null)return;var dx=e.changedTouches[0].clientX-sx;if(Math.abs(dx)>50)show(i+(dx<0?1:-1));sx=null;});
 })();
 
-}catch(e){console.error("[nikadi part 8]",e);}
-/* part 9 */
+}catch(e){console.error("[nikadi part 7]",e);}
+/* part 8 */
 try{
 
 /* ---- Hero: moving photo slideshow, new photo every 5 seconds ---- */
@@ -882,8 +847,8 @@ try{
   load(1); start();
 })();
 
-}catch(e){console.error("[nikadi part 9]",e);}
-/* part 10 */
+}catch(e){console.error("[nikadi part 8]",e);}
+/* part 9 */
 try{
 
 /* ---- Membership pop-up: once, after the visitor starts scrolling ---- */
@@ -910,8 +875,8 @@ try{
   document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!pop.hidden)close(3);});
 })();
 
-}catch(e){console.error("[nikadi part 10]",e);}
-/* part 11 */
+}catch(e){console.error("[nikadi part 9]",e);}
+/* part 10 */
 try{
 
 /* ---- Room details gallery ---- */
@@ -942,8 +907,8 @@ try{
   });
 })();
 
-}catch(e){console.error("[nikadi part 11]",e);}
-/* part 12 */
+}catch(e){console.error("[nikadi part 10]",e);}
+/* part 11 */
 try{
 
 /* ---- v3: reviews carousel, live gadgets, phone dock + menu, quick message, share, scroll reveal ---- */
@@ -1172,8 +1137,8 @@ try{
 })();
 
 
-}catch(e){console.error("[nikadi part 12]",e);}
-/* part 13 */
+}catch(e){console.error("[nikadi part 11]",e);}
+/* part 12 */
 try{
 
 /* ---- v4: temple program (live next arati) + Instagram darshan embeds ---- */
@@ -1226,8 +1191,8 @@ try{
 })();
 
 
-}catch(e){console.error("[nikadi part 13]",e);}
-/* part 14 */
+}catch(e){console.error("[nikadi part 12]",e);}
+/* part 13 */
 try{
 
 /* ---- v5: membership deck + Instagram loader for all rows ---- */
@@ -1256,8 +1221,8 @@ try{
 })();
 
 
-}catch(e){console.error("[nikadi part 14]",e);}
-/* part 15 */
+}catch(e){console.error("[nikadi part 13]",e);}
+/* part 14 */
 try{
 
 (function(){var r=document.getElementById('qrail');if(!r)return;var t=r.querySelector('.qr-toggle');
@@ -1265,8 +1230,8 @@ t.addEventListener('click',function(){var o=r.classList.toggle('open');t.setAttr
 r.addEventListener('click',function(e){if(e.target.closest('.qr'))r.classList.remove('open');});
 document.addEventListener('click',function(e){if(!e.target.closest('#qrail'))r.classList.remove('open');});})();
 
-}catch(e){console.error("[nikadi part 15]",e);}
-/* part 16 */
+}catch(e){console.error("[nikadi part 14]",e);}
+/* part 15 */
 try{
 
 /* transport: tabs + live next trains */
@@ -1296,8 +1261,8 @@ try{
   upd(); setInterval(upd,30000);
 })();
 
-}catch(e){console.error("[nikadi part 16]",e);}
-/* part 17 */
+}catch(e){console.error("[nikadi part 15]",e);}
+/* part 16 */
 try{
 
 (function(){
@@ -1324,8 +1289,8 @@ try{
   document.querySelectorAll('[data-tp-go]').forEach(function(a){a.addEventListener('click',function(){var b=document.querySelector('#transport [data-tp="'+a.getAttribute('data-tp-go')+'"]');if(b)b.click();else try{sessionStorage.setItem('nk_tp',a.getAttribute('data-tp-go'));}catch(e){}});});
 })();
 
-}catch(e){console.error("[nikadi part 17]",e);}
-/* part 18 */
+}catch(e){console.error("[nikadi part 16]",e);}
+/* part 17 */
 try{
 
 /* train details: tap a train time (exact NTES timetable) */
@@ -1356,8 +1321,8 @@ window.NK_TRAINS={"13103":{"d":"Daily","s":[["Sealdah","18:20"],["Ranaghat Jn","
   document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!dlg.hidden)close();});
 })();
 
-}catch(e){console.error("[nikadi part 18]",e);}
-/* part 19 */
+}catch(e){console.error("[nikadi part 17]",e);}
+/* part 18 */
 try{
 
 (function(){var f=document.getElementById('gtForm');if(!f)return;
@@ -1366,8 +1331,8 @@ f.addEventListener('submit',function(e){e.preventDefault();var x=f.elements,L=['
 if(x.fr.value.trim())L.push('From: '+x.fr.value.trim());if(x.to.value.trim())L.push('To: '+x.to.value.trim());if(x.dt.value)L.push('Date: '+x.dt.value);L.push('Travellers: '+x.px.value);if(x.m.value.trim())L.push(x.m.value.trim());
 window.open('https://wa.me/919933864574?text='+encodeURIComponent(L.join('\n')),'_blank','noopener');});})();
 
-}catch(e){console.error("[nikadi part 19]",e);}
-/* part 20 */
+}catch(e){console.error("[nikadi part 18]",e);}
+/* part 19 */
 try{
 
 (function(){var v=document.getElementById('mvidV'),b=document.getElementById('mvidS');if(!v||!b)return;
@@ -1378,8 +1343,8 @@ document.addEventListener('visibilitychange',function(){if(document.hidden)v.pau
 b.addEventListener('click',function(){var on=v.muted;v.muted=!on;if(on){v.volume=1;play();}b.setAttribute('aria-pressed',on?'true':'false');b.setAttribute('aria-label',on?'Turn sound off':'Turn sound on');b.querySelector('span').textContent=on?'Sound off':'Sound on';});
 })();
 
-}catch(e){console.error("[nikadi part 20]",e);}
-/* part 21 */
+}catch(e){console.error("[nikadi part 19]",e);}
+/* part 20 */
 try{
 
 (function(){var row=document.getElementById('meetIg'),nav=document.getElementById('meetNav');if(!row||!nav)return;
@@ -1393,8 +1358,8 @@ var t;row.addEventListener('scroll',function(){clearTimeout(t);t=setTimeout(mark
 window.addEventListener('resize',mark);mark();
 })();
 
-}catch(e){console.error("[nikadi part 21]",e);}
-/* part 22 */
+}catch(e){console.error("[nikadi part 20]",e);}
+/* part 21 */
 try{
 
 /* phones: Instagram's frames swallow sideways swipes, so a clear layer on top lets the row scroll; a tap still opens the post */
@@ -1402,8 +1367,8 @@ try{
 row.querySelectorAll('.igc').forEach(function(c){var q=c.querySelector('[data-instgrm-permalink]'),f=c.querySelector('iframe'),h=q?q.getAttribute('data-instgrm-permalink'):f?f.src.replace(/embed.*$/,''):'';if(!h)return;var t=document.createElement('a');t.className='igc-tap';t.href=h.split('?')[0];t.target='_blank';t.rel='noopener';t.setAttribute('aria-label','Open this post on Instagram');c.appendChild(t);});
 })();
 
-}catch(e){console.error("[nikadi part 22]",e);}
-/* part 23 */
+}catch(e){console.error("[nikadi part 21]",e);}
+/* part 22 */
 try{
 
 /* ---- v6: live availability calendar (free / few / full from the front desk, prices from pricing.js) ---- */
@@ -1435,6 +1400,9 @@ try{
     if(w===5||w===6)return h<.44?'busy':h<.74?'fill':'free';
     if(w===0)return h<.16?'busy':h<.48?'fill':'free';
     return h<.1?'busy':h<.38?'fill':'free';} /* overall about 40% of ordinary nights show green */
+  function statOf(k,d){var was=type;type=k;try{return stat(d);}finally{type=was;}}
+  window.nkSold=function(k,a,b){for(var d=a;d<b;d=addDay(d,1))if(statOf(k,d)==='full')return d;return '';};
+  function said(){try{window.dispatchEvent(new Event('nkav'));}catch(e){}}
   function price(d){if(!R)return '';var r=R.rate(type,d);return '₹'+r.toLocaleString('en-IN');}
   function fullBetween(a,b){for(var d=a;d<b;d=addDay(d,1))if(stat(d)==='full')return d;return null;}
   function nice(d){var p=d.split('-'),x=new Date(Date.UTC(+p[0],+p[1]-1,+p[2]));return nkFmt(x,{weekday:'short',day:'numeric',month:'short'})||WD[x.getUTCDay()]+' '+(+p[2])+' '+MN[+p[1]-1].slice(0,3);}
@@ -1500,7 +1468,7 @@ try{
   });
   function load(){
     var cached=null;try{cached=JSON.parse(sessionStorage.getItem('nk_av')||'null');}catch(e){}
-    if(cached&&Date.now()-cached.at<4*60000&&cached.from===today){AV=cached.map;draw();return;}
+    if(cached&&Date.now()-cached.at<4*60000&&cached.from===today){AV=cached.map;draw();said();return;}
     fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'deskSiteAvailability',days:180})})
     .then(function(r){return r.json();}).then(function(j){
       if(!j||!j.ok||!j.days)throw 0;
@@ -1508,9 +1476,10 @@ try{
       if(R&&R.setDeal){R.setDeal(j.deal||null);if(window.nkTonight)nkTonight();} /* tonight's late price, when the front desk has switched it on */
       try{sessionStorage.setItem('nk_av',JSON.stringify({at:Date.now(),from:today,map:map}));}catch(e){}
       $('avcNote').textContent='Sold-out nights come live from our front desk. The colours show how busy we expect each night to be. Your booking is confirmed once we reply on WhatsApp.';
-      draw();
+      draw();said();
     }).catch(function(){if(!AV){$('avcNote').textContent='Prices shown for each night. Send us your dates and we will confirm free rooms within minutes on WhatsApp.';draw();}});
   }
+  window.nkAvLoad=load;if(location.hash==='#advance-booking')load();
   if(matchMedia('(hover:hover)').matches){box.addEventListener('pointermove',function(e){var r=box.getBoundingClientRect();box.style.setProperty('--mx',(e.clientX-r.left)+'px');box.style.setProperty('--my',(e.clientY-r.top)+'px');box.classList.add('glow');});box.addEventListener('pointerleave',function(){box.classList.remove('glow');});}
   draw();
   if('IntersectionObserver' in window){var io=new IntersectionObserver(function(es){if(es.some(function(x){return x.isIntersecting;})){io.disconnect();load();setInterval(function(){if(!document.hidden)load();},5*60000);}},{rootMargin:'400px 0px'});io.observe(box);}else load();
@@ -1518,8 +1487,8 @@ try{
   if(new Date(Date.now()+330*60000).getUTCHours()>=18)load();
 })();
 
-}catch(e){console.error("[nikadi part 23]",e);}
-/* part 24 */
+}catch(e){console.error("[nikadi part 22]",e);}
+/* part 23 */
 try{
 
 /* ---- festival calendar: temple festivals (gold), Indian public holidays (saffron), international days (pale green).
@@ -1602,8 +1571,8 @@ try{
   document.addEventListener('nk:lang',function(){show();drawNext();});
 })();
 
-}catch(e){console.error("[nikadi part 24]",e);}
-/* part 25 */
+}catch(e){console.error("[nikadi part 23]",e);}
+/* part 24 */
 try{
 
 /* ---- v7: festival calendar countdown, staff wall and guest wall (from /data/*.json) ---- */
@@ -1633,8 +1602,8 @@ try{
   });
 })();
 
-}catch(e){console.error("[nikadi part 25]",e);}
-/* part 26 */
+}catch(e){console.error("[nikadi part 24]",e);}
+/* part 25 */
 try{
 
 /* ---- page banner: gentle room photo slideshow ---- */
@@ -1642,8 +1611,8 @@ try{
 if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
 setInterval(function(){if(document.hidden)return;im[i].classList.remove('on');i=(i+1)%im.length;im[i].classList.add('on');},4500);})();
 
-}catch(e){console.error("[nikadi part 26]",e);}
-/* part 27 */
+}catch(e){console.error("[nikadi part 25]",e);}
+/* part 26 */
 try{
 
 /* ---- language switch: English, বাংলা, हिन्दी, Русский, 中文, Español ----
@@ -1717,11 +1686,11 @@ try{
   if(cur!=='en')document.addEventListener('click',function(e){var a=e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href');if(/^\/(?:[\w-]+\.html)?(?:#.*)?$/.test(h)){var u=new URL(h,location.href);u.searchParams.set('lang',cur);a.href=u.pathname+u.search+u.hash;}},true);
   if(cur==='en')return;
   var done=function(){document.documentElement.classList.remove('i18n-wait');};
-  fetch('/data/i18n/'+cur+'.json?v=5').then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(D){try{apply(D);}catch(e){console.error(e);}done();try{document.dispatchEvent(new Event('nk:lang'));}catch(e){}}).catch(done);
+  fetch('/data/i18n/'+cur+'.json?v=6').then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(D){try{apply(D);}catch(e){console.error(e);}done();try{document.dispatchEvent(new Event('nk:lang'));}catch(e){}}).catch(done);
 })();
 
-}catch(e){console.error("[nikadi part 27]",e);}
-/* part 28 */
+}catch(e){console.error("[nikadi part 26]",e);}
+/* part 27 */
 try{
 
 /* ---- Snow preview (?wx=snow). Mayapur does not get snow, so this never comes from the live weather; it is a look that can be switched on.
@@ -1772,8 +1741,8 @@ try{
   if(document.readyState==='complete')start();else addEventListener('load',start);
 })();
 
-}catch(e){console.error("[nikadi part 28]",e);}
-/* part 29 */
+}catch(e){console.error("[nikadi part 27]",e);}
+/* part 28 */
 try{
 
 /* ---- Windy day preview (?wx=windy). Wind itself cannot be seen, so it is shown the way it is seen outdoors: clouds moving fast,
@@ -1806,8 +1775,8 @@ try{
   if(document.readyState==='complete')start();else addEventListener('load',start);
 })();
 
-}catch(e){console.error("[nikadi part 29]",e);}
-/* part 30 */
+}catch(e){console.error("[nikadi part 28]",e);}
+/* part 29 */
 try{
 
 /* ---- Visit counter for the owner's admin page: a random number for this browser, the pages opened and the time spent. No cookies.
@@ -1839,8 +1808,8 @@ try{
     if(/wa\.me|whatsapp\.com/.test(h))send({ev:'wa'});else if(/^tel:/.test(h))send({ev:'call'});else if(/\/app\/|membership/.test(h))send({ev:'join'});},true);
 }catch(e){}})();
 
-}catch(e){console.error("[nikadi part 30]",e);}
-/* part 31 */
+}catch(e){console.error("[nikadi part 29]",e);}
+/* part 30 */
 try{
 
 /* Nikadi date picker: replaces the browser's date boxes for check-in / check-out (and single dates) with one calm calendar.
@@ -1888,8 +1857,8 @@ try{
       if(S.cfg.b&&S.phase==='b'&&s<=S.a)dis=dis||false;
       if(s===t)c.push('today');if(FEST[s])c.push('fest');
       if(s===S.a)c.push('dp-s');if(S.cfg.b&&end&&s===end)c.push('dp-e');if(S.a&&end&&s>S.a&&s<end)c.push('in-r');if(s===S.a&&end)c.push('has-e');
-      var p=!dis&&S.cfg.b?price(room,s):null;if(p&&p.offer)c.push('offer');
-      h+='<button type="button" class="'+c.join(' ')+'" data-d="'+s+'"'+(dis?' disabled':'')+' aria-label="'+fmt(s,{weekday:'long',day:'numeric',month:'long',year:'numeric'})+(FEST[s]?' · '+FEST[s].n:'')+'"'+(s===S.a||s===end?' aria-pressed="true"':'')+'>'+dd+(p?'<small>'+k(p.r)+'</small>':'')+'</button>';
+      var p=!dis&&S.cfg.b?price(room,s):null;if(p&&p.offer)c.push('offer');var sold=!!p&&S.cfg.room&&window.nkSold&&!!window.nkSold(kind(room),s,add(s,1));if(sold)c.push('sold');
+      h+='<button type="button" class="'+c.join(' ')+'" data-d="'+s+'"'+(dis?' disabled':'')+' aria-label="'+fmt(s,{weekday:'long',day:'numeric',month:'long',year:'numeric'})+(FEST[s]?' · '+FEST[s].n:'')+'"'+(s===S.a||s===end?' aria-pressed="true"':'')+'>'+dd+(sold?'<small>'+T('Sold')+'</small>':p?'<small>'+k(p.r)+'</small>':'')+'</button>';
     }
     return '<div class="dp-m"><h4>'+fmt(m,{month:'long',year:'numeric'})+'</h4><div class="dp-g">'+w.join('')+h+'</div></div>';
   }
@@ -1924,10 +1893,13 @@ try{
     box.querySelectorAll('.dp-d').forEach(function(b){var s=b.dataset.d;b.classList.toggle('dp-e',!!S.cfg.b&&!!end&&s===end);b.classList.toggle('in-r',!!S.a&&!!end&&s>S.a&&s<end);b.classList.toggle('has-e',s===S.a&&!!end);});
     var nt=box.querySelector('.dp-note'),look=S.hover;if(nt&&look&&FEST[look])nt.innerHTML='<b>'+fmt(look,{day:'numeric',month:'short'})+' · '+FEST[look].n+'</b>'+(FEST[look].big?' · '+T('busy at the temple, book early'):'');
   }
+  function kind(v){return /large/i.test(v)?'Large Twin':/twin/i.test(v)?'Deluxe Twin':'Deluxe Double';}
   function pick(s){
     var c=S.cfg;S.hover='';
     if(!c.b){S.a=s;apply();draw();setTimeout(close,180);return;}
-    if(S.phase==='a'||!S.a||s<=S.a){S.a=s;S.b='';S.phase='b';draw();return;}
+    var full=function(a,b){return c.room&&window.nkSold?window.nkSold(kind(c.room()),a,b):'';},no=function(){var n=box.querySelector('.dp-note');if(n)n.innerHTML='<b class="dp-no">'+T('Those nights are sold out. Please pick other dates.')+'</b>';};
+    if(S.phase==='a'||!S.a||s<=S.a){if(full(s,add(s,1)))return no();S.a=s;S.b='';S.phase='b';draw();return;}
+    if(full(S.a,s))return no();
     S.b=s;S.phase='a';apply();draw();
     setTimeout(close,window.innerWidth>700?350:500);
   }
@@ -1965,8 +1937,8 @@ try{
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
 
-}catch(e){console.error("[nikadi part 31]",e);}
-/* part 32 */
+}catch(e){console.error("[nikadi part 30]",e);}
+/* part 31 */
 try{
 
 /* One tick before any WhatsApp chat: the guest agrees to booking, update, bill and review messages. Remembered on this device. */
@@ -1992,4 +1964,4 @@ try{
   window.open=function(u){if(isWa(u)&&!has()){ask(u);return null;}return open0.apply(window,arguments);};
 })();
 
-}catch(e){console.error("[nikadi part 32]",e);}
+}catch(e){console.error("[nikadi part 31]",e);}

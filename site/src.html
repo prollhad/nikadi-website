@@ -530,7 +530,7 @@ html.moon-far .moon canvas{opacity:.16}
 .refundok{border:2px solid #6fd39a;background:rgba(90,200,140,.13);border-radius:10px;padding:12px 14px;color:var(--ink);line-height:1.5;font-size:.95rem}
 .refundok[hidden]{display:none}.refundok b{display:block;color:#8fe0a8;font-weight:700;letter-spacing:.05em;font-size:1.02rem}
 .festwarn{border:2px solid #ff8a8a;background:rgba(255,110,110,.14);border-radius:10px;padding:12px 14px;color:var(--ink);line-height:1.5;font-size:.95rem}
-.festwarn[hidden]{display:none}.festwarn b{display:block;color:#ff9e9e;font-weight:700;letter-spacing:.05em;font-size:1.02rem}
+.festwarn[hidden]{display:none}.soldout{display:block}.nopay{border-left:3px solid var(--gold);background:rgba(217,173,85,.1);padding:12px 14px;border-radius:0 10px 10px 0;margin-bottom:16px;line-height:1.5}.bkno{color:var(--gold-hi)!important;font-weight:700;font-size:1.1rem}.send-row .err{color:#ff9e9e;flex-basis:100%}.send-row .btn:disabled{opacity:.45;cursor:not-allowed}.festwarn b{display:block;color:#ff9e9e;font-weight:700;letter-spacing:.05em;font-size:1.02rem}
 .cpol-card.no{border-color:rgba(255,138,138,.45);border-left:3px solid #ff8a8a;background:rgba(255,120,120,.08)}.cpol-card.no b{color:#ff9e9e}.cpol-card.no .cpol-when{color:#ffb3b3}.rfok{color:#8fe0a8!important;font-weight:700}.nref{color:#ff9e9e}
 .cpol-list{margin:0;display:grid;gap:14px}.cpol-list div{display:grid;grid-template-columns:170px minmax(0,1fr);gap:16px;border-top:1px solid var(--line);padding-top:14px}
 @media (max-width:640px){.cpol-list div{grid-template-columns:1fr;gap:4px}}
@@ -2578,13 +2578,13 @@ At least you should visit this hotel once.It is right next to the temple.</p><bu
     <div class="head rv">
       <p class="kicker rule">Booking and payment</p>
       <h2>Reserve in three simple steps</h2>
-      <p>Pay securely by UPI from any app. Your booking is confirmed on WhatsApp once we receive the 50% advance. You can also fill our booking and registration forms online, below.</p>
+      <p>Choose your dates and send your request. We confirm that your room is free first, and only then do you pay the advance.</p>
     </div>
     <div class="pay">
       <ol class="steps">
-        <li><div><h3>Check availability</h3><p>Send your dates and room choice on WhatsApp using the booking bar above, or call +91 75011 01137.</p></div></li>
-        <li><div><h3>Pay the 50% advance</h3><p>Once we confirm the room is free, pay half of the total room price online, by UPI or by bank transfer. Scan the QR code or pay to our UPI ID from Google Pay, PhonePe, Paytm or any bank app.</p></div></li>
-        <li><div><h3>Send the payment screenshot</h3><p>Share the screenshot on WhatsApp. We send your booking confirmation right away. The balance is paid at check-in.</p></div></li>
+        <li><div><h3>Send your dates</h3><p>Fill in the booking form below, or message us on WhatsApp. Sold-out dates are marked. No payment at this step.</p></div></li>
+        <li><div><h3>We confirm your room</h3><p>We check that the room is free and send you your own payment link on WhatsApp. Please do not pay before you get it.</p></div></li>
+        <li><div><h3>Pay the 50% advance</h3><p>Open your link, pay half of the total room price by UPI or bank transfer, and enter the payment number there. We send your booking confirmation, and the balance is paid at check-in.</p></div></li>
       </ol>
       <div class="cpol" id="cancellation">
         <p class="kicker">Advance and cancellation policy</p>
@@ -2610,53 +2610,12 @@ At least you should visit this hotel once.It is right next to the temple.</p><bu
           <div><dt>If we have to cancel</dt><dd>In the rare case that we cannot give you the room, we refund your full advance.</dd></div>
         </dl>
       </div>
-      <details class="paybox" id="paybox" open><summary><span><b>Pay your advance</b><small>UPI, card or bank transfer · after we confirm your room on WhatsApp</small></span><i aria-hidden="true">+</i></summary>
-      <div class="upi">
-        <form class="payon" id="payOnline" hidden novalidate>
-          <p class="kicker">Pay online · secure</p>
-          <h3>Pay your advance here</h3>
-          <p class="po-sub">UPI, cards, netbanking or wallets, through Razorpay. You get a receipt by SMS and email, and we see your payment straight away.</p>
-          <div class="po-grid">
-            <label>Your name<input id="poName" autocomplete="name" required></label>
-            <label>Mobile<input id="poPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="98765 43210 · other countries: +44 …" required></label>
-            <label>Amount (₹)<input id="poAmt" type="number" min="100" inputmode="numeric" required></label>
-            <label>Booking ref. / dates<small>Optional</small><input id="poNote" maxlength="120" placeholder="e.g. 20–22 Dec, Deluxe Double"></label>
-          </div>
-          <p class="po-hint" id="poHint"></p>
-          <p class="err" id="poErr" aria-live="polite"></p>
-          <button class="btn btn-gold" type="submit" id="poGo">Pay securely</button>
-          <p class="po-ok" id="poOk" hidden></p>
-        </form>
-        <p class="kicker">Pay by UPI</p>
-        <div class="upi-qr" id="qr"><p class="wait">UPI QR code coming soon. Please message us on WhatsApp for payment details.</p></div>
-        <div class="id" id="upiId">Gourdham Enterprise</div>
-        <p class="pay-partner">Payments are received by <b>Gourdham Enterprise</b>, the payment partner of Nikadi Guest House. Your UPI app will show this name.</p>
-        <p class="apps">Google Pay · PhonePe · Paytm · BHIM · any UPI app</p>
-        <div class="acts" id="upiActs" hidden>
-          <button class="btn btn-gold" type="button" id="copyUpi">Copy UPI ID</button>
-          <a class="btn btn-line" id="upiLink" href="#">Open UPI app</a>
-        </div>
-        <span class="msg" id="upiMsg" aria-live="polite"></span>
-        <div class="bank">
-          <p class="kicker">Or bank transfer (NEFT / IMPS)</p>
-          <dl>
-            <dt>Account name</dt><dd>Gourdham Enterprise</dd>
-            <dt>Account no.</dt><dd id="accNo">50200005796177</dd>
-            <dt>Account type</dt><dd>Current account</dd>
-            <dt>IFSC</dt><dd id="ifsc">HDFC0009856</dd>
-            <dt>Bank</dt><dd>HDFC Bank, Mayapur (Bamanpukur) branch</dd>
-          </dl>
-          <button class="btn btn-line" type="button" id="copyBank">Copy bank details</button>
-          <span class="msg" id="bankMsg" aria-live="polite"></span>
-        </div>
-      </div>
-      </details>
     </div>
     <div class="forms" id="forms">
       <div class="fcard">
         <p class="kicker">Step before you travel</p>
         <h3>Advance Booking Form</h3>
-        <p>Reserve your room with your dates, guests and advance payment details. Takes about 2 minutes.</p>
+        <p>Send your dates, guests and room choice. Takes about 2 minutes. No payment now.</p>
         <a class="btn btn-gold" href="#advance-booking">Fill booking form</a>
       </div>
       <div class="fcard">
@@ -2735,7 +2694,7 @@ At least you should visit this hotel once.It is right next to the temple.</p><bu
     </div>
     <div class="faq rv">
       <details><summary>What are the check-in and check-out times?</summary><div class="a">Check-in is from 11:00 AM and check-out is by 9:00 AM. Gold members and above get early check-in from 9 AM when the room is available.</div></details>
-      <details><summary>How do I confirm my booking?</summary><div class="a">Send your dates on WhatsApp or use the booking bar at the top. Once we confirm the room is available, pay a 50% advance by UPI, card or bank transfer. The balance is paid at check-in. <a href="#booking">See how to book and pay</a>.</div></details>
+      <details><summary>How do I confirm my booking?</summary><div class="a">Send your dates on WhatsApp or fill in the booking form. We check that the room is free and send you your own payment link for the 50% advance (UPI or bank transfer). Please do not pay before you get it. The balance is paid at check-in. <a href="#booking">See how to book and pay</a>.</div></details>
       <details><summary>Can I cancel?</summary><div class="a">Yes. For stays from 1 April to 23 December, cancel 3 or more days before check-in and you get a <span class="rfok">full refund</span> of your advance. <span class="nref">Less than 3 days before, on the day of arrival or a no-show is not refunded.</span> For stays from 24 December to 31 March (our festival months) the advance is <span class="nref">non-refundable</span>. <a href="#cancellation">Read the full policy</a>.</div></details>
       <details><summary>Do you serve food?</summary><div class="a">We are room only, so meals are not served. Govinda's in the ISKCON campus is a 10 minute walk, and there are prasadam stalls right outside our door. Drinking water is provided.</div></details>
       <details><summary>How many guests can stay in a room?</summary><div class="a">Each Deluxe Double and Deluxe Twin room takes up to 3 guests. For groups and festival dates, message us and we will plan the rooms for you.</div></details>
@@ -2854,7 +2813,7 @@ At least you should visit this hotel once.It is right next to the temple.</p><bu
     <div class="form-intro">
       <p class="kicker rule">Online form</p>
       <h2>Advance Booking Form</h2>
-      <p>Fill in your details and tap <strong>Send on WhatsApp</strong>. Your completed form opens in WhatsApp, ready to send to us. Fields marked <span style="color:var(--gold)">*</span> are required.</p>
+      <p>Fill in your details and send your request. Fields marked <span style="color:var(--gold)">*</span> are required.</p>
       <p class="org">Nikadi Guest House · A unit of Nikadi Projects Pvt. Ltd. · GSTIN 19AAHCN7789F1ZR</p>
     </div>
     <form class="wform" id="fAdv" data-title="ADVANCE BOOKING FORM" autocomplete="on">
@@ -2871,6 +2830,7 @@ At least you should visit this hotel once.It is right next to the temple.</p><bu
           <label class="fld"><span>Arrival date <i>*</i></span><input id="a_ci" type="date" required data-role="ci" data-l="Arrival date"></label>
           <label class="fld"><span>Arrival time</span><input id="a_cit" type="time" data-l="Arrival time"></label>
           <label class="fld"><span>Departure date <i>*</i></span><input id="a_co" type="date" required data-role="co" data-l="Departure date"></label>
+          <div class="festwarn soldout fld full" data-role="soldout" role="alert" hidden><b>SOLD OUT FOR THESE DATES</b>This room type is not free for all your nights. Please do not make any payment. Choose other dates or another room type.</div>
           <label class="fld"><span>No. of nights</span><input id="a_n" readonly tabindex="-1" data-role="n" data-l="No. of nights"></label>
           <label class="fld"><span>Adults <i>*</i></span><input id="a_ad" type="number" min="1" max="20" value="2" required data-role="adults" data-l="Adults"></label>
           <label class="fld"><span>Children</span><input id="a_ch" type="number" min="0" max="20" value="0" data-role="children" data-l="Children"></label>
@@ -2894,15 +2854,12 @@ At least you should visit this hotel once.It is right next to the temple.</p><bu
         </div>
       </fieldset>
       <fieldset><legend>Tariff &amp; Advance</legend>
+        <div class="nopay">No payment now. We first check that your room is free, then send you your own payment link on WhatsApp.</div>
         <div class="grid">
           <label class="fld"><span>Room rate per night (₹)</span><input id="a_rate" readonly tabindex="-1" data-role="rate" data-l="Room rate per night"></label>
           <label class="fld"><span>Total room price (₹)</span><input id="a_total" readonly tabindex="-1" data-role="total" data-l="Total room price"><small>Each night is priced at the rate for that date, with your member discount if you are signed in. We confirm the final amount on WhatsApp.</small></label>
           <label class="fld"><span>Advance to confirm, 50% (₹)</span><input id="a_need" readonly tabindex="-1" data-role="adv50" data-l="Advance to confirm (50%)"><small>Half of the total. We confirm the exact amount on WhatsApp.</small></label>
-          <label class="fld"><span>Advance paid (₹)</span><input id="a_adv" type="number" min="0" inputmode="numeric" data-l="Advance paid (₹)"></label>
-          <div class="fld"><span>Payment mode</span>
-            <div class="checks" data-l="Payment mode"><label><input type="radio" name="a_mode" id="a_m1" value="UPI"> UPI</label><label><input type="radio" name="a_mode" id="a_m2" value="Bank transfer"> Bank transfer</label><label><input type="radio" name="a_mode" id="a_m3" value="Not paid yet"> Not paid yet</label></div></div>
           <div class="fld full"><span>Membership</span><div class="checks" data-l="Membership"><label><input type="checkbox" id="a_redeem" value="Member - wants to redeem points"> I am a Nikadi member and want to redeem my points</label></div></div>
-          <label class="fld full"><span>Transaction / UPI reference no.</span><input id="a_ref" data-l="Txn / UPI ref."></label>
         </div>
       </fieldset>
       <fieldset><legend>Declaration</legend>
@@ -2921,16 +2878,18 @@ At least you should visit this hotel once.It is right next to the temple.</p><bu
         </div>
       </fieldset>
       <div class="send-row">
-        <button class="btn btn-gold" type="submit">Send on WhatsApp</button>
-        <p>Please also send your payment screenshot in the same WhatsApp chat.</p>
+        <button class="btn btn-gold" type="submit">Send booking request</button>
+        <p>No payment now. We reply on WhatsApp once we have checked your room.</p>
+        <p class="err" data-role="senderr" role="alert" hidden></p>
       </div>
     </form>
     <div class="done" hidden>
-      <h3>Almost done</h3>
-      <p>WhatsApp should now be open with your form filled in. Tap <strong>Send</strong> in WhatsApp to submit it to us, then send your payment screenshot in the same chat.</p>
-      <p>WhatsApp did not open? Copy the form below and paste it in a WhatsApp message to +91 75011 01137.</p>
+      <h3 data-role="donehead">Request received</h3>
+      <p class="bkno" data-role="bkno" hidden></p>
+      <p><strong>Please do not pay yet. We check your room and send you your own payment link on WhatsApp.</strong></p>
+      <p>For a faster reply, tap the button to send us the same details on WhatsApp.</p>
       <textarea readonly aria-label="Your completed form"></textarea>
-      <div class="acts"><a class="btn btn-gold wa-again" href="#" target="_blank" rel="noopener">Open WhatsApp again</a><button class="btn btn-line copy-form" type="button">Copy form</button><button class="btn btn-line edit-form" type="button">Edit form</button></div>
+      <div class="acts"><a class="btn btn-gold wa-again" href="#" target="_blank" rel="noopener">Send on WhatsApp too</a><button class="btn btn-line copy-form" type="button">Copy form</button><button class="btn btn-line edit-form" type="button">Edit form</button></div>
       <span class="msg" aria-live="polite"></span>
     </div>
   </div>
@@ -4015,54 +3974,7 @@ At least you should visit this hotel once.It is right next to the temple.</p><bu
 })();
 </script>
 <script>
-/* ---- Pay online (Razorpay). Shows only after the Razorpay keys are added in the Apps Script settings. ---- */
-(function(){
-  var API="https://ebwdrqdsexjterbxyeoa.supabase.co/functions/v1/api";
-  var f=document.getElementById('payOnline'); if(!f) return;
-  function $(id){return document.getElementById(id);}
-  function api(a,d){return fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action:a},d||{}))}).then(function(r){return r.json();},function(){throw 'network';}).then(function(j){if(!j||!j.ok)throw (j&&j.error)||'server_error';return j;});}
-  var cfg=null;
-  api('payConfig').then(function(c){if(!c.enabled)return;cfg=c;f.hidden=false;prefill();},function(){});
-  function prefill(){
-    var m=window.NK_MEMBER; if(m&&!$('poName').value)$('poName').value=m.name||'';
-    var ci=$('ci'),co=$('co'),rm=$('rm'),gu=$('gu');
-    if(ci&&co&&co.value>ci.value&&window.NikadiRates){var k=Math.max(1,Math.ceil((+gu.value||1)/3));var q=NikadiRates.quote(rm.value,ci.value,co.value,k,m?m.discount:0);
-      if(!$('poAmt').dataset.manual)$('poAmt').value=Math.ceil(q.total/2);
-      $('poHint').textContent=nkT('50% advance for {0} in {1} (from the booking bar above) is ₹{2}. Please pay after we confirm your room on WhatsApp.').replace('{0}',nkT(q.nights+(q.nights>1?' nights':' night'))).replace('{1}',k+' × '+rm.options[rm.selectedIndex].text).replace('{2}',Math.ceil(q.total/2).toLocaleString('en-IN'));
-      if(!$('poNote').dataset.manual){var fd=function(v){return new Date(v+'T12:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'});};$('poNote').value=fd(ci.value)+' – '+fd(co.value)+' · '+rm.options[rm.selectedIndex].text;}}
-  }
-  ['ci','co','rm','gu'].forEach(function(id){var el=$(id);if(el)el.addEventListener('change',function(){if(cfg)prefill();});});
-  $('poAmt').addEventListener('input',function(){this.dataset.manual='1';});
-  $('poNote').addEventListener('input',function(){this.dataset.manual='1';});
-  var ERR={pay_bad_amount:'Please enter an amount between ₹100 and ₹3,00,000.',name_required:'Please enter your name.',invalid_phone:'Please check the mobile number (other countries: start with + and the country code).',pay_failed:'The payment could not start. Please try again or pay by UPI below.',network:'No connection. Please check your internet.',pay_unverified:'We could not confirm the payment. If money was taken, send us the Razorpay receipt on WhatsApp.'};
-  function loadRzp(){return new Promise(function(ok,no){if(window.Razorpay)return ok();var sc=document.createElement('script');sc.src='https://checkout.razorpay.com/v1/checkout.js';sc.onload=ok;sc.onerror=function(){no('network');};document.head.appendChild(sc);});}
-  f.addEventListener('submit',function(e){
-    e.preventDefault();var b=$('poGo');$('poErr').textContent='';
-    var ph=nkPh($('poPhone').value);
-    if(!$('poName').value.trim()){$('poErr').textContent=ERR.name_required;return;}
-    if(!ph){$('poErr').textContent=ERR.invalid_phone;return;}
-    b.disabled=true;b.textContent='Opening secure payment…';
-    Promise.all([loadRzp(),api('payOrder',{name:$('poName').value,phone:ph,amount:$('poAmt').value,note:$('poNote').value,room:$('rm')?$('rm').value:'',checkin:$('ci')?$('ci').value:'',checkout:$('co')?$('co').value:''})]).then(function(x){
-      var o=x[1];
-      var rz=new Razorpay({key:o.keyId,order_id:o.order,amount:o.amount,currency:'INR',name:'Nikadi Guest House',description:'Booking advance',prefill:{name:o.name,contact:(String(o.phone).length===10?'+91':'+')+o.phone},theme:{color:'#d9ad55'},
-        handler:function(r){b.textContent='Confirming…';api('payVerify',{order:r.razorpay_order_id,payment:r.razorpay_payment_id,signature:r.razorpay_signature}).then(function(v){
-          f.querySelectorAll('.po-grid,#poGo,.po-hint').forEach(function(el){el.hidden=true;});$('poOk').hidden=false;
-          $('poOk').textContent='Thank you! ₹'+Number(v.amount||$('poAmt').value).toLocaleString('en-IN')+' received (ref. '+v.ref+'). We will confirm your booking on WhatsApp shortly.';
-        },function(c){b.disabled=false;b.textContent='Pay securely';$('poErr').textContent=ERR[c]||ERR.pay_unverified;});},
-        modal:{ondismiss:function(){b.disabled=false;b.textContent='Pay securely';}}});
-      rz.on('payment.failed',function(){$('poErr').textContent='The payment did not go through. No money was taken, or it will be returned by your bank. Please try again.';});
-      rz.open();
-    },function(c){b.disabled=false;b.textContent='Pay securely';$('poErr').textContent=ERR[c]||ERR.pay_failed;});
-  });
-})();
-</script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>
-// ---- Settings: update these to change payment details ----
-var UPI_ID = "Vyapar.173921652511@hdfcbank"; /* Gourdham Enterprise HDFC SmartHub Vyapar merchant UPI (payment partner) until Nikadi's own company account is ready */
-var UPI_NAME = "Gourdham Enterprise";
-/* the exact code on HDFC's printed QR standee: used as-is so the merchant QR works in every app */
-var UPI_URI = "upi://pay?pa=Vyapar.173921652511@hdfcbank&pn=Default&mc=8999&tr=STQU173921652511&cu=INR";
+/* Payment details are NOT on the website (owner, 26 Dec 2026): each guest gets a personal link to /pay/, see DESK_PAY_LINK in staff/logic.js */
 var WA = "917501101137";
 // -----------------------------------------------------------
 
@@ -4112,18 +4024,8 @@ var WA = "917501101137";
     function fb(){var r=document.createRange();r.selectNodeContents(srcEl);var s=getSelection();s.removeAllRanges();s.addRange(r);msgEl.textContent='Selected. Use your device\'s copy option.';}
     try{navigator.clipboard.writeText(text).then(ok,fb);}catch(e){fb();}
   }
-  document.getElementById('copyBank').addEventListener('click',function(){copy('Account name: Gourdham Enterprise\nAccount no: 50200005796177\nAccount type: Current\nIFSC: HDFC0009856\nBank: HDFC Bank, Mayapur (Bamanpukur) branch',document.getElementById('bankMsg'),document.querySelector('.bank dl'));});
   document.getElementById('copyEmail').addEventListener('click',function(){copy('nikadiguesthouse@gmail.com',document.getElementById('emailMsg'),document.getElementById('email'));});
 
-  if(UPI_ID){
-    var uri=UPI_URI||('upi://pay?pa='+UPI_ID+'&pn='+encodeURIComponent(UPI_NAME)+'&cu=INR&tn='+encodeURIComponent('Nikadi booking advance'));
-    var box=document.getElementById('qr');box.innerHTML='';
-    try{new QRCode(box,{text:uri,width:400,height:400,correctLevel:QRCode.CorrectLevel.M});}catch(e){box.innerHTML='<p class="wait">Pay to the UPI ID below.</p>';}
-    document.getElementById('upiId').textContent=UPI_ID;
-    document.getElementById('upiActs').hidden=false;
-    document.getElementById('upiLink').href=uri;
-    document.getElementById('copyUpi').addEventListener('click',function(){copy(UPI_ID,document.getElementById('upiMsg'),document.getElementById('upiId'));});
-  }
 })();
 </script>
 <script>
@@ -4163,6 +4065,15 @@ var WA = "917501101137";
     box.querySelector('[data-role=mixtext]').textContent=txt;box.querySelector('[data-role=mixsum]').value=txt;
     return m;
   }
+  /* the first sold-out night for these rooms, from the front desk's live calendar ('' = free, or the calendar is not loaded yet) */
+  function soldNight(f){
+    var ci=f.querySelector('[data-role=ci]'),co=f.querySelector('[data-role=co]'),room=f.querySelector('[data-role=room]');
+    if(f.id!=='fAdv'||!ci.value||!co.value||!window.nkSold)return '';
+    var ms=f.querySelector('[data-role=mixsum]'),kinds=ms&&ms.value?ROOM_TYPES.filter(function(k){return ms.value.indexOf(k)>=0;}):[roomKey(room.value)];
+    for(var i=0;i<kinds.length;i++){var d=window.nkSold(kinds[i],ci.value,co.value);if(d)return d;}
+    return '';
+  }
+  function soldShow(f,on){var so=f.querySelector('[data-role=soldout]');if(!so)return;so.hidden=!on;f.querySelector('button[type=submit]').disabled=on;}
   // live calculations inside each form
   function calc(f){
     var ci=f.querySelector('[data-role=ci]'),co=f.querySelector('[data-role=co]'),n=f.querySelector('[data-role=n]'),
@@ -4191,6 +4102,7 @@ var WA = "917501101137";
     }
     if(total){var q=rooms?Math.max(1,+rooms.value||1):1,tt=mix?(nights>0?mq.reduce(function(a,x){return a+x.total;},0):0):qq?qq.total*q:0;total.value=nights>0?inr(tt):'';
       var a50=f.querySelector('[data-role=adv50]');if(a50)a50.value=nights>0?inr(Math.ceil(tt/2)):'';}
+    if(f.id==='fAdv')soldShow(f,!!soldNight(f));
   }
   document.querySelectorAll('.wform').forEach(function(f){
     var t=new Date();t.setHours(12,0,0,0);
@@ -4218,9 +4130,11 @@ var WA = "917501101137";
     sheets.forEach(function(s){var on=s.id===h;s.hidden=!on;if(on){open=true;}});
     document.documentElement.style.overflow=open?'hidden':'';
     if(open){prefill(h);document.getElementById(h).scrollTop=0;}
+    if(h==='advance-booking'&&window.nkAvLoad)window.nkAvLoad();
   }
   window.addEventListener('hashchange',route);
   route();
+  window.addEventListener('nkav',function(){var f=document.getElementById('fAdv');if(f)calc(f);});
 
   // foreign nationals section
   var nat=document.getElementById('r_nat'),fs=document.getElementById('foreignSet');
@@ -4266,7 +4180,7 @@ var WA = "917501101137";
       }
       if(lines.length)out.push('*'+s.querySelector('legend').textContent.toUpperCase()+'*\n'+lines.join('\n'));
     });
-    out.push({fReg:'I will send a photo of my ID proof in this chat.',fAdv:'I will send the payment screenshot in this chat.',fMem:'Please add me as a Nikadi member.'}[f.id]||'');
+    out.push({fReg:'I will send a photo of my ID proof in this chat.',fAdv:'Please check my room and send me the payment link. I have not paid yet.',fMem:'Please add me as a Nikadi member.'}[f.id]||'');
     return out.join('\n\n');
   }
 
@@ -4282,7 +4196,19 @@ var WA = "917501101137";
         var extras=[].slice.call(f.querySelectorAll('#a_x1:checked,#a_x2:checked')).map(function(x){return x.value;}).join(', ');
         var body={action:'deskBookingRequest',guest:g('a_name'),phone:g('a_mob'),email:g('a_email'),guests:(+g('a_ad')||0)+(+g('a_ch')||0),roomsNeeded:+g('a_rooms')||1,
           roomType:(f.querySelector('[data-role=mixsum]')||{}).value||g('a_room'),checkin:g('a_ci'),checkout:g('a_co'),waOk:!!(document.getElementById('a_wa')||{}).checked,notes:[g('a_city'),g('a_cit')?'Arrival '+g('a_cit'):'',extras,g('a_req')].filter(Boolean).join(' · ')};
-        try{fetch(BOOKING_API,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}).catch(function(){});}catch(err){}
+        /* the request is saved with our front desk first; only then does the guest see "Request received" */
+        var bt=f.querySelector('button[type=submit]'),lab=bt.textContent,er=f.querySelector('[data-role=senderr]'),no=done.querySelector('[data-role=bkno]');
+        var finish=function(id){bt.disabled=false;bt.textContent=lab;no.hidden=!id;no.textContent=id?nkT('Your request number: {0}').replace('{0}',id):'';if(id){text+='\n\nRequest number: '+id;ta.value=text;again.href='https://wa.me/'+WA_NO+'?text='+encodeURIComponent(text);}
+          f.hidden=true;done.hidden=false;var sh=f.closest('.sheet');if(sh)sh.scrollTop=0;};
+        er.hidden=true;bt.disabled=true;bt.textContent=nkT('Checking your room…');
+        var ctl=window.AbortController?new AbortController():null,tm=setTimeout(function(){if(ctl)ctl.abort();},25000);
+        fetch(BOOKING_API,{method:'POST',signal:ctl?ctl.signal:undefined,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}).then(function(r){return r.json();}).then(function(j){
+          clearTimeout(tm);if(j&&j.ok)return finish(j.id);
+          var c=j&&j.error;bt.disabled=false;bt.textContent=lab;
+          if(c==='sold_out'){soldShow(f,true);f.querySelector('[data-role=soldout]').scrollIntoView({block:'center'});return;}
+          er.hidden=false;er.textContent=nkT(c==='invalid_phone'||c==='phone_required'?'Please check the mobile number (other countries: start with + and the country code).':c==='bad_dates'?'Please check your dates.':'That did not go through. Please try again, or message us on WhatsApp: +91 75011 01137.');
+        }).catch(function(){clearTimeout(tm);bt.disabled=false;bt.textContent=lab;er.hidden=false;er.textContent=nkT('That did not go through. Please try again, or message us on WhatsApp: +91 75011 01137.');});
+        return;
       }
       if(BOOKING_API&&f.id==='fReg'){ // the registration card also goes straight to the staff app
         var fields=[],people=[];
@@ -4895,6 +4821,9 @@ row.querySelectorAll('.igc').forEach(function(c){var q=c.querySelector('[data-in
     if(w===5||w===6)return h<.44?'busy':h<.74?'fill':'free';
     if(w===0)return h<.16?'busy':h<.48?'fill':'free';
     return h<.1?'busy':h<.38?'fill':'free';} /* overall about 40% of ordinary nights show green */
+  function statOf(k,d){var was=type;type=k;try{return stat(d);}finally{type=was;}}
+  window.nkSold=function(k,a,b){for(var d=a;d<b;d=addDay(d,1))if(statOf(k,d)==='full')return d;return '';};
+  function said(){try{window.dispatchEvent(new Event('nkav'));}catch(e){}}
   function price(d){if(!R)return '';var r=R.rate(type,d);return '₹'+r.toLocaleString('en-IN');}
   function fullBetween(a,b){for(var d=a;d<b;d=addDay(d,1))if(stat(d)==='full')return d;return null;}
   function nice(d){var p=d.split('-'),x=new Date(Date.UTC(+p[0],+p[1]-1,+p[2]));return nkFmt(x,{weekday:'short',day:'numeric',month:'short'})||WD[x.getUTCDay()]+' '+(+p[2])+' '+MN[+p[1]-1].slice(0,3);}
@@ -4960,7 +4889,7 @@ row.querySelectorAll('.igc').forEach(function(c){var q=c.querySelector('[data-in
   });
   function load(){
     var cached=null;try{cached=JSON.parse(sessionStorage.getItem('nk_av')||'null');}catch(e){}
-    if(cached&&Date.now()-cached.at<4*60000&&cached.from===today){AV=cached.map;draw();return;}
+    if(cached&&Date.now()-cached.at<4*60000&&cached.from===today){AV=cached.map;draw();said();return;}
     fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'deskSiteAvailability',days:180})})
     .then(function(r){return r.json();}).then(function(j){
       if(!j||!j.ok||!j.days)throw 0;
@@ -4968,9 +4897,10 @@ row.querySelectorAll('.igc').forEach(function(c){var q=c.querySelector('[data-in
       if(R&&R.setDeal){R.setDeal(j.deal||null);if(window.nkTonight)nkTonight();} /* tonight's late price, when the front desk has switched it on */
       try{sessionStorage.setItem('nk_av',JSON.stringify({at:Date.now(),from:today,map:map}));}catch(e){}
       $('avcNote').textContent='Sold-out nights come live from our front desk. The colours show how busy we expect each night to be. Your booking is confirmed once we reply on WhatsApp.';
-      draw();
+      draw();said();
     }).catch(function(){if(!AV){$('avcNote').textContent='Prices shown for each night. Send us your dates and we will confirm free rooms within minutes on WhatsApp.';draw();}});
   }
+  window.nkAvLoad=load;if(location.hash==='#advance-booking')load();
   if(matchMedia('(hover:hover)').matches){box.addEventListener('pointermove',function(e){var r=box.getBoundingClientRect();box.style.setProperty('--mx',(e.clientX-r.left)+'px');box.style.setProperty('--my',(e.clientY-r.top)+'px');box.classList.add('glow');});box.addEventListener('pointerleave',function(){box.classList.remove('glow');});}
   draw();
   if('IntersectionObserver' in window){var io=new IntersectionObserver(function(es){if(es.some(function(x){return x.isIntersecting;})){io.disconnect();load();setInterval(function(){if(!document.hidden)load();},5*60000);}},{rootMargin:'400px 0px'});io.observe(box);}else load();
@@ -5165,7 +5095,7 @@ setInterval(function(){if(document.hidden)return;im[i].classList.remove('on');i=
   if(cur!=='en')document.addEventListener('click',function(e){var a=e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href');if(/^\/(?:[\w-]+\.html)?(?:#.*)?$/.test(h)){var u=new URL(h,location.href);u.searchParams.set('lang',cur);a.href=u.pathname+u.search+u.hash;}},true);
   if(cur==='en')return;
   var done=function(){document.documentElement.classList.remove('i18n-wait');};
-  fetch('/data/i18n/'+cur+'.json?v=5').then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(D){try{apply(D);}catch(e){console.error(e);}done();try{document.dispatchEvent(new Event('nk:lang'));}catch(e){}}).catch(done);
+  fetch('/data/i18n/'+cur+'.json?v=6').then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(D){try{apply(D);}catch(e){console.error(e);}done();try{document.dispatchEvent(new Event('nk:lang'));}catch(e){}}).catch(done);
 })();
 </script>
 <script>
@@ -5320,6 +5250,7 @@ setInterval(function(){if(document.hidden)return;im[i].classList.remove('on');i=
 .dp-d:not(.dp-s):not(.dp-e):not(:disabled):hover{background:rgba(217,173,85,.14)}
 .dp-d:disabled{color:rgba(244,238,223,.22);cursor:default}
 .dp-d:disabled small{opacity:0}
+.dp-d.sold{color:rgba(244,238,223,.38)}.dp-d.sold small{color:#ff9e9e}.dp-d.sold.dp-s small,.dp-d.sold.dp-e small{color:#8a1f1f;font-weight:700}.dp-no{color:#ff9e9e}
 .dp-d.today{box-shadow:inset 0 0 0 1px rgba(217,173,85,.6)}
 .dp-d.in-r{background:rgba(217,173,85,.16);border-radius:0}
 .dp .dp-d.dp-s,.dp .dp-d.dp-e{background:var(--gold-grad,linear-gradient(135deg,#f4d797,#c9a35a));color:var(--gold-ink);border-radius:12px}
@@ -5395,8 +5326,8 @@ setInterval(function(){if(document.hidden)return;im[i].classList.remove('on');i=
       if(S.cfg.b&&S.phase==='b'&&s<=S.a)dis=dis||false;
       if(s===t)c.push('today');if(FEST[s])c.push('fest');
       if(s===S.a)c.push('dp-s');if(S.cfg.b&&end&&s===end)c.push('dp-e');if(S.a&&end&&s>S.a&&s<end)c.push('in-r');if(s===S.a&&end)c.push('has-e');
-      var p=!dis&&S.cfg.b?price(room,s):null;if(p&&p.offer)c.push('offer');
-      h+='<button type="button" class="'+c.join(' ')+'" data-d="'+s+'"'+(dis?' disabled':'')+' aria-label="'+fmt(s,{weekday:'long',day:'numeric',month:'long',year:'numeric'})+(FEST[s]?' · '+FEST[s].n:'')+'"'+(s===S.a||s===end?' aria-pressed="true"':'')+'>'+dd+(p?'<small>'+k(p.r)+'</small>':'')+'</button>';
+      var p=!dis&&S.cfg.b?price(room,s):null;if(p&&p.offer)c.push('offer');var sold=!!p&&S.cfg.room&&window.nkSold&&!!window.nkSold(kind(room),s,add(s,1));if(sold)c.push('sold');
+      h+='<button type="button" class="'+c.join(' ')+'" data-d="'+s+'"'+(dis?' disabled':'')+' aria-label="'+fmt(s,{weekday:'long',day:'numeric',month:'long',year:'numeric'})+(FEST[s]?' · '+FEST[s].n:'')+'"'+(s===S.a||s===end?' aria-pressed="true"':'')+'>'+dd+(sold?'<small>'+T('Sold')+'</small>':p?'<small>'+k(p.r)+'</small>':'')+'</button>';
     }
     return '<div class="dp-m"><h4>'+fmt(m,{month:'long',year:'numeric'})+'</h4><div class="dp-g">'+w.join('')+h+'</div></div>';
   }
@@ -5431,10 +5362,13 @@ setInterval(function(){if(document.hidden)return;im[i].classList.remove('on');i=
     box.querySelectorAll('.dp-d').forEach(function(b){var s=b.dataset.d;b.classList.toggle('dp-e',!!S.cfg.b&&!!end&&s===end);b.classList.toggle('in-r',!!S.a&&!!end&&s>S.a&&s<end);b.classList.toggle('has-e',s===S.a&&!!end);});
     var nt=box.querySelector('.dp-note'),look=S.hover;if(nt&&look&&FEST[look])nt.innerHTML='<b>'+fmt(look,{day:'numeric',month:'short'})+' · '+FEST[look].n+'</b>'+(FEST[look].big?' · '+T('busy at the temple, book early'):'');
   }
+  function kind(v){return /large/i.test(v)?'Large Twin':/twin/i.test(v)?'Deluxe Twin':'Deluxe Double';}
   function pick(s){
     var c=S.cfg;S.hover='';
     if(!c.b){S.a=s;apply();draw();setTimeout(close,180);return;}
-    if(S.phase==='a'||!S.a||s<=S.a){S.a=s;S.b='';S.phase='b';draw();return;}
+    var full=function(a,b){return c.room&&window.nkSold?window.nkSold(kind(c.room()),a,b):'';},no=function(){var n=box.querySelector('.dp-note');if(n)n.innerHTML='<b class="dp-no">'+T('Those nights are sold out. Please pick other dates.')+'</b>';};
+    if(S.phase==='a'||!S.a||s<=S.a){if(full(s,add(s,1)))return no();S.a=s;S.b='';S.phase='b';draw();return;}
+    if(full(S.a,s))return no();
     S.b=s;S.phase='a';apply();draw();
     setTimeout(close,window.innerWidth>700?350:500);
   }

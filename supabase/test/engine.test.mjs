@@ -892,3 +892,37 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
   console.log('cancellation edit + reverse: true · apology message', row, '· same-day no-show tested', !!b);
   if (!row) throw new Error('apology message missing');
 }
+/* ---- 26 Dec 2026: no payment for a room that is not free (website request, personal payment link, payment reported by the guest) ---- */
+{
+  const ok = (c, m) => { if (!c) { console.log('PAYLINK FAIL', m); process.exit(1); } };
+  const ow = tok, D = (n) => new Date(Date.now() + 330 * 60000 + n * 864e5).toISOString().slice(0, 10);
+  { let n = 0; for (const r of DB.records) if (r.tbl === 'rooms' && n < 2) { r.data.type = 'Large Twin'; n++; } DB.versions.rooms = (DB.versions.rooms || 0) + 1; }
+  const a = D(300), b = D(301), base = { guests: 2, roomsNeeded: 1, roomType: 'Large Twin', checkin: a, checkout: b, waOk: true };
+  await call('deskSiteShow', { token: ow, day: a, show: 'full' });
+  ok((await call('deskBookingRequest', { ...base, guest: 'Sold Out', phone: '9800077001' })).error === 'sold_out', 'front desk said Sold out');
+  await call('deskSiteShow', { token: ow, day: a, show: 'auto' });
+  const r1 = await call('deskBookingRequest', { ...base, guest: 'Guest One', phone: '9800077001' }); ok(r1.ok, 'request 1 ' + JSON.stringify(r1));
+  let i1 = await call('deskPayInfo', { b: r1.id }); ok(i1.state === 'checking' && !i1.upi && !i1.bank && !JSON.stringify(i1).includes('9800077001'), 'nothing to pay before the desk says yes');
+  await call('deskWaKitSent', { token: ow, ref: r1.id, kind: 'advpending', phone: '9800077001', name: 'x' });
+  i1 = await call('deskPayInfo', { b: r1.id }); ok(i1.state === 'pay' && i1.upi && i1.due > 0, 'pay after the advance message');
+  const mk = async (g, p) => (await call('deskBookingCreate', { ...base, token: ow, guest: g, phone: p })).booking.id;
+  const b2 = await mk('Guest Two', '9800077002'), b3 = await mk('Guest Three', '9800077003');
+  ok((await call('deskPayInfo', { b: b3 })).state === 'pay', 'desk booking can pay');
+  ok((await call('deskPayReport', { b: b2, ref: '123', amount: 2500 })).error === 'bad_ref', 'bad ref');
+  const rep = await call('deskPayReport', { b: b2, ref: '111122223333', amount: 2500, method: 'UPI' }); ok(rep.ok, 'report ' + JSON.stringify(rep));
+  ok((await call('deskPayInfo', { b: b2 })).state === 'reported', 'reported');
+  const v2 = (await call('deskBooking', { token: ow, id: b2 })).booking; ok(v2.said && v2.said.ref === '111122223333' && v2.advancePaid === 0, 'desk sees it, not counted as money');
+  await call('deskPayReport', { b: r1.id, ref: '111122223333', amount: 2500, method: 'UPI' });
+  ok(/Guest Two/i.test((await call('deskBooking', { token: ow, id: r1.id })).booking.said.used), 'same number twice is pointed out');
+  ok((await call('deskPayInfo', { b: b3 })).state === 'full', 'two Large Twins are taken by reported payments: third guest must not pay');
+  ok((await call('deskBookingRequest', { ...base, guest: 'Guest Four', phone: '9800077004' })).error === 'sold_out', 'website says sold out');
+  const lt = (await call('deskState', { token: ow })).rooms.filter(x => /large/i.test(x.type)).map(x => x.room);
+  const cf = { token: ow, id: b2, rooms: [lt[0]], amount: 2500, method: 'UPI', ref: '111122223333' };
+  ok((await call('deskBookingConfirm', cf)).error === 'ref_used', 'warned'); ok((await call('deskBookingConfirm', { ...cf, refSure: true })).ok, 'confirm');
+  ok((await call('deskPayInfo', { b: b2 })).state === 'confirmed', 'confirmed page');
+  const q = D(320).replace(/-/g, '').slice(2) + '-' + D(321).replace(/-/g, '').slice(2) + '-1D-2500', iq = await call('deskPayInfo', { q }); ok(iq.state === 'pay' && iq.ask && iq.due === 2500, 'enquiry link');
+  const rq = await call('deskPayReport', { q, ref: '444455556666', amount: 2500, method: 'UPI', guest: 'From Link', phone: '9800077009' }); ok(rq.ok, 'enquiry report ' + JSON.stringify(rq));
+  const vq = (await call('deskBooking', { token: ow, id: rq.id })).booking; ok(vq.status === 'Pending' && vq.said && vq.advanceDue === 2500, 'enquiry payer is now in the staff app');
+  ok((await call('deskPayInfo', { b: 'BNOPE' })).error === 'no_booking', 'unknown');
+  console.log('payment links: sold out blocked, pay only when free, reported payments shown: true');
+}

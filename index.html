@@ -29,7 +29,7 @@
 <link rel="preload" as="font" type="font/woff2" href="/fonts/cinzel-latin.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="/fonts/lato-latin-400.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="/fonts/lato-latin-300.woff2" crossorigin>
-<link rel="stylesheet" href="/css/site.css?v=048acc1c">
+<link rel="stylesheet" href="/css/site.css?v=0045c4a9">
 <script>(function(){var M={"temple":"/temple.html","prog":"/temple.html","progLive":"/temple.html","progLiveName":"/temple.html","progLiveSub":"/temple.html","progNow":"/temple.html","progNext":"/temple.html","progIn":"/temple.html","igs":"/temple.html","festivals":"/temple.html","fvNext":"/temple.html","gaura-purnima":"/temple.html","fvCal":"/temple.html","fvMonths":"/temple.html","fvDlg":"/temple.html","fvdT":"/temple.html","meet":"/temple.html","meetIg":"/temple.html","mvid":"/temple.html","mvidV":"/temple.html","mvidS":"/temple.html","meetNav":"/temple.html","location":"/travel.html","transport":"/travel.html","gourdham":"/travel.html","gtForm":"/travel.html","gtMoney":"/travel.html","about":"/about.html","team":"/about.html","staffGrid":"/about.html","guests":"/about.html","guestWall":"/about.html","rules":"/about.html","explore":"/things-to-do.html","views":"/things-to-do.html","membership":"/membership.html","mdeck":"/membership.html"},h=location.hash.slice(1);if(h&&M[h])location.replace(M[h]+"#"+h);})();</script>
 </head>
 <body data-page="index">
@@ -464,13 +464,13 @@ At least you should visit this hotel once.It is right next to the temple.</p><bu
     <div class="head rv">
       <p class="kicker rule">Booking and payment</p>
       <h2>Reserve in three simple steps</h2>
-      <p>Pay securely by UPI from any app. Your booking is confirmed on WhatsApp once we receive the 50% advance. You can also fill our booking and registration forms online, below.</p>
+      <p>Choose your dates and send your request. We confirm that your room is free first, and only then do you pay the advance.</p>
     </div>
     <div class="pay">
       <ol class="steps">
-        <li><div><h3>Check availability</h3><p>Send your dates and room choice on WhatsApp using the booking bar above, or call +91 75011 01137.</p></div></li>
-        <li><div><h3>Pay the 50% advance</h3><p>Once we confirm the room is free, pay half of the total room price online, by UPI or by bank transfer. Scan the QR code or pay to our UPI ID from Google Pay, PhonePe, Paytm or any bank app.</p></div></li>
-        <li><div><h3>Send the payment screenshot</h3><p>Share the screenshot on WhatsApp. We send your booking confirmation right away. The balance is paid at check-in.</p></div></li>
+        <li><div><h3>Send your dates</h3><p>Fill in the booking form below, or message us on WhatsApp. Sold-out dates are marked. No payment at this step.</p></div></li>
+        <li><div><h3>We confirm your room</h3><p>We check that the room is free and send you your own payment link on WhatsApp. Please do not pay before you get it.</p></div></li>
+        <li><div><h3>Pay the 50% advance</h3><p>Open your link, pay half of the total room price by UPI or bank transfer, and enter the payment number there. We send your booking confirmation, and the balance is paid at check-in.</p></div></li>
       </ol>
       <div class="cpol" id="cancellation">
         <p class="kicker">Advance and cancellation policy</p>
@@ -496,53 +496,12 @@ At least you should visit this hotel once.It is right next to the temple.</p><bu
           <div><dt>If we have to cancel</dt><dd>In the rare case that we cannot give you the room, we refund your full advance.</dd></div>
         </dl>
       </div>
-      <details class="paybox" id="paybox" open><summary><span><b>Pay your advance</b><small>UPI, card or bank transfer · after we confirm your room on WhatsApp</small></span><i aria-hidden="true">+</i></summary>
-      <div class="upi">
-        <form class="payon" id="payOnline" hidden novalidate>
-          <p class="kicker">Pay online · secure</p>
-          <h3>Pay your advance here</h3>
-          <p class="po-sub">UPI, cards, netbanking or wallets, through Razorpay. You get a receipt by SMS and email, and we see your payment straight away.</p>
-          <div class="po-grid">
-            <label>Your name<input id="poName" autocomplete="name" required></label>
-            <label>Mobile<input id="poPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="98765 43210 · other countries: +44 …" required></label>
-            <label>Amount (₹)<input id="poAmt" type="number" min="100" inputmode="numeric" required></label>
-            <label>Booking ref. / dates<small>Optional</small><input id="poNote" maxlength="120" placeholder="e.g. 20–22 Dec, Deluxe Double"></label>
-          </div>
-          <p class="po-hint" id="poHint"></p>
-          <p class="err" id="poErr" aria-live="polite"></p>
-          <button class="btn btn-gold" type="submit" id="poGo">Pay securely</button>
-          <p class="po-ok" id="poOk" hidden></p>
-        </form>
-        <p class="kicker">Pay by UPI</p>
-        <div class="upi-qr" id="qr"><p class="wait">UPI QR code coming soon. Please message us on WhatsApp for payment details.</p></div>
-        <div class="id" id="upiId">Gourdham Enterprise</div>
-        <p class="pay-partner">Payments are received by <b>Gourdham Enterprise</b>, the payment partner of Nikadi Guest House. Your UPI app will show this name.</p>
-        <p class="apps">Google Pay · PhonePe · Paytm · BHIM · any UPI app</p>
-        <div class="acts" id="upiActs" hidden>
-          <button class="btn btn-gold" type="button" id="copyUpi">Copy UPI ID</button>
-          <a class="btn btn-line" id="upiLink" href="#">Open UPI app</a>
-        </div>
-        <span class="msg" id="upiMsg" aria-live="polite"></span>
-        <div class="bank">
-          <p class="kicker">Or bank transfer (NEFT / IMPS)</p>
-          <dl>
-            <dt>Account name</dt><dd>Gourdham Enterprise</dd>
-            <dt>Account no.</dt><dd id="accNo">50200005796177</dd>
-            <dt>Account type</dt><dd>Current account</dd>
-            <dt>IFSC</dt><dd id="ifsc">HDFC0009856</dd>
-            <dt>Bank</dt><dd>HDFC Bank, Mayapur (Bamanpukur) branch</dd>
-          </dl>
-          <button class="btn btn-line" type="button" id="copyBank">Copy bank details</button>
-          <span class="msg" id="bankMsg" aria-live="polite"></span>
-        </div>
-      </div>
-      </details>
     </div>
     <div class="forms" id="forms">
       <div class="fcard">
         <p class="kicker">Step before you travel</p>
         <h3>Advance Booking Form</h3>
-        <p>Reserve your room with your dates, guests and advance payment details. Takes about 2 minutes.</p>
+        <p>Send your dates, guests and room choice. Takes about 2 minutes. No payment now.</p>
         <a class="btn btn-gold" href="#advance-booking">Fill booking form</a>
       </div>
       <div class="fcard">
@@ -562,7 +521,7 @@ At least you should visit this hotel once.It is right next to the temple.</p><bu
     </div>
     <div class="faq rv">
       <details><summary>What are the check-in and check-out times?</summary><div class="a">Check-in is from 11:00 AM and check-out is by 9:00 AM. Gold members and above get early check-in from 9 AM when the room is available.</div></details>
-      <details><summary>How do I confirm my booking?</summary><div class="a">Send your dates on WhatsApp or use the booking bar at the top. Once we confirm the room is available, pay a 50% advance by UPI, card or bank transfer. The balance is paid at check-in. <a href="#booking">See how to book and pay</a>.</div></details>
+      <details><summary>How do I confirm my booking?</summary><div class="a">Send your dates on WhatsApp or fill in the booking form. We check that the room is free and send you your own payment link for the 50% advance (UPI or bank transfer). Please do not pay before you get it. The balance is paid at check-in. <a href="#booking">See how to book and pay</a>.</div></details>
       <details><summary>Can I cancel?</summary><div class="a">Yes. For stays from 1 April to 23 December, cancel 3 or more days before check-in and you get a <span class="rfok">full refund</span> of your advance. <span class="nref">Less than 3 days before, on the day of arrival or a no-show is not refunded.</span> For stays from 24 December to 31 March (our festival months) the advance is <span class="nref">non-refundable</span>. <a href="#cancellation">Read the full policy</a>.</div></details>
       <details><summary>Do you serve food?</summary><div class="a">We are room only, so meals are not served. Govinda's in the ISKCON campus is a 10 minute walk, and there are prasadam stalls right outside our door. Drinking water is provided.</div></details>
       <details><summary>How many guests can stay in a room?</summary><div class="a">Each Deluxe Double and Deluxe Twin room takes up to 3 guests. For groups and festival dates, message us and we will plan the rooms for you.</div></details>
@@ -679,7 +638,7 @@ At least you should visit this hotel once.It is right next to the temple.</p><bu
     <div class="form-intro">
       <p class="kicker rule">Online form</p>
       <h2>Advance Booking Form</h2>
-      <p>Fill in your details and tap <strong>Send on WhatsApp</strong>. Your completed form opens in WhatsApp, ready to send to us. Fields marked <span style="color:var(--gold)">*</span> are required.</p>
+      <p>Fill in your details and send your request. Fields marked <span style="color:var(--gold)">*</span> are required.</p>
       <p class="org">Nikadi Guest House · A unit of Nikadi Projects Pvt. Ltd. · GSTIN 19AAHCN7789F1ZR</p>
     </div>
     <form class="wform" id="fAdv" data-title="ADVANCE BOOKING FORM" autocomplete="on">
@@ -696,6 +655,7 @@ At least you should visit this hotel once.It is right next to the temple.</p><bu
           <label class="fld"><span>Arrival date <i>*</i></span><input id="a_ci" type="date" required data-role="ci" data-l="Arrival date"></label>
           <label class="fld"><span>Arrival time</span><input id="a_cit" type="time" data-l="Arrival time"></label>
           <label class="fld"><span>Departure date <i>*</i></span><input id="a_co" type="date" required data-role="co" data-l="Departure date"></label>
+          <div class="festwarn soldout fld full" data-role="soldout" role="alert" hidden><b>SOLD OUT FOR THESE DATES</b>This room type is not free for all your nights. Please do not make any payment. Choose other dates or another room type.</div>
           <label class="fld"><span>No. of nights</span><input id="a_n" readonly tabindex="-1" data-role="n" data-l="No. of nights"></label>
           <label class="fld"><span>Adults <i>*</i></span><input id="a_ad" type="number" min="1" max="20" value="2" required data-role="adults" data-l="Adults"></label>
           <label class="fld"><span>Children</span><input id="a_ch" type="number" min="0" max="20" value="0" data-role="children" data-l="Children"></label>
@@ -719,15 +679,12 @@ At least you should visit this hotel once.It is right next to the temple.</p><bu
         </div>
       </fieldset>
       <fieldset><legend>Tariff &amp; Advance</legend>
+        <div class="nopay">No payment now. We first check that your room is free, then send you your own payment link on WhatsApp.</div>
         <div class="grid">
           <label class="fld"><span>Room rate per night (₹)</span><input id="a_rate" readonly tabindex="-1" data-role="rate" data-l="Room rate per night"></label>
           <label class="fld"><span>Total room price (₹)</span><input id="a_total" readonly tabindex="-1" data-role="total" data-l="Total room price"><small>Each night is priced at the rate for that date, with your member discount if you are signed in. We confirm the final amount on WhatsApp.</small></label>
           <label class="fld"><span>Advance to confirm, 50% (₹)</span><input id="a_need" readonly tabindex="-1" data-role="adv50" data-l="Advance to confirm (50%)"><small>Half of the total. We confirm the exact amount on WhatsApp.</small></label>
-          <label class="fld"><span>Advance paid (₹)</span><input id="a_adv" type="number" min="0" inputmode="numeric" data-l="Advance paid (₹)"></label>
-          <div class="fld"><span>Payment mode</span>
-            <div class="checks" data-l="Payment mode"><label><input type="radio" name="a_mode" id="a_m1" value="UPI"> UPI</label><label><input type="radio" name="a_mode" id="a_m2" value="Bank transfer"> Bank transfer</label><label><input type="radio" name="a_mode" id="a_m3" value="Not paid yet"> Not paid yet</label></div></div>
           <div class="fld full"><span>Membership</span><div class="checks" data-l="Membership"><label><input type="checkbox" id="a_redeem" value="Member - wants to redeem points"> I am a Nikadi member and want to redeem my points</label></div></div>
-          <label class="fld full"><span>Transaction / UPI reference no.</span><input id="a_ref" data-l="Txn / UPI ref."></label>
         </div>
       </fieldset>
       <fieldset><legend>Declaration</legend>
@@ -746,16 +703,18 @@ At least you should visit this hotel once.It is right next to the temple.</p><bu
         </div>
       </fieldset>
       <div class="send-row">
-        <button class="btn btn-gold" type="submit">Send on WhatsApp</button>
-        <p>Please also send your payment screenshot in the same WhatsApp chat.</p>
+        <button class="btn btn-gold" type="submit">Send booking request</button>
+        <p>No payment now. We reply on WhatsApp once we have checked your room.</p>
+        <p class="err" data-role="senderr" role="alert" hidden></p>
       </div>
     </form>
     <div class="done" hidden>
-      <h3>Almost done</h3>
-      <p>WhatsApp should now be open with your form filled in. Tap <strong>Send</strong> in WhatsApp to submit it to us, then send your payment screenshot in the same chat.</p>
-      <p>WhatsApp did not open? Copy the form below and paste it in a WhatsApp message to +91 75011 01137.</p>
+      <h3 data-role="donehead">Request received</h3>
+      <p class="bkno" data-role="bkno" hidden></p>
+      <p><strong>Please do not pay yet. We check your room and send you your own payment link on WhatsApp.</strong></p>
+      <p>For a faster reply, tap the button to send us the same details on WhatsApp.</p>
       <textarea readonly aria-label="Your completed form"></textarea>
-      <div class="acts"><a class="btn btn-gold wa-again" href="#" target="_blank" rel="noopener">Open WhatsApp again</a><button class="btn btn-line copy-form" type="button">Copy form</button><button class="btn btn-line edit-form" type="button">Edit form</button></div>
+      <div class="acts"><a class="btn btn-gold wa-again" href="#" target="_blank" rel="noopener">Send on WhatsApp too</a><button class="btn btn-line copy-form" type="button">Copy form</button><button class="btn btn-line edit-form" type="button">Edit form</button></div>
       <span class="msg" aria-live="polite"></span>
     </div>
   </div>
@@ -1393,6 +1352,7 @@ At least you should visit this hotel once.It is right next to the temple.</p><bu
 .dp-d:not(.dp-s):not(.dp-e):not(:disabled):hover{background:rgba(217,173,85,.14)}
 .dp-d:disabled{color:rgba(244,238,223,.22);cursor:default}
 .dp-d:disabled small{opacity:0}
+.dp-d.sold{color:rgba(244,238,223,.38)}.dp-d.sold small{color:#ff9e9e}.dp-d.sold.dp-s small,.dp-d.sold.dp-e small{color:#8a1f1f;font-weight:700}.dp-no{color:#ff9e9e}
 .dp-d.today{box-shadow:inset 0 0 0 1px rgba(217,173,85,.6)}
 .dp-d.in-r{background:rgba(217,173,85,.16);border-radius:0}
 .dp .dp-d.dp-s,.dp .dp-d.dp-e{background:var(--gold-grad,linear-gradient(135deg,#f4d797,#c9a35a));color:var(--gold-ink);border-radius:12px}
@@ -1441,7 +1401,6 @@ At least you should visit this hotel once.It is right next to the temple.</p><bu
 </div></div>
 <script src="/pricing.js?v=2"></script>
 <script src="/calendar.js?v=3"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="/js/site.js?v=8eb2228c"></script>
+<script src="/js/site.js?v=2167ba62"></script>
 </body>
 </html>

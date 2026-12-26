@@ -1484,11 +1484,11 @@
 "Revisa tu número de móvil (otros países: empieza con + y el código del país)."
 ],
 "Please check the mobile number (other countries: start with + and the country code).": [
-"মোবাইল নম্বরটি দেখে নিন (অন্য দেশ: + ও দেশের কোড দিয়ে শুরু করুন)।",
-"मोबाइल नंबर जाँचें (अन्य देश: + और देश कोड से शुरू करें)।",
+"মোবাইল নম্বরটি দেখে নিন (অন্য দেশ হলে + ও দেশের কোড দিয়ে শুরু করুন)।",
+"मोबाइल नंबर जाँचें (दूसरे देश: + और देश कोड से शुरू करें)।",
 "Проверьте номер телефона (для других стран начните с + и кода страны).",
-"请检查手机号码（其他国家：以 + 和国家代码开头）。",
-"Revisa el número de móvil (otros países: empieza con + y el código del país)."
+"请检查手机号码（其他国家请以 + 和国家代码开头）。",
+"Revise el número de móvil (otros países: empiece con + y el código del país)."
 ],
 "This number is not a member yet. Join free to get member prices.": [
 "এই নম্বরটি এখনও সদস্য নয়। সদস্য দাম পেতে বিনামূল্যে যোগ দিন।",
@@ -3799,5 +3799,180 @@
 "Рядом",
 "近在咫尺",
 "Muy cerca"
+],
+"Choose your dates and send your request. We confirm that your room is free first, and only then do you pay the advance.": [
+"আপনার তারিখ বেছে নিয়ে অনুরোধ পাঠান। আগে আমরা নিশ্চিত করি যে ঘর খালি আছে, তারপরই আপনি অগ্রিম দেন।",
+"अपनी तारीखें चुनें और अनुरोध भेजें। पहले हम पक्का करते हैं कि कमरा खाली है, उसके बाद ही आप अग्रिम राशि देते हैं।",
+"Выберите даты и отправьте запрос. Сначала мы подтверждаем, что номер свободен, и только потом вы вносите предоплату.",
+"选好日期并发送预订申请。我们先确认房间有空，然后您才需要支付定金。",
+"Elija sus fechas y envíe su solicitud. Primero confirmamos que la habitación está libre y solo entonces paga el anticipo."
+],
+"Send your dates": [
+"আপনার তারিখ পাঠান",
+"अपनी तारीखें भेजें",
+"Отправьте ваши даты",
+"发送您的日期",
+"Envíe sus fechas"
+],
+"Fill in the booking form below, or message us on WhatsApp. Sold-out dates are marked. No payment at this step.": [
+"নিচের বুকিং ফর্ম পূরণ করুন, অথবা WhatsApp-এ লিখুন। যে তারিখে ঘর নেই তা চিহ্নিত থাকে। এই ধাপে কোনো টাকা দিতে হয় না।",
+"नीचे दिया बुकिंग फ़ॉर्म भरें, या WhatsApp पर लिखें। जिन तारीखों पर कमरे नहीं हैं वे चिह्नित हैं। इस चरण में कोई भुगतान नहीं।",
+"Заполните форму бронирования ниже или напишите нам в WhatsApp. Занятые даты отмечены. На этом шаге платить не нужно.",
+"填写下方预订表，或通过 WhatsApp 联系我们。已订满的日期会标出。此步骤无需付款。",
+"Rellene el formulario de reserva de abajo o escríbanos por WhatsApp. Las fechas completas están marcadas. En este paso no se paga nada."
+],
+"We confirm your room": [
+"আমরা আপনার ঘর নিশ্চিত করি",
+"हम आपका कमरा पक्का करते हैं",
+"Мы подтверждаем номер",
+"我们确认您的房间",
+"Confirmamos su habitación"
+],
+"We check that the room is free and send you your own payment link on WhatsApp. Please do not pay before you get it.": [
+"ঘর খালি আছে কিনা দেখে আমরা WhatsApp-এ আপনার নিজস্ব পেমেন্ট লিংক পাঠাই। লিংক পাওয়ার আগে অনুগ্রহ করে টাকা দেবেন না।",
+"हम जाँचते हैं कि कमरा खाली है और WhatsApp पर आपका अपना भुगतान लिंक भेजते हैं। लिंक मिलने से पहले कृपया भुगतान न करें।",
+"Мы проверяем, что номер свободен, и присылаем вам личную ссылку для оплаты в WhatsApp. Пожалуйста, не платите до её получения.",
+"我们确认房间有空后，会通过 WhatsApp 发送您的专属付款链接。收到链接之前请不要付款。",
+"Comprobamos que la habitación está libre y le enviamos su propio enlace de pago por WhatsApp. Por favor, no pague antes de recibirlo."
+],
+"Open your link, pay half of the total room price by UPI or bank transfer, and enter the payment number there. We send your booking confirmation, and the balance is paid at check-in.": [
+"আপনার লিংক খুলে মোট ঘরভাড়ার অর্ধেক UPI বা ব্যাংক ট্রান্সফারে দিন, এবং সেখানেই পেমেন্ট নম্বর লিখুন। আমরা বুকিং নিশ্চিতকরণ পাঠাই, বাকি টাকা চেক-ইনের সময় দেবেন।",
+"अपना लिंक खोलें, कुल कमरे के किराए का आधा UPI या बैंक ट्रांसफ़र से दें और वहीं भुगतान नंबर लिखें। हम बुकिंग की पुष्टि भेजते हैं, और बाकी राशि चेक-इन पर दी जाती है।",
+"Откройте ссылку, оплатите половину стоимости через UPI или банковским переводом и введите там номер платежа. Мы пришлём подтверждение, а остаток оплачивается при заезде.",
+"打开链接，通过 UPI 或银行转账支付房费总额的一半，并在页面上填写付款编号。我们会发送预订确认，余款在入住时支付。",
+"Abra su enlace, pague la mitad del precio total por UPI o transferencia bancaria e introduzca allí el número de pago. Le enviamos la confirmación y el resto se paga al llegar."
+],
+"Send your dates, guests and room choice. Takes about 2 minutes. No payment now.": [
+"আপনার তারিখ, অতিথি ও পছন্দের ঘর জানান। প্রায় ২ মিনিট লাগে। এখন কোনো টাকা লাগবে না।",
+"अपनी तारीखें, मेहमान और कमरे की पसंद भेजें। लगभग 2 मिनट लगते हैं। अभी कोई भुगतान नहीं।",
+"Укажите даты, число гостей и тип номера. Займёт около 2 минут. Сейчас платить не нужно.",
+"提交日期、人数和房型，大约需要 2 分钟。现在无需付款。",
+"Envíe sus fechas, huéspedes y tipo de habitación. Tarda unos 2 minutos. Ahora no se paga nada."
+],
+"Send your dates on WhatsApp or fill in the booking form. We check that the room is free and send you your own payment link for the 50% advance (UPI or bank transfer). Please do not pay before you get it. The balance is paid at check-in. <a>See how to book and pay</a>.": [
+"WhatsApp-এ আপনার তারিখ পাঠান অথবা বুকিং ফর্ম পূরণ করুন। ঘর খালি আছে কিনা দেখে আমরা ৫০% অগ্রিমের জন্য আপনার নিজস্ব পেমেন্ট লিংক পাঠাই (UPI বা ব্যাংক ট্রান্সফার)। লিংক পাওয়ার আগে টাকা দেবেন না। বাকি টাকা চেক-ইনের সময় দেবেন। <a>কীভাবে বুক ও পেমেন্ট করবেন দেখুন</a>।",
+"WhatsApp पर अपनी तारीखें भेजें या बुकिंग फ़ॉर्म भरें। हम जाँचते हैं कि कमरा खाली है और 50% अग्रिम के लिए आपका अपना भुगतान लिंक भेजते हैं (UPI या बैंक ट्रांसफ़र)। लिंक मिलने से पहले भुगतान न करें। बाकी राशि चेक-इन पर दी जाती है। <a>बुकिंग और भुगतान का तरीका देखें</a>।",
+"Отправьте даты в WhatsApp или заполните форму бронирования. Мы проверяем, что номер свободен, и присылаем личную ссылку для предоплаты 50% (UPI или банковский перевод). Не платите до её получения. Остаток оплачивается при заезде. <a>Как забронировать и оплатить</a>.",
+"通过 WhatsApp 发送日期或填写预订表。我们确认房间有空后，会发送您的专属链接用于支付 50% 定金（UPI 或银行转账）。收到链接前请不要付款。余款在入住时支付。<a>查看预订和付款方式</a>。",
+"Envíe sus fechas por WhatsApp o rellene el formulario de reserva. Comprobamos que la habitación está libre y le enviamos su propio enlace para el anticipo del 50% (UPI o transferencia). No pague antes de recibirlo. El resto se paga al llegar. <a>Vea cómo reservar y pagar</a>."
+],
+"No payment now. We first check that your room is free, then send you your own payment link on WhatsApp.": [
+"এখন কোনো টাকা দেবেন না। আগে আমরা দেখি আপনার ঘর খালি আছে কিনা, তারপর WhatsApp-এ আপনার পেমেন্ট লিংক পাঠাই।",
+"अभी कोई भुगतान न करें। पहले हम जाँचते हैं कि आपका कमरा खाली है, फिर WhatsApp पर आपका भुगतान लिंक भेजते हैं।",
+"Сейчас платить не нужно. Сначала мы проверим, что номер свободен, затем пришлём личную ссылку для оплаты в WhatsApp.",
+"现在无需付款。我们先确认房间有空，再通过 WhatsApp 发送您的专属付款链接。",
+"No pague ahora. Primero comprobamos que su habitación está libre y después le enviamos su enlace de pago por WhatsApp."
+],
+"SOLD OUT FOR THESE DATES": [
+"এই তারিখে ঘর খালি নেই",
+"इन तारीखों पर कमरे नहीं हैं",
+"НА ЭТИ ДАТЫ МЕСТ НЕТ",
+"这些日期已订满",
+"COMPLETO EN ESTAS FECHAS"
+],
+"This room type is not free for all your nights. Please do not make any payment. Choose other dates or another room type.": [
+"আপনার সব রাতের জন্য এই ধরনের ঘর খালি নেই। অনুগ্রহ করে কোনো টাকা দেবেন না। অন্য তারিখ বা অন্য ধরনের ঘর বেছে নিন।",
+"आपकी सभी रातों के लिए इस तरह का कमरा खाली नहीं है। कृपया कोई भुगतान न करें। दूसरी तारीखें या दूसरा कमरा चुनें।",
+"Номер этого типа занят хотя бы на одну из ваших ночей. Пожалуйста, ничего не оплачивайте. Выберите другие даты или другой тип номера.",
+"该房型在您所选的部分日期已无空房。请不要付款。请选择其他日期或房型。",
+"Este tipo de habitación no está libre todas sus noches. Por favor, no haga ningún pago. Elija otras fechas u otro tipo de habitación."
+],
+"Send booking request": [
+"বুকিং অনুরোধ পাঠান",
+"बुकिंग अनुरोध भेजें",
+"Отправить запрос на бронирование",
+"发送预订申请",
+"Enviar solicitud de reserva"
+],
+"No payment now. We reply on WhatsApp once we have checked your room.": [
+"এখন কোনো টাকা নয়। ঘর দেখে নিয়ে আমরা WhatsApp-এ উত্তর দেব।",
+"अभी कोई भुगतान नहीं। कमरा जाँचकर हम WhatsApp पर उत्तर देंगे।",
+"Сейчас платить не нужно. Мы проверим номер и ответим в WhatsApp.",
+"现在无需付款。确认房间后我们会在 WhatsApp 上回复您。",
+"Ahora no se paga nada. Le respondemos por WhatsApp cuando hayamos comprobado su habitación."
+],
+"Request received": [
+"অনুরোধ পেয়েছি",
+"अनुरोध मिल गया",
+"Запрос получен",
+"已收到您的申请",
+"Solicitud recibida"
+],
+"Please do not pay yet. We check your room and send you your own payment link on WhatsApp.": [
+"অনুগ্রহ করে এখনই টাকা দেবেন না। আমরা ঘর দেখে WhatsApp-এ আপনার পেমেন্ট লিংক পাঠাব।",
+"कृपया अभी भुगतान न करें। हम कमरा जाँचकर WhatsApp पर आपका भुगतान लिंक भेजेंगे।",
+"Пожалуйста, пока не платите. Мы проверим номер и пришлём личную ссылку для оплаты в WhatsApp.",
+"请先不要付款。我们确认房间后，会通过 WhatsApp 发送您的专属付款链接。",
+"Por favor, no pague todavía. Comprobamos su habitación y le enviamos su enlace de pago por WhatsApp."
+],
+"For a faster reply, tap the button to send us the same details on WhatsApp.": [
+"দ্রুত উত্তরের জন্য বোতাম টিপে একই তথ্য WhatsApp-এ পাঠান।",
+"जल्दी उत्तर के लिए बटन दबाकर यही जानकारी WhatsApp पर भेजें।",
+"Для быстрого ответа нажмите кнопку и отправьте нам те же данные в WhatsApp.",
+"想更快收到回复，请点击按钮，把相同信息通过 WhatsApp 发给我们。",
+"Para una respuesta más rápida, toque el botón y envíenos los mismos datos por WhatsApp."
+],
+"Send on WhatsApp too": [
+"WhatsApp-এও পাঠান",
+"WhatsApp पर भी भेजें",
+"Отправить и в WhatsApp",
+"同时发送到 WhatsApp",
+"Enviar también por WhatsApp"
+],
+"<strong>Please do not pay yet. We check your room and send you your own payment link on WhatsApp.</strong>": [
+"<strong>অনুগ্রহ করে এখনই টাকা দেবেন না। আমরা ঘর দেখে WhatsApp-এ আপনার পেমেন্ট লিংক পাঠাব।</strong>",
+"<strong>कृपया अभी भुगतान न करें। हम कमरा जाँचकर WhatsApp पर आपका भुगतान लिंक भेजेंगे।</strong>",
+"<strong>Пожалуйста, пока не платите. Мы проверим номер и пришлём личную ссылку для оплаты в WhatsApp.</strong>",
+"<strong>请先不要付款。我们确认房间后，会通过 WhatsApp 发送您的专属付款链接。</strong>",
+"<strong>Por favor, no pague todavía. Comprobamos su habitación y le enviamos su enlace de pago por WhatsApp.</strong>"
+],
+"Fill in your details and send your request. Fields marked <span>*</span> are required.": [
+"আপনার তথ্য পূরণ করে অনুরোধ পাঠান। <span>*</span> চিহ্নিত ঘরগুলি আবশ্যক।",
+"अपनी जानकारी भरकर अनुरोध भेजें। <span>*</span> वाले खाने ज़रूरी हैं।",
+"Заполните данные и отправьте запрос. Поля со знаком <span>*</span> обязательны.",
+"填写信息并发送申请。标有 <span>*</span> 的为必填项。",
+"Rellene sus datos y envíe la solicitud. Los campos con <span>*</span> son obligatorios."
+],
+"Checking your room…": [
+"ঘর দেখা হচ্ছে…",
+"कमरा जाँचा जा रहा है…",
+"Проверяем номер…",
+"正在查询房间…",
+"Comprobando su habitación…"
+],
+"Your request number: {0}": [
+"আপনার অনুরোধ নম্বর: {0}",
+"आपका अनुरोध नंबर: {0}",
+"Номер вашего запроса: {0}",
+"您的申请编号：{0}",
+"Su número de solicitud: {0}"
+],
+"Please check your dates.": [
+"অনুগ্রহ করে তারিখগুলি দেখে নিন।",
+"कृपया अपनी तारीखें जाँचें।",
+"Пожалуйста, проверьте даты.",
+"请检查您的日期。",
+"Por favor, revise sus fechas."
+],
+"That did not go through. Please try again, or message us on WhatsApp: +91 75011 01137.": [
+"পাঠানো যায়নি। আবার চেষ্টা করুন, অথবা WhatsApp-এ লিখুন: +91 75011 01137।",
+"यह नहीं भेजा जा सका। फिर कोशिश करें, या WhatsApp पर लिखें: +91 75011 01137।",
+"Не удалось отправить. Попробуйте ещё раз или напишите в WhatsApp: +91 75011 01137.",
+"发送失败。请重试，或通过 WhatsApp 联系我们：+91 75011 01137。",
+"No se pudo enviar. Inténtelo de nuevo o escríbanos por WhatsApp: +91 75011 01137."
+],
+"Sold": [
+"নেই",
+"फुल",
+"Нет",
+"满",
+"Lleno"
+],
+"Those nights are sold out. Please pick other dates.": [
+"ওই রাতগুলিতে ঘর নেই। অন্য তারিখ বেছে নিন।",
+"उन रातों में कमरे नहीं हैं। दूसरी तारीखें चुनें।",
+"На эти ночи мест нет. Выберите другие даты.",
+"这些晚上已订满，请选择其他日期。",
+"Esas noches están completas. Elija otras fechas."
 ]
 }

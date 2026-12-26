@@ -51,6 +51,7 @@ var NIKADI_ERRORS = {
   no_password: "You have not set a password yet. We will email you a code to set one.",
   weak_password: "Please choose a password of at least 6 characters.",
   password_required: "Please choose a password.",
+  sold_out: "Sorry, we are sold out for those nights in this room type. Please try other dates or another room. No payment is needed.",
   bad_dates: "Please check your dates. Check-out must be after check-in.",
   bad_guests: "Please check the number of guests.",
   max_guests: "That is too many guests for our rooms. Please contact us on WhatsApp.",

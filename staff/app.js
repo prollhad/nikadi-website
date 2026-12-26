@@ -40,6 +40,7 @@
     room_booked: 'A room you chose is already booked or occupied on those dates. Check the calendar and pick a free room.',
     phone_required: 'Please enter the guest\'s phone number.', wa_window_closed: 'More than 24 hours since the guest last wrote, so WhatsApp does not allow a free message. Call the guest instead.', wa_send_failed: 'The WhatsApp message could not be sent. Try again.', message_required: 'Write a message first.', no_pdf: 'The bill PDF is not ready yet. Try again in a moment.', same_amount: 'That is already the amount.', wa_not_connected: 'WhatsApp is not connected.', bad_guests: 'Please check the number of guests.',
     pick_rooms: 'Choose which room numbers this booking gets.', advance_required: 'Enter the amount received. A booking is confirmed only after money is received.',
+    ref_used: 'This payment number is already recorded for another guest. Please check the bank account. If one payment covers both bookings, tap the button again.', sold_out: 'No room of this type is free for all these nights.',
     ref_required: 'Enter the UPI or bank transaction reference number.', booking_closed: 'This booking is already closed.', not_cancelled: 'This booking is not cancelled.', close_kind: 'Choose who cancelled.', close_date: 'The date cannot be in the future, or before the booking was made.', not_confirmed_ns: 'This booking was never confirmed, so it cannot be a no-show.', stay_over: 'The booked dates are over, so this booking cannot be opened again. Make a new booking instead.', no_booking: 'Booking not found.',
     not_arrival_day: 'A booking can be marked as no-show only on or after its check-in date.',
     reason_required: 'Please write the reason. The manager sees it.', refund_too_much: 'That is more than the guest has paid.',
@@ -1024,7 +1025,7 @@
 
   /* WhatsApp ready messages: advance & payment glow green, welcome & thank-you glow yellow, festival orange.
      Payment messages also get a button that shares the payment QR picture (JPEG) together with the words. */
-  var WK_PAY = /^(advance|advpending|gpay|paid)$/, WK_QR = /^(advance|advpending|gpay)$/, WK_WARM = /^(welcome|ghello|gthanks|review)$/;
+  var WK_PAY = /^(advance|advpending|gpay|paid)$/, WK_QR = /^(advance|advpending)$/, WK_WARM = /^(welcome|ghello|gthanks|review)$/;
   function wkCls(k) { return k === 'gfest' ? ' wk-fest' : WK_PAY.test(k) ? ' wk-pay' : WK_WARM.test(k) ? ' wk-warm' : ''; }
   function wkQr(k) { return WK_QR.test(k) ? '<button class="wk-qr" type="button">' + '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>' + 'Send with the payment QR picture</button>' : ''; }
   var WK_QR_IMG = '/img/pay/nikadi-pay-qr-hd.jpg', WK_QR_NAME = 'Nikadi Guest House - payment QR.jpg';
@@ -1629,8 +1630,9 @@
       busy(btn, false);
       if (r && r.requested) { vibrate(); toast('Sent to the manager for approval'); closeSheet(); refresh(); return; }
       done(r);
-    }, function (e) { busy(btn, false); errEl.textContent = errText(e); vibrate(); });
+    }, function (e) { busy(btn, false); errEl.textContent = errText(e); if ((e && e.message || e) === 'ref_used') btn.dataset.refsure = data.ref; vibrate(); });
   }
+  function refSure(btn, ref) { return !!ref && btn.dataset.refsure === ref; } // the desk was warned that this payment number is used twice, and tapped again
 
   /* free welcome kit: Morning kit (full kit) or Dental kit (for guests on a lower rate) */
   var KIT_OPTS = ['Morning kit', 'Dental kit', 'Choose later'];
@@ -2545,13 +2547,13 @@
           return '<tr data-booking="' + esc(b.id) + '"><td><span class="st-pill s-' + BSTAT[b.status] + '">' + esc(b.status) + '</span></td><td><b>' + esc(b.guest) + '</b><small>' + esc(nkPhoneShow(b.phone)) + '</small></td>' +
             '<td>' + esc(dLong(b.checkin)) + '<small>to ' + esc(dShort(b.checkout)) + '</small></td><td>' + b.nights + '</td><td>' + b.guests + '</td>' +
             '<td>' + (b.rooms.length ? b.rooms.join(', ') : '<span class="muted">' + b.roomsNeeded + ' needed</span>') + '</td>' + (b.comp ? '<td class="r" colspan="2"><span class="bal comp">Free · ' + esc(b.comp) + '</span></td>' : '<td class="r">' + inr(b.total) + '</td>' +
-            '<td class="r">' + inr(b.advancePaid) + '<small>' + (b.status === 'Pending' ? 'needs ' + inr(b.advanceDue) : b.refunded ? 'refunded ' + inr(b.refunded) : 'of ' + inr(b.advanceDue)) + '</small></td>') + '<td>' + esc(b.source) + '</td></tr>';
+            '<td class="r">' + inr(b.advancePaid) + '<small>' + (b.said ? '<span class="said-tag">says paid ' + inr(b.said.amount) + ' · check</span>' : b.status === 'Pending' ? 'needs ' + inr(b.advanceDue) : b.refunded ? 'refunded ' + inr(b.refunded) : 'of ' + inr(b.advanceDue)) + '</small></td>') + '<td>' + esc(b.source) + '</td></tr>';
         }).join('') + '</tbody></table></div>';
     } else {
       html += '<div class="bcards">' + list.map(function (b) {
         return '<button type="button" class="bcard" data-booking="' + esc(b.id) + '"><span class="st-pill s-' + BSTAT[b.status] + '">' + esc(b.status) + '</span><b>' + esc(b.guest) + '</b>' +
           '<span>' + esc(dShort(b.checkin)) + ' → ' + esc(dShort(b.checkout)) + ' · ' + b.nights + 'n · ' + b.guests + ' guests</span>' +
-          '<span>' + (b.rooms.length ? 'Room ' + b.rooms.join(', ') : b.roomsNeeded + (b.roomsNeeded > 1 ? ' rooms' : ' room') + ' needed') + ' · ' + (b.comp ? 'Free · ' + esc(b.comp) : b.status === 'Pending' ? 'advance ' + inr(b.advanceDue) + ' needed' : 'paid ' + inr(b.advancePaid)) + '</span></button>';
+          '<span>' + (b.rooms.length ? 'Room ' + b.rooms.join(', ') : b.roomsNeeded + (b.roomsNeeded > 1 ? ' rooms' : ' room') + ' needed') + ' · ' + (b.comp ? 'Free · ' + esc(b.comp) : b.status === 'Pending' ? 'advance ' + inr(b.advanceDue) + ' needed' : 'paid ' + inr(b.advancePaid)) + '</span>' + (b.said ? '<span class="said-tag">Guest says paid ' + inr(b.said.amount) + ' · check</span>' : '') + '</button>';
       }).join('') + '</div>';
     }
     v.innerHTML = html; wire();
@@ -2613,6 +2615,7 @@
       '<dl class="facts"><div><dt>Check-in</dt><dd>' + esc(dLong(b.checkin)) + '</dd></div><div><dt>Check-out</dt><dd>' + esc(dLong(b.checkout)) + '</dd></div>' +
       '<div><dt>Guests · nights</dt><dd>' + b.guests + ' · ' + b.nights + '</dd></div><div><dt>Rooms</dt><dd>' + (b.rooms.length ? 'Room ' + b.rooms.join(', ') : b.roomsNeeded + ' needed · ' + esc(b.roomType)) + '</dd></div>' +
       '<div><dt>Phone</dt><dd>' + (b.phone ? '<a href="tel:' + esc(nkPhoneTel(b.phone)) + '">' + esc(nkPhoneShow(b.phone)) + '</a>' : '—') + '</dd></div><div><dt>Source</dt><dd>' + esc(b.source) + (b.email ? '<small class="muted"> · ' + esc(b.email) + '</small>' : '') + '</dd></div></dl>' +
+      (b.said ? '<div class="note gold said"><b>Guest says: paid ' + inr(b.said.amount) + ' · check the account</b>' + esc(b.said.method) + ' reference <b class="said-ref">' + esc(b.said.ref) + '</b> · ' + esc(tShort(b.said.at)) + '<br>Look for this payment in the bank or UPI app first. If it is there, tap “Money received: confirm”.' + (b.said.used ? '<br><span class="said-bad">Careful: this number is already recorded for ' + esc(b.said.used) + '.</span>' : '') + '</div>' : '') +
       (b.notes ? '<div class="note"><b>Notes</b>' + esc(b.notes) + '</div>' : '') +
       (b.comp ? '<div class="note comp-note"><b>Free stay · ' + esc(b.comp) + '</b>' + (b.compRef ? esc(b.compRef) : 'No charge') + ' · no advance, nothing to pay</div><div hidden>' : '') +
       '<div class="bill"><h3>Money</h3>' +
@@ -2925,6 +2928,7 @@
       '<p class="err" id="err" role="alert"></p><div id="c-warn"></div><button class="btn btn-gold big-cta" id="go" type="button">' + (b.comp ? 'Reserve the rooms: confirm' : 'Money received: confirm booking') + '</button>' +
       '<p class="small">Saved with your name (' + esc(S.me.name) + ') and the time. The rooms are then blocked on the calendar.</p>';
     wireSegs(body);
+    if (b.said) { $('#c-ref', body).value = b.said.ref; $('#c-amt', body).value = b.said.amount; $$('[data-seg="method"] button', body).forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.v === b.said.method); }); }
     var picked = [];
     /* rooms of different types: each type at its own rate (the booking's own rates, or the usual / member price of each type) */
     var cq = null, cFlat = false;
@@ -2943,7 +2947,7 @@
     }
     function calc() { drawCSplit(); var tt = total(); $('#c-calc', body).innerHTML = 'Total ' + inr(tt) + ' · advance needed (50%) <b>' + inr(Math.ceil(tt / 2)) + '</b>'; $('#c-warn', body).innerHTML = ''; $('#go', body).dataset.sure = ''; }
     /* the rate follows the rooms picked (twin and double cost differently), until someone types a rate by hand */
-    var cAuto = !b.comp, cAmt = !b.advanceSet, cT = 0;
+    var cAuto = !b.comp, cAmt = !b.advanceSet && !b.said, cT = 0;
     $('#c-rate', body).addEventListener('input', function () { cAuto = false; calc(); });
     $('#c-amt', body).addEventListener('input', function () { cAmt = false; });
     function cQuote() {
@@ -2974,7 +2978,7 @@
         $('#c-warn', body).innerHTML = '<div class="conf">' + inr(amt) + ' is less than the 50% advance (' + inr(need) + '). Tap the button again to confirm: the advance for this booking will be set to ' + inr(amt) + '.</div>';
         return;
       }
-      submit(btn, $('#err', body), 'deskBookingConfirm', { id: b.id, rooms: picked, rate: b.comp || cSplit() ? '' : $('#c-rate', body).value.replace(/\D/g, ''), amount: $('#c-amt', body).value.replace(/\D/g, ''), method: segVal(body, 'method'), ref: $('#c-ref', body).value },
+      submit(btn, $('#err', body), 'deskBookingConfirm', { id: b.id, rooms: picked, rate: b.comp || cSplit() ? '' : $('#c-rate', body).value.replace(/\D/g, ''), amount: $('#c-amt', body).value.replace(/\D/g, ''), method: segVal(body, 'method'), ref: $('#c-ref', body).value, refSure: refSure(btn, $('#c-ref', body).value) },
         function (r) { vibrate(); toast((b.comp ? 'Reserved for ' + b.guest : 'Confirmed') + ' · room ' + r.booking.rooms.join(', ') + ' blocked'); X.cal = null; X.bookings = null; closeSheet(); drawBooking(parentBody, r.booking); refresh(); });
     };
   }
@@ -3001,7 +3005,7 @@
       field('Note', '<input class="input" id="f-note" maxlength="120">') + '<p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" id="go" type="button">Save payment</button>';
     wireSegs(body);
     $('#go', body).onclick = function () {
-      submit(this, $('#err', body), 'deskBookingPay', { id: b.id, amount: $('#f-amt', body).value.replace(/\D/g, ''), method: segVal(body, 'method'), ref: $('#f-ref', body).value, note: $('#f-note', body).value },
+      submit(this, $('#err', body), 'deskBookingPay', { id: b.id, amount: $('#f-amt', body).value.replace(/\D/g, ''), method: segVal(body, 'method'), ref: $('#f-ref', body).value, refSure: refSure(this, $('#f-ref', body).value), note: $('#f-note', body).value },
         function (r) { toast('Payment saved'); closeSheet(); drawBooking(parentBody, r.booking); });
     };
   }

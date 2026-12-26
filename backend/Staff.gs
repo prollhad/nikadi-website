@@ -134,7 +134,7 @@ var DESK_SCHEMA = {
     ['checkout', 'Check-out date', 'd'], ['nights', 'Nights', 'n'], ['rate', 'Rate per room per night (₹)', 'n'], ['rates', 'Rate by room type (₹)'], ['total', 'Total (₹)', 'n'],
     ['advanceDue', 'Advance required, 50% (₹)', 'n'], ['advancePaid', 'Advance paid (₹)', 'n'], ['refunded', 'Refunded (₹)', 'n'], ['notes', 'Notes'],
     ['created', 'Created', 't'], ['createdBy', 'Created by'], ['confirmedBy', 'Confirmed by'], ['confirmedAt', 'Confirmed at', 't'],
-    ['closedBy', 'Closed by'], ['closedAt', 'Closed at', 't'], ['closeNote', 'Cancellation / closing note'], ['advanceSet', 'Advance agreed (₹, blank = 50%)', 'n'], ['comp', 'Free stay (whose guest)'], ['compRef', 'Free stay reference'], ['waOk', 'WhatsApp messages OK (guest agreed)'], ['rateNote', 'Rate note'], ['billSolo', 'Separate bill for this room'], ['closeKind', 'Why it was closed'], ['closeWhy', 'Closing reason'], ['closeEdited', 'Closing last changed', 't'], ['closeLog', 'Cancellation history']] },
+    ['closedBy', 'Closed by'], ['closedAt', 'Closed at', 't'], ['closeNote', 'Cancellation / closing note'], ['advanceSet', 'Advance agreed (₹, blank = 50%)', 'n'], ['comp', 'Free stay (whose guest)'], ['compRef', 'Free stay reference'], ['waOk', 'WhatsApp messages OK (guest agreed)'], ['rateNote', 'Rate note'], ['billSolo', 'Separate bill for this room'], ['closeKind', 'Why it was closed'], ['closeWhy', 'Closing reason'], ['closeEdited', 'Closing last changed', 't'], ['closeLog', 'Cancellation history'], ['payRef', 'Payment reported by the guest: reference', 's'], ['payAmt', 'Payment reported (₹)', 'n'], ['payHow', 'Payment reported: method'], ['payAt', 'Payment reported at', 't']] },
   charges: { sheet: 'Room charges', cols: [['id', 'ID'], ['at', 'Date', 't'], ['stay', 'Stay ID'], ['room', 'Room', 'n'], ['item', 'Item'], ['qty', 'Qty', 'n'],
     ['price', 'Unit price (₹)', 'n'], ['total', 'Total (₹)', 'n'], ['free', 'Free'], ['note', 'Note'], ['by', 'Added by'], ['removed', 'Removed'], ['from', 'Bedding taken from (clean store / reuse)']] },
   payments: { sheet: 'Payments', cols: [['id', 'ID'], ['at', 'Date', 't'], ['stay', 'Stay ID'], ['room', 'Room', 'n'], ['amount', 'Amount (₹)', 'n'],
@@ -342,6 +342,7 @@ function deskCore(db, hooks) {
       v.stmt = stmtFor(b);
       v.closeKind = closeKindOf(b); v.closeWhy = b.closeWhy || ''; v.closeLog = String(b.closeLog || '').split(' ¦ ').filter(Boolean); v.wasConfirmed = !!b.confirmedAt; v.canReopen = (b.status === 'Cancelled' || b.status === 'No-show') && String(b.checkout) > today();
       v.split = splitOf(b); v.rates = ratesOf(b);
+      if (b.payRef && b.status === 'Pending') v.said = { ref: b.payRef, amount: Number(b.payAmt || 0), method: b.payHow || 'UPI', at: b.payAt, used: refUsed(b.payRef, b.id) };
       v.refundable = policyRefundOf(b); v.fest = deskFestDate(b.checkin, b.checkout); v.festNoRefund = festNoRefund(b); v.festOld = v.fest && !v.festNoRefund && b.status === 'Confirmed';
     }
     return v;
@@ -894,10 +895,11 @@ function deskCore(db, hooks) {
     return out;
   }
   /* Enquiries: rooms + prices for the guest's dates, the 50% advance and the "advance received" reply */
-  var DESK_UPI = 'Vyapar.173921652511@hdfcbank', DESK_PAY_LINK = 'https://www.nikadiguesthouse.com/pay/'; /* page whose WhatsApp preview is the QR card picture */
+  var DESK_UPI = 'Vyapar.173921652511@hdfcbank', DESK_PAY_LINK = 'https://www.nikadiguesthouse.com/pay/'; /* each guest gets a personal link: ?b=<booking> or ?q=<dates and room>; the bare page shows no payment details (owner, 26 Dec 2026) */ /* page whose WhatsApp preview is the QR card picture */
   /* Payments go to Gourdham Enterprise (payment partner) until Nikadi's own company bank account is ready (owner, 28 Nov 2026). */
   var DESK_PAY_WHO = 'Gourdham Enterprise, payment partner of Nikadi Guest House';
   var DESK_BANK = 'Bank transfer: Gourdham Enterprise · A/c 50200005796177 (current) · IFSC HDFC0009856 · HDFC Bank, Mayapur';
+  var DESK_UPI_URI = 'upi://pay?pa=Vyapar.173921652511@hdfcbank&pn=Default&mc=8999&tr=STQU173921652511&cu=INR'; // the exact code on HDFC's printed QR: do not edit
   var DESK_TYPE_INFO = { 'Deluxe Double': ['Deluxe Double', 'king bed, up to 2 adults'], 'Deluxe Twin': ['Deluxe Twin', '2 single beds, up to 2 adults'], 'Large Twin': ['Large Twin', '2 single beds, more space, up to 3 adults'] };
   function roomTypeKey(t) { t = String(t || ''); return /large/i.test(t) ? 'Large Twin' : /twin/i.test(t) ? 'Deluxe Twin' : /double|king/i.test(t) ? 'Deluxe Double' : ''; }
   /* ---- Tonight's late price ----
@@ -1075,7 +1077,7 @@ function deskCore(db, hooks) {
         var bRooms = roomList(bk.rooms), bWhat = fitTypes(bookingTypes(bk)).text || (rooms + ' × ' + (DESK_TYPE_INFO[roomTypeKey(bk.roomType) || (bRooms.length ? roomTypes(bRooms)[0] : '')] || ['room'])[0]);
         var bHow = splitLines(bk) || ('Rate: ' + rupees(bk.rate) + ' per room per night' + (rooms > 1 ? ' × ' + rooms + ' rooms' : ''));
         add('advance', 'Ask for ' + (half ? '50% ' : '') + 'advance (agreed price)', n + ', Hare Krishna! To hold your booking ' + bk.id + ' (' + bWhat + ') for ' + when + ':\n' + bHow + '\nTotal for ' + nights + ' night' + (nights > 1 ? 's' : '') + ': ' + rupees(bT) + '\n' +
-          (half ? '50% advance' : 'Advance') + ' to pay now: ' + rupees(bLeft) + (Number(bk.advancePaid) > 0 ? ' (already received ' + rupees(bk.advancePaid) + ')' : '') + '\nBalance at check-in: ' + rupees(Math.max(0, bT - Math.max(bDue, Number(bk.advancePaid || 0)))) + '\n💳 UPI ID: ' + DESK_UPI + '\nPaid to: ' + DESK_PAY_WHO + '\nPayment QR (tap or long-press to pay): ' + DESK_PAY_LINK + '\n' + DESK_BANK + '\nPlease send the payment screenshot in this chat and we will confirm your booking right away.\n' + deskCancelLine(o.ci, o.co));
+          (half ? '50% advance' : 'Advance') + ' to pay now: ' + rupees(bLeft) + (Number(bk.advancePaid) > 0 ? ' (already received ' + rupees(bk.advancePaid) + ')' : '') + '\nBalance at check-in: ' + rupees(Math.max(0, bT - Math.max(bDue, Number(bk.advancePaid || 0)))) + '\n💳 UPI ID: ' + DESK_UPI + '\nPaid to: ' + DESK_PAY_WHO + '\nYour payment page (QR and all details): ' + payLink(bk) + '\n' + DESK_BANK + '\nAfter paying, please enter the UPI reference number on that page or send the screenshot here, and we will confirm your booking right away.\n' + deskCancelLine(o.ci, o.co));
         add('paid', 'Advance received', n + ', Hare Krishna! Thank you 🙏 We gratefully acknowledge receipt of your advance of ' + rupees(Number(bk.advancePaid) > 0 ? bk.advancePaid : bDue) + ' for booking ' + bk.id + ' (total ' + rupees(bT) + '). Your accommodation is now reserved exclusively for you, and your confirmation with complete details will follow shortly.' + (deskFestDate(o.ci, o.co) ? '\nA gentle reminder: your dates are in our festival months (24 December to 31 March), so this advance is *non-refundable* and cannot be moved to another date.' : '') + '\nIt will be our pleasure to host you, and our entire team eagerly awaits your arrival in Sri Dham Mayapur. 🙏');
         best = null; lines = null;
       }
@@ -1084,7 +1086,7 @@ function deskCore(db, hooks) {
       else add('full', 'Sorry, we are full', n + ', Hare Krishna! Sorry, we are fully booked for ' + when + '. If your dates can change a little, tell us and we will check again. Thank you!');
       if (best) {
         var adv = Math.round(best.total / 2);
-        add('advance', 'Ask for 50% advance', n + ', Hare Krishna! To hold your ' + DESK_TYPE_INFO[best.type][0] + ' for ' + when + ', please pay the 50% advance of ' + rupees(adv) + ' (total ' + rupees(best.total) + '). The balance is paid at check-in.\n💳 UPI ID: ' + DESK_UPI + '\nPaid to: ' + DESK_PAY_WHO + '\nPayment QR (tap or long-press to pay): ' + DESK_PAY_LINK + '\n' + DESK_BANK + '\nPlease send the payment screenshot in this chat and we will confirm your booking right away.\n' + deskCancelLine(o.ci, o.co));
+        add('advance', 'Ask for 50% advance', n + ', Hare Krishna! To hold your ' + DESK_TYPE_INFO[best.type][0] + ' for ' + when + ', please pay the 50% advance of ' + rupees(adv) + ' (total ' + rupees(best.total) + '). The balance is paid at check-in.\n💳 UPI ID: ' + DESK_UPI + '\nPaid to: ' + DESK_PAY_WHO + '\nYour payment page (QR and all details): ' + payLinkEnq(o.ci, o.co, rooms, best.type, adv) + '\n' + DESK_BANK + '\nAfter paying, please enter your name and the UPI reference number on that page or send the screenshot here, and we will confirm your booking right away.\n' + deskCancelLine(o.ci, o.co));
         add('paid', 'Advance received', n + ', Hare Krishna! Thank you 🙏 We gratefully acknowledge receipt of your advance' + (adv ? ' of ' + rupees(adv) : '') + '. Your accommodation is now reserved exclusively for you, and your confirmation with complete details will follow shortly.' + (deskFestDate(o.ci, o.co) ? '\nA gentle reminder: your dates are in our festival months (24 December to 31 March), so this advance is *non-refundable* and cannot be moved to another date.' : '') + '\nIt will be our pleasure to host you, and our entire team eagerly awaits your arrival in Sri Dham Mayapur. 🙏');
       }
     }
@@ -1121,8 +1123,8 @@ function deskCore(db, hooks) {
       (splitLines(b) ? splitLines(b) + '\n' : Number(b.rate) > 0 && !b.comp ? 'Rate: ' + rupees(b.rate) + ' per room per night' + (rooms > 1 ? ' × ' + rooms + ' rooms' : '') + '\n' : '') +
       'Total' + (nights > 1 ? ' for ' + nights + ' nights' : '') + ': ' + rupees(total) + (Number(b.advancePaid) > 0 ? '\nAdvance already received: ' + rupees(b.advancePaid) : '') + '\n\n' +
       'To confirm your booking, please pay the advance of ' + rupees(due) + '. The balance is paid at check-in.\n' +
-      'UPI ID: ' + DESK_UPI + '\nPaid to: ' + DESK_PAY_WHO + '\nPayment QR (tap or long-press to pay): ' + DESK_PAY_LINK + '\n' + DESK_BANK + '\n' +
-      'Please send the payment screenshot in this chat. Your room is held for you once the advance is received.\n' +
+      'UPI ID: ' + DESK_UPI + '\nPaid to: ' + DESK_PAY_WHO + '\nYour payment page (QR and all details): ' + payLink(b) + '\n' + DESK_BANK + '\n' +
+      'After paying, please enter the UPI reference number on that page or send the screenshot here. Your room is held for you once the advance is received.\n' +
       deskCancelLine(b.checkin, b.checkout) + '\nWe look forward to welcoming you with warmth and care.';
   }
   /* General enquiry replies: no name or dates needed, send to anyone */
@@ -1136,7 +1138,7 @@ function deskCore(db, hooks) {
     var fd = '2027-03-01';
     add('gfest', 'Festival season rates', G + ' Festival season in Sri Dham Mayapur: 24 December 2026 to 31 March 2027.\nOur festival season rates per night, GST included:\n• Deluxe Double (king bed, up to 2 adults): ' + rupees(deskRateOn('Deluxe Double', fd)) + '\n• Deluxe Twin (2 single beds, up to 2 adults): ' + rupees(deskRateOn('Deluxe Twin', fd)) + '\n• Large Twin (more space, up to 3 adults): ' + rupees(deskRateOn('Large Twin', fd)) + '\nRooms fill up fast in the festival season. Send us your dates and number of guests; a 50% advance confirms the booking.\n*NON-REFUNDABLE ADVANCE:* for festival season stays (24 December to 31 March) the advance is not refunded if you cancel and cannot be moved to another date, because we turn other guests away to hold your room.\nFestival details and booking: ' + DESK_WA_SITE + '/#gaura-purnima');
     add('gphotos', 'Photos & website', G + ' You can see our rooms and photos here: ' + DESK_WA_SITE + '/#rooms');
-    add('gpay', 'Advance & payment', G + ' To confirm a booking we take a 50% advance; the balance is paid at check-in.\nUPI ID: ' + DESK_UPI + '\nPaid to: ' + DESK_PAY_WHO + '\nPayment QR (tap or long-press to pay): ' + DESK_PAY_LINK + '\n' + DESK_BANK + '\nPlease send the payment screenshot in this chat.\n' + DESK_CANCEL_BOTH);
+    add('gpay', 'Advance & payment', G + ' To confirm a booking we take a 50% advance; the balance is paid at check-in.\nPlease send us your dates first. Once we confirm that a room is free, we send you your own payment link (UPI, QR or bank transfer). Kindly do not pay before that.\n' + DESK_CANCEL_BOTH);
     add('grules', 'Check-in & house rules', G + ' Check-in from 11:00 AM, check-out by 9:00 AM. Please bring a photo ID for every guest.\nNikadi is a pure vegetarian home: no smoking, tobacco or alcohol. Quiet hours 10 PM to 6 AM. Rooms only; Govinda\'s and prasadam halls are a short walk away.\nA 50% advance confirms a booking. ' + DESK_CANCEL_BOTH + '\nFull terms: ' + DESK_WA_SITE + '/#cancellation');
     add('gcancel', 'Cancellation policy', G + ' Our cancellation policy:\n• Stays from 24 December to 31 March (festival months): *NON-REFUNDABLE ADVANCE.* Once the advance is paid it is not refunded if you cancel, because these are our busiest months and we turn other guests away to hold your room.\n• All other dates: *FULL REFUND* of the advance if you cancel 3 or more days before check-in. Less than 3 days before, on the day of arrival, or a no-show is not refunded.\n• The advance cannot be moved to another date.\nFull details: ' + DESK_WA_SITE + '/#cancellation');
     add('gcall', 'We will call you back', G + ' Thank you for your message. Our reception will call you back shortly. You can also call us on +91 75011 01137.');
@@ -4031,11 +4033,97 @@ function deskCore(db, hooks) {
     if (dayNum(p.checkin) < dayNum(today()) || dayNum(p.checkin) > dayNum(today()) + 400) fail('bad_dates');
     var dup = db.all('bookings').filter(function (b) { return b.status === 'Pending' && b.phone === p.phone && b.checkin === p.checkin && b.checkout === p.checkout; })[0];
     if (dup) return { id: dup.id, duplicate: true };
+    /* the website and the member app: no request for a night that is sold out (real rooms, or "Sold out" chosen by the front desk) */
+    if (!req._internal || req.source === 'Member app') { if (siteClosed(p.checkin, p.checkout, typeList(p.roomType, p.roomsNeeded)) || !roomsFree(p.checkin, p.checkout, typeList(p.roomType, p.roomsNeeded), '')) fail('sold_out'); }
     var b = db.add('bookings', Object.assign(p, { id: id('B'), status: 'Pending', source: req._internal && req.source ? text(req.source, 30) : 'Website', rooms: '', nights: 0, total: 0, advanceDue: 0, advancePaid: 0, refunded: 0,
       created: stamp(), createdBy: req._internal && req.source ? text(req.source, 30) : 'Website form', confirmedBy: '', confirmedAt: '', closedBy: '', closedAt: '', closeNote: '' }));
     recomputeBooking(b);
     memberSync(b); // an online booking from a member's number gets the member price
     return { id: b.id };
+  };
+
+  /* ---- Paying the advance (owner, 26 Dec 2026: "we don't want to take payments and then refund") ----
+     Payment details are never on the website. A guest gets a personal link from the front desk; the page asks the server first, and
+     shows the QR only while the room is still free. After paying, the guest types the UPI number and it shows on the booking. */
+  function payLink(b) { return DESK_PAY_LINK + '?b=' + b.id; }
+  var PAY_CODE = { 'Deluxe Double': 'D', 'Deluxe Twin': 'T', 'Large Twin': 'L' };
+  function payLinkEnq(ci, co, rooms, type, adv) { return DESK_PAY_LINK + '?q=' + ci.replace(/-/g, '').slice(2) + '-' + co.replace(/-/g, '').slice(2) + '-' + rooms + PAY_CODE[type] + '-' + adv; }
+  function payEnq(q) {
+    var m = /^(\d{6})-(\d{6})-(\d{1,2})([DTL])-(\d{3,6})$/.exec(String(q || '')); if (!m) fail('no_booking');
+    var y = function (x) { return '20' + x.slice(0, 2) + '-' + x.slice(2, 4) + '-' + x.slice(4); }, o = { ci: y(m[1]), co: y(m[2]), rooms: Number(m[3]), adv: Number(m[5]) };
+    o.type = Object.keys(PAY_CODE).filter(function (k) { return PAY_CODE[k] === m[4]; })[0];
+    if (!isYmd(o.ci) || !isYmd(o.co) || dayNum(o.co) <= dayNum(o.ci) || dayNum(o.co) - dayNum(o.ci) > 60 || o.rooms < 1 || o.rooms > 11) fail('no_booking');
+    return o;
+  }
+  function countTypes(list) { var c = {}; list.forEach(function (k) { c[k] = (c[k] || 0) + 1; }); return c; }
+  /* enough free rooms of these types for every night? A guest who has already reported a payment holds a room until the desk checks it. */
+  function roomsFree(ci, co, list, skip) {
+    var free = {}, all = 0, need = countTypes(list.length ? list : []);
+    api.availability({ _internal: true, checkin: ci, checkout: co }).types.forEach(function (t) { var k = roomTypeKey(t.type) || t.type; free[k] = (free[k] || 0) + t.free; });
+    db.all('bookings').forEach(function (b) {
+      if (b.status !== 'Pending' || !b.payRef || b.id === skip || !overlaps(b.checkin, b.checkout, ci, co)) return;
+      typeList(b.roomType, b.roomsNeeded).forEach(function (k) { free[k] = (free[k] || 0) - 1; });
+    });
+    Object.keys(free).forEach(function (k) { all += Math.max(0, free[k]); });
+    return list.length ? Object.keys(need).every(function (k) { return (free[k] || 0) >= need[k]; }) : all > 0;
+  }
+  /* a night the front desk shows as "Sold out" on the website */
+  function siteClosed(ci, co, list) {
+    var m = siteShowGet(), kinds = Object.keys(countTypes(list));
+    for (var d = ci; d < co; d = addDays(d, 1)) { var r = m[d]; if (!r) continue; if (r['*'] === 'full' && !kinds.some(function (k) { return r[k] && r[k] !== 'full'; })) return true; if (kinds.some(function (k) { return r[k] === 'full'; })) return true; }
+    return false;
+  }
+  function refKey(r) { return String(r || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase(); }
+  /* the same payment number already recorded for another guest → whose */
+  function refUsed(ref, bid) {
+    var k = refKey(ref); if (k.length < 6) return '';
+    var p = db.all('payments').filter(function (x) { return !x.voided && Number(x.amount) > 0 && x.ref && refKey(x.ref) === k && x.booking !== bid; })[0], b = p && p.booking && find('bookings', 'id', p.booking), st = p && p.stay && find('stays', 'id', p.stay);
+    if (p) return (b ? b.guest + ' (' + b.id + ')' : st ? st.guest + ' (room ' + st.room + ')' : 'another payment');
+    var o = db.all('bookings').filter(function (x) { return x.id !== bid && x.status === 'Pending' && x.payRef && refKey(x.payRef) === k; })[0];
+    return o ? o.guest + ' (' + o.id + ')' : '';
+  }
+  /* has the front desk said yes? A booking made by our staff: yes. A request from the website or the member app: once the advance message was sent. */
+  function payAsked(b) {
+    if (!/^(Website|Member app)$/.test(String(b.source || ''))) return true;
+    var ph = waPhone(b.phone || '');
+    return db.all('wa').some(function (m) { return m.status === 'Sent' && /^hand:adv/.test(String(m.kind)) && (m.ref === b.id || (ph && m.to === ph && String(m.at) >= String(b.created))); });
+  }
+  function payState(b) {
+    if (b.status === 'Confirmed' || b.status === 'Checked in') return 'confirmed';
+    if (b.status !== 'Pending' || b.checkin < today() || b.comp) return 'closed';
+    if (b.payRef) return 'reported';
+    if (!payAsked(b)) return 'checking';
+    return roomsFree(b.checkin, b.checkout, typeList(b.roomType, b.roomsNeeded), b.id) ? 'pay' : 'full';
+  }
+  function payDetails(o) { if (o.state === 'pay') { o.upi = DESK_UPI; o.uri = DESK_UPI_URI; o.bank = { name: 'Gourdham Enterprise', no: '50200005796177', type: 'Current account', ifsc: 'HDFC0009856', at: 'HDFC Bank, Mayapur (Bamanpukur)' }; } return o; }
+  /* Public: what the payment page shows. Only the first name leaves, never a phone number. */
+  api.payInfo = function (req) {
+    if (req.q) {
+      var e = payEnq(req.q), l = typeList(e.type, e.rooms), tot = quoteOf(e.type, e.ci, e.co, e.rooms);
+      return payDetails({ state: e.ci < today() ? 'closed' : roomsFree(e.ci, e.co, l, '') ? 'pay' : 'full', ask: true, checkin: e.ci, checkout: e.co, nights: nightsBetween(e.ci, e.co), rooms: e.rooms, type: e.type, total: Math.max(tot > e.adv * 2 + 1 || tot < e.adv ? e.adv * 2 : tot, 0), due: e.adv, fest: deskFestDate(e.ci, e.co) });
+    }
+    var b = find('bookings', 'id', String(req.b || '').toUpperCase()) || fail('no_booking');
+    var o = { state: payState(b), id: b.id, name: String(b.guest || '').split(/\s+/)[0], checkin: b.checkin, checkout: b.checkout, nights: Number(b.nights || 0), rooms: roomList(b.rooms).length || Number(b.roomsNeeded || 1), type: fitTypes(bookingTypes(b)).text || roomTypeKey(b.roomType) || '',
+      total: Number(b.total || 0), due: Math.max(0, Number(b.advanceDue || 0) - Number(b.advancePaid || 0)), paid: Math.max(0, Number(b.advancePaid || 0) - Number(b.refunded || 0)), fest: deskFestDate(b.checkin, b.checkout) };
+    if (b.payRef) o.ref = String(b.payRef).slice(-4);
+    return payDetails(o);
+  };
+  /* Public: "I have paid" on the payment page. Nothing is recorded as received: the desk checks the account first. */
+  api.payReport = function (req) {
+    var n = Number(db.kvGet('web_pays') || 0); if (n >= 40) fail('too_many_requests');
+    db.kvSet('web_pays', String(n + 1), 3600);
+    var ref = refKey(req.ref), how = req.method === 'Bank transfer' ? 'Bank transfer' : 'UPI', b;
+    if (how === 'UPI' ? !/^\d{12}$/.test(ref) : !/^[A-Z0-9]{8,22}$/.test(ref)) fail('bad_ref');
+    var amt = money(req.amount); if (!(amt > 0) || amt > 500000) fail('invalid_amount');
+    if (req.q) {
+      var e = payEnq(req.q), r = api.bookingRequest({ _internal: true, source: 'Payment link', guest: req.guest, phone: req.phone, guests: Math.max(1, Math.min(e.rooms * 3, Number(req.guests) || e.rooms * 2)), roomsNeeded: e.rooms, roomType: e.type, checkin: e.ci, checkout: e.co, waOk: true, notes: 'Paid from the payment link' });
+      b = find('bookings', 'id', r.id);
+      if (!r.duplicate && Number(b.advanceDue) !== e.adv) { db.set('bookings', b, { advanceSet: e.adv }); recomputeBooking(b); }
+    } else b = find('bookings', 'id', String(req.b || '').toUpperCase()) || fail('no_booking');
+    if (b.status !== 'Pending') fail('booking_closed');
+    if (b.payRef && refKey(b.payRef) !== ref) fail('pay_reported');
+    if (!b.payRef) db.set('bookings', b, { payRef: ref, payAmt: amt, payHow: how, payAt: stamp() });
+    return { id: b.id, state: 'reported' };
   };
 
   /* Public: the website's Guest Registration Card arrives here (no login) and shows in the staff app → Registrations */
@@ -4152,6 +4240,7 @@ function deskCore(db, hooks) {
     if (METHODS.indexOf(req.method) < 0) fail('method_required');
     var ref = text(req.ref, 40);
     if ((req.method === 'UPI' || req.method === 'Bank transfer') && !ref) fail('ref_required');
+    if (ref && !req.refSure && refUsed(ref, b.id)) fail('ref_used'); // the same payment number is already on another booking: ask once
     db.set('bookings', b, { rooms: rooms.join(', '), roomsNeeded: rooms.length, status: 'Confirmed', confirmedBy: me.name, confirmedAt: stamp() });
     recomputeBooking(b);
     if (amt < Number(b.advanceDue)) db.set('bookings', b, { advanceSet: amt }); // the guest paid less than 50%: that is the agreed advance
@@ -4182,6 +4271,7 @@ function deskCore(db, hooks) {
     if (METHODS.indexOf(req.method) < 0) fail('method_required');
     var ref = text(req.ref, 40);
     if ((req.method === 'UPI' || req.method === 'Bank transfer') && !ref) fail('ref_required');
+    if (ref && !req.refSure && refUsed(ref, b.id)) fail('ref_used');
     db.add('payments', { id: id('P'), at: stamp(), stay: '', room: b.rooms, amount: amt, method: req.method, note: text(req.note, 120) || 'Booking payment', by: me.name, booking: b.id, ref: ref });
     recomputeBooking(b);
     return { booking: bookingView(b, me) };

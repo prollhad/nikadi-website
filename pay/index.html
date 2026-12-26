@@ -3,65 +3,109 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Pay · Nikadi Guest House</title>
-<meta name="description" content="Scan or long-press the QR to pay Nikadi Guest House with any UPI app. Payments are received by Gourdham Enterprise, our payment partner.">
+<title>Your payment page · Nikadi Guest House</title>
+<meta name="description" content="Your personal payment page for your booking at Nikadi Guest House, Mayapur.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0c1430">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Nikadi Guest House">
-<meta property="og:title" content="Scan & pay · Nikadi Guest House">
-<meta property="og:description" content="Long-press the QR or tap to pay with any UPI app. Received by Gourdham Enterprise, payment partner of Nikadi Guest House.">
+<meta property="og:title" content="Pay your advance · Nikadi Guest House">
+<meta property="og:description" content="Your booking, the amount to pay and the payment QR.">
 <meta property="og:url" content="https://www.nikadiguesthouse.com/pay/">
-<meta property="og:image" content="https://www.nikadiguesthouse.com/img/pay/nikadi-pay-qr-og.jpg">
-<meta property="og:image:width" content="600">
-<meta property="og:image:height" content="840">
+<meta property="og:image" content="https://www.nikadiguesthouse.com/img/brand/og-thumb.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.ico?v=2" sizes="any">
 <style>
-:root{--bg:#0c1430;--bg2:#16224a;--gold:#d8b56a;--gold2:#e6c98a;--ink:#f3ede0;--muted:#b9b6c6;--line:rgba(216,181,106,.35)}
-*{box-sizing:border-box}
+/* Payment details are not in this file: the server sends them only while the guest's room is still free (owner, 26 Dec 2026). */
+:root{--bg:#0c1430;--bg2:#16224a;--gold:#d8b56a;--gold2:#e6c98a;--ink:#f3ede0;--muted:#b9b6c6;--line:rgba(216,181,106,.35);--red:#ff9e9e}
+*{box-sizing:border-box}[hidden]{display:none!important}
 html,body{margin:0}
 body{background:radial-gradient(ellipse at 50% 0%,var(--bg2) 0%,var(--bg) 70%);background-color:var(--bg);color:var(--ink);font:400 16px/1.55 'Helvetica Neue',Arial,sans-serif;min-height:100vh;
   padding:max(18px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:flex;justify-content:center}
-main{width:100%;max-width:460px;display:flex;flex-direction:column;gap:14px;text-align:center}
+main{width:100%;max-width:460px;display:flex;flex-direction:column;gap:14px}
+.logo{width:190px;height:auto;margin:4px auto 6px;display:block}
+h1{font-size:1.5rem;line-height:1.25;margin:0;text-align:center;text-wrap:balance}
+.lead{margin:0;text-align:center;color:var(--muted)}
+.lead b{color:var(--ink)}
 .card{width:100%;height:auto;border-radius:18px;display:block;box-shadow:0 18px 50px rgba(0,0,0,.45)}
-.tip{color:var(--muted);font-size:.9rem;margin:0}
-.btn{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:999px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;text-decoration:none;font-size:.9rem;border:1.5px solid var(--gold);color:var(--gold2);background:transparent;cursor:pointer;padding:0 18px}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;border-radius:999px;font-family:inherit;font-weight:700;font-size:.95rem;line-height:1.2;text-decoration:none;border:1.5px solid var(--gold);color:var(--gold2);background:transparent;cursor:pointer;padding:0 18px}
 .gold{background:linear-gradient(135deg,#f3dc9f,#c9a35a 55%,#e6c98a);color:#141824;border-color:transparent}
-.box{border:1px solid var(--line);border-radius:14px;padding:14px;text-align:left;background:rgba(8,12,30,.5)}
-.box h2{font-size:.75rem;letter-spacing:.2em;text-transform:uppercase;color:var(--gold);margin:0 0 8px}
-dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0;font-size:.92rem}
-dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere;user-select:all}
-.msg{min-height:1.2em;color:var(--gold2);font-size:.85rem}
-.small{color:var(--muted);font-size:.82rem;margin:0}
+.btn:disabled{opacity:.6}
+.box{border:1px solid var(--line);border-radius:14px;padding:16px;background:rgba(8,12,30,.5);display:grid;gap:12px}
+.box h2{font-size:1.05rem;color:var(--gold2);margin:0}
+dl{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;margin:0;font-size:.95rem}
+dt{color:var(--muted)}dd{margin:0;text-align:right;overflow-wrap:anywhere}
+.sel dd{user-select:all}
+.amt{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);padding-top:12px}
+.amt b{font-size:1.7rem;color:var(--gold2);font-variant-numeric:tabular-nums}
+.warn{border-left:3px solid var(--red);padding:2px 0 2px 12px;font-size:.9rem;margin:0}
+label{display:grid;gap:6px;font-size:.9rem;color:var(--muted)}
+input,select{width:100%;min-height:50px;border-radius:12px;border:1px solid var(--line);background:#080c1e;color:var(--ink);font-family:inherit;font-size:16px;padding:0 14px}
+:is(input,select,.btn):focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
+.err{color:var(--red);font-size:.9rem;margin:0;min-height:1.2em}
+.msg{color:var(--gold2);font-size:.85rem;min-height:1.2em;text-align:center}
+.small{color:var(--muted);font-size:.84rem;margin:0;text-align:center}
+.badge{justify-self:center;margin:0 auto;border:1px solid currentColor;border-radius:999px;padding:4px 14px;font-weight:700;font-size:.85rem}
+.b-ok{color:#8fe0a8}.b-no{color:var(--red)}.b-wait{color:var(--gold2)}
 a.site{color:var(--gold2)}
 </style>
 </head>
 <body>
-<main>
-  <img class="card" src="/img/pay/nikadi-pay-qr.jpg" width="1200" height="1680" alt="UPI QR code: scan and pay Gourdham Enterprise, payment partner of Nikadi Guest House. UPI ID Vyapar.173921652511@hdfcbank">
-  <p class="tip">Scan the QR with any UPI app, or long-press it on your phone and choose <b>Scan QR code</b>. On this phone, tap the button below.</p>
-  <a class="btn gold" id="upi" href="upi://pay?pa=Vyapar.173921652511@hdfcbank&amp;pn=Default&amp;mc=8999&amp;tr=STQU173921652511&amp;cu=INR">Pay with a UPI app</a>
-  <button class="btn" type="button" id="copyUpi">Copy UPI ID</button>
-  <span class="msg" id="m1" aria-live="polite"></span>
-  <div class="box">
-    <h2>UPI</h2>
-    <dl><dt>UPI ID</dt><dd id="upiId">Vyapar.173921652511@hdfcbank</dd><dt>Name</dt><dd>Gourdham Enterprise</dd></dl>
-  </div>
-  <div class="box">
-    <h2>Or bank transfer (NEFT / IMPS)</h2>
-    <dl id="bank"><dt>Account name</dt><dd>Gourdham Enterprise</dd><dt>Account no.</dt><dd>50200005796177</dd><dt>Type</dt><dd>Current account</dd><dt>IFSC</dt><dd>HDFC0009856</dd><dt>Bank</dt><dd>HDFC Bank, Mayapur (Bamanpukur)</dd></dl>
-    <button class="btn" type="button" id="copyBank" style="margin-top:12px;width:100%">Copy bank details</button>
-    <span class="msg" id="m2" aria-live="polite"></span>
-  </div>
-  <p class="small">Payments are received by <b>Gourdham Enterprise</b>, the payment partner of Nikadi Guest House. Please send the payment screenshot on WhatsApp <b>+91 75011 01137</b> so we can confirm your booking.</p>
-  <p class="small"><a class="site" href="/">www.nikadiguesthouse.com</a></p>
+<main id="m" aria-live="polite">
+  <img class="logo" src="/img/brand/lockup-light.png" width="476" height="150" alt="Nikadi Guest House">
+  <div id="v" style="display:contents"><p class="lead">Checking your room…</p></div>
+  <p class="small">Questions? WhatsApp or call <a class="site" href="https://wa.me/917501101137">+91 75011 01137</a> · <a class="site" href="/">nikadiguesthouse.com</a></p>
 </main>
 <script>
 (function(){
-  function copy(t,m,src){function ok(){m.textContent='Copied';setTimeout(function(){m.textContent='';},2000);}function fb(){var r=document.createRange();r.selectNodeContents(src);var s=getSelection();s.removeAllRanges();s.addRange(r);m.textContent='Selected. Use your phone\'s copy option.';}try{navigator.clipboard.writeText(t).then(ok,fb);}catch(e){fb();}}
-  document.getElementById('copyUpi').onclick=function(){copy('Vyapar.173921652511@hdfcbank',document.getElementById('m1'),document.getElementById('upiId'));};
-  document.getElementById('copyBank').onclick=function(){copy('Account name: Gourdham Enterprise\nAccount no: 50200005796177\nAccount type: Current\nIFSC: HDFC0009856\nBank: HDFC Bank, Mayapur (Bamanpukur)',document.getElementById('m2'),document.getElementById('bank'));};
+  var API='https://ebwdrqdsexjterbxyeoa.supabase.co/functions/v1/api',v=document.getElementById('v'),P=new URLSearchParams(location.search),B=P.get('b')||'',Q=P.get('q')||'',S=null,timer=0;
+  var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  function $(i){return document.getElementById(i);}
+  function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  function inr(n){return '₹'+Number(n||0).toLocaleString('en-IN');}
+  function dt(s){var p=String(s).split('-');return (+p[2])+' '+MON[+p[1]-1]+' '+p[0];}
+  function api(a,d){return fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action:a},d))}).then(function(r){return r.json();},function(){throw 'network';}).then(function(j){if(!j||!j.ok)throw (j&&j.error)||'server_error';return j;});}
+  function wa(t){return 'https://wa.me/917501101137?text='+encodeURIComponent('Hare Krishna! '+t+(B?' Booking '+B+'.':''));}
+  function stay(o){return '<div class="box"><h2>'+(o.id?'Booking '+esc(o.id):'Your stay')+'</h2><dl><dt>Check-in</dt><dd>'+dt(o.checkin)+'</dd><dt>Check-out</dt><dd>'+dt(o.checkout)+'</dd><dt>Room</dt><dd>'+(/^\d/.test(o.type)?esc(o.type):o.rooms+' × '+esc(o.type||'room'))+'</dd><dt>Nights</dt><dd>'+o.nights+'</dd>'+(o.total?'<dt>Total</dt><dd>'+inr(o.total)+'</dd>':'')+'</dl>'+(o.state==='pay'?'<div class="amt"><span>Advance to pay now</span><b>'+inr(o.due)+'</b></div>':'')+'</div>';}
+  function page(badge,cls,h,p,extra){v.innerHTML='<span class="badge '+cls+'">'+badge+'</span><h1>'+h+'</h1><p class="lead">'+p+'</p>'+(extra||'');}
+  function draw(o){
+    S=o;clearTimeout(timer);var hi=o.name?esc(o.name.charAt(0)+o.name.slice(1).toLowerCase())+', ':'';
+    if(o.state==='confirmed')return page('Confirmed','b-ok','Your booking is confirmed','Thank you. We look forward to welcoming you.'+(o.paid?' Advance received: <b>'+inr(o.paid)+'</b>.':''),stay(o));
+    if(o.state==='reported')return page('Payment sent','b-wait','Thank you, we are checking your payment','Reference ending <b>'+esc(o.ref||'')+'</b>. As soon as we see it in our account, we send your booking confirmation on WhatsApp. Please do not pay again.',stay(o));
+    if(o.state==='checking'){timer=setTimeout(load,30000);return page('Please wait','b-wait','We are checking your room','Please do not pay yet. We will message you on WhatsApp as soon as the room is confirmed as free, and this page will then show the payment details.',stay(o));}
+    if(o.state==='full')return page('Sold out','b-no','Please do not pay','Sorry, this room has just been taken for your dates. Message us and we will look for another room or other dates for you.',stay(o)+'<a class="btn gold" href="'+wa('My room is no longer free for '+dt(o.checkin)+' to '+dt(o.checkout)+'. Do you have another room?')+'">Ask for another room</a>');
+    if(o.state==='closed')return page('Closed','b-no','Please do not pay','This booking is closed or its dates have passed. Message us if you would still like to come.',stay(o)+'<a class="btn gold" href="'+wa('I would like to book again.')+'">Message us on WhatsApp</a>');
+    page('Your room is free','b-ok',hi?hi+'your room is ready to book':'Your room is ready to book','Pay the advance below. We confirm your booking on WhatsApp as soon as we see your payment.',
+      stay(o)+(o.fest?'<p class="warn"><b>Non-refundable advance.</b> For stays from 24 December to 31 March the advance is not refunded if you cancel.</p>':'')+
+      '<img class="card" src="/img/pay/nikadi-pay-qr.jpg" width="1200" height="1680" alt="UPI QR code: scan and pay Gourdham Enterprise, payment partner of Nikadi Guest House">'+
+      '<p class="lead">Scan with any UPI app and pay <b>'+inr(o.due)+'</b>. On this phone, tap the button.</p>'+
+      '<a class="btn gold" href="'+esc(o.uri)+'">Pay with a UPI app</a>'+
+      '<div class="box sel"><h2>UPI ID</h2><dl><dt>UPI ID</dt><dd id="uid">'+esc(o.upi)+'</dd><dt>Name</dt><dd>'+esc(o.bank.name)+'</dd></dl><button class="btn" type="button" id="cu">Copy UPI ID</button></div>'+
+      '<div class="box sel"><h2>Or bank transfer (NEFT / IMPS)</h2><dl id="bk"><dt>Account name</dt><dd>'+esc(o.bank.name)+'</dd><dt>Account no.</dt><dd>'+esc(o.bank.no)+'</dd><dt>Type</dt><dd>'+esc(o.bank.type)+'</dd><dt>IFSC</dt><dd>'+esc(o.bank.ifsc)+'</dd><dt>Bank</dt><dd>'+esc(o.bank.at)+'</dd></dl><button class="btn" type="button" id="cb">Copy bank details</button></div><span class="msg" id="ms"></span>'+
+      '<form class="box" id="f" novalidate><h2>After you pay, tell us here</h2>'+
+      (o.ask?'<label>Your full name<input id="fn" autocomplete="name" maxlength="80"></label><label>Mobile (WhatsApp)<input id="fp" type="tel" autocomplete="tel" maxlength="20"></label>':'')+
+      '<label>Paid by<select id="fm"><option>UPI</option><option>Bank transfer</option></select></label><label>Amount paid (₹)<input id="fa" inputmode="numeric" value="'+Number(o.due)+'"></label>'+
+      '<label><span id="frl">UPI reference number (12 digits, in your UPI app)</span><input id="fr" autocomplete="off" inputmode="numeric" maxlength="24"></label><p class="err" id="fe" role="alert"></p><button class="btn gold" id="fg">I have paid</button></form>'+
+      '<p class="small">Payments are received by <b>Gourdham Enterprise</b>, the payment partner of Nikadi Guest House.</p>');
+    function copy(t,src){var ms=$('ms');function ok(){ms.textContent='Copied';setTimeout(function(){ms.textContent='';},2000);}function fb(){var r=document.createRange();r.selectNodeContents(src);var s=getSelection();s.removeAllRanges();s.addRange(r);ms.textContent='Selected. Use your phone\'s copy option.';}try{navigator.clipboard.writeText(t).then(ok,fb);}catch(e){fb();}}
+    $('cu').onclick=function(){copy(o.upi,$('uid'));};
+    $('cb').onclick=function(){copy('Account name: '+o.bank.name+'\nAccount no: '+o.bank.no+'\nAccount type: Current\nIFSC: '+o.bank.ifsc+'\nBank: '+o.bank.at,$('bk'));};
+    $('fm').onchange=function(){var u=this.value==='UPI';$('frl').textContent=u?'UPI reference number (12 digits, in your UPI app)':'Bank transfer reference (UTR)';$('fr').inputMode=u?'numeric':'text';};
+    $('f').onsubmit=function(e){
+      e.preventDefault();var er=$('fe'),g=$('fg'),d={b:B,q:Q,method:$('fm').value,amount:$('fa').value.replace(/\D/g,''),ref:$('fr').value.replace(/\s/g,'')};er.textContent='';
+      if(!B)delete d.b;if(!Q||B)delete d.q;
+      if(o.ask){d.guest=$('fn').value.trim();d.phone=$('fp').value.trim();if(!d.guest)return er.textContent='Please enter your name.';if(!d.phone)return er.textContent='Please enter your mobile number.';}
+      if(d.method==='UPI'?!/^\d{12}$/.test(d.ref):d.ref.length<8)return er.textContent=ERR.bad_ref;
+      g.disabled=true;g.textContent='Sending…';
+      api('deskPayReport',d).then(function(r){o.state='reported';o.id=r.id;o.ref=d.ref.slice(-4);B=r.id;try{history.replaceState(null,'','?b='+r.id);}catch(x){}draw(o);scrollTo(0,0);},function(c){g.disabled=false;g.textContent='I have paid';er.textContent=ERR[c]||ERR.server_error;});
+    };
+  }
+  var ERR={bad_ref:'Please check the reference number. A UPI reference has 12 digits.',invalid_phone:'Please check the mobile number.',phone_required:'Please enter your mobile number.',name_required:'Please enter your name.',invalid_amount:'Please enter the amount you paid.',pay_reported:'A payment is already reported for this booking. Please message us on WhatsApp.',booking_closed:'This booking has changed. Please message us on WhatsApp with your payment screenshot.',too_many_requests:'Please send the payment screenshot on WhatsApp.',network:'No internet connection. Please try again.',server_error:'That did not go through. Please send the payment screenshot on WhatsApp +91 75011 01137.'};
+  function load(){
+    if(!B&&!Q)return page('No booking yet','b-wait','Please do not pay without a booking','First ask us for your dates. When a room is free, we send you your own payment link on WhatsApp.','<a class="btn gold" href="/#booking">Check dates and book</a><a class="btn" href="'+wa('I would like to book a room.')+'">Message us on WhatsApp</a>');
+    api('deskPayInfo',B?{b:B}:{q:Q}).then(draw,function(c){if(c==='no_booking')page('Not found','b-no','Please do not pay','We could not find this booking. Please message us on WhatsApp for a new link.','<a class="btn gold" href="'+wa('My payment link does not open.')+'">Message us on WhatsApp</a>');else page('One moment','b-wait','We could not check your room','Please check your internet and try again. Please do not pay until this page shows your booking.','<button class="btn gold" type="button" onclick="location.reload()">Try again</button>');});
+  }
+  load();
 })();
 </script>
 </body>

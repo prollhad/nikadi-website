@@ -500,7 +500,7 @@ html.moon-far .moon canvas{opacity:.16}
 .refundok{border:2px solid #6fd39a;background:rgba(90,200,140,.13);border-radius:10px;padding:12px 14px;color:var(--ink);line-height:1.5;font-size:.95rem}
 .refundok[hidden]{display:none}.refundok b{display:block;color:#8fe0a8;font-weight:700;letter-spacing:.05em;font-size:1.02rem}
 .festwarn{border:2px solid #ff8a8a;background:rgba(255,110,110,.14);border-radius:10px;padding:12px 14px;color:var(--ink);line-height:1.5;font-size:.95rem}
-.festwarn[hidden]{display:none}.festwarn b{display:block;color:#ff9e9e;font-weight:700;letter-spacing:.05em;font-size:1.02rem}
+.festwarn[hidden]{display:none}.soldout{display:block}.nopay{border-left:3px solid var(--gold);background:rgba(217,173,85,.1);padding:12px 14px;border-radius:0 10px 10px 0;margin-bottom:16px;line-height:1.5}.bkno{color:var(--gold-hi)!important;font-weight:700;font-size:1.1rem}.send-row .err{color:#ff9e9e;flex-basis:100%}.send-row .btn:disabled{opacity:.45;cursor:not-allowed}.festwarn b{display:block;color:#ff9e9e;font-weight:700;letter-spacing:.05em;font-size:1.02rem}
 .cpol-card.no{border-color:rgba(255,138,138,.45);border-left:3px solid #ff8a8a;background:rgba(255,120,120,.08)}.cpol-card.no b{color:#ff9e9e}.cpol-card.no .cpol-when{color:#ffb3b3}.rfok{color:#8fe0a8!important;font-weight:700}.nref{color:#ff9e9e}
 .cpol-list{margin:0;display:grid;gap:14px}.cpol-list div{display:grid;grid-template-columns:170px minmax(0,1fr);gap:16px;border-top:1px solid var(--line);padding-top:14px}
 @media (max-width:640px){.cpol-list div{grid-template-columns:1fr;gap:4px}}
