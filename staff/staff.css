@@ -991,3 +991,8 @@ button,a,[role=button],.btn,.idc-slot{touch-action:manipulation;-webkit-user-sel
 .pk{display:inline-block;margin:8px 0 0;padding:4px 12px;border-radius:999px;border:1px solid currentColor;font-size:.82rem;font-weight:600}.pk-full{color:#7fd6a2}.pk-half{color:var(--gold)}.pk-part{color:var(--red)}
 .disc-in{display:grid;gap:6px;margin-top:8px}.disc-in[hidden]{display:none}.same{display:grid;gap:10px}.same>b{display:block}.same-c{display:grid;gap:2px;border:1px solid var(--line);border-radius:12px;padding:12px;background:rgba(0,0,0,.18)}.same-c>b{display:inline}.same-c .st-pill{justify-self:start}
 #same .btn,.same .btn{width:100%}
+/* header on phones (owner, 26 Dec 2026): Log out always in reach, and the row can be swiped left and right; same on Android and iPhone */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.bar{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}.bar::-webkit-scrollbar{display:none}
+.bar>*,.bar .who>*{flex:none}.bar .iconbtn{white-space:nowrap}.bar .chip-me{max-width:42vw}.bar .chip-me b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+@media(max-width:480px){.bar .brand-row>span{display:none}.bar .brand-logo{height:32px}.bar{gap:10px}.bar .who{gap:6px}.bar .iconbtn{padding-inline:11px}}

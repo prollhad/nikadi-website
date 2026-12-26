@@ -386,7 +386,7 @@
       '<button type="button" class="side-wa" id="side-wa" hidden></button><nav id="side-nav"></nav><div class="side-me"><div class="chip-me"><b>' + esc(S.me.name) + '</b>' + roleChip() + '</div><button class="iconbtn" id="help2" type="button">Help</button><button class="iconbtn" id="out2" type="button">Log out</button></div></aside>' +
       '<div class="shell">' + (demo ? '<div class="demo-flag">Demo mode · sample data on this device only</div>' : '') + (typeof NIKADI_TEST_DB !== 'undefined' && NIKADI_TEST_DB ? '<div class="demo-flag test-db">Test copy on the new fast server · changes here are NOT real · open with ?api=old to go back</div>' : '') +
       '<header class="bar pad"><a class="brand brand-row" href="./"><img class="brand-logo" src="../img/brand/lockup-light.png" alt="Nikadi Guest House"><span>Staff</span></a><div class="who"><div class="chip-me"><b>' + esc(S.me.name) + '</b>' + roleChip() + '</div>' +
-      '<button class="iconbtn" id="help1" type="button">Help</button><button class="iconbtn" id="out" type="button">Log out</button></div></header>' +
+      '<button class="iconbtn" id="out" type="button">Log out</button><button class="iconbtn" id="help1" type="button">Help</button></div></header>' +
       '<main class="pad view" id="view"><div class="loading">Loading…</div></main>' +
       '<nav class="tabs" id="tabs" role="tablist"></nav></div></div>';
     $('#out').onclick = $('#out2').onclick = function () { logout(false); };
@@ -540,6 +540,22 @@
   /* open the guest's own chat after some work is done: the window is opened with the tap (phones block it later) and sent to the chat at the end */
   function waWin() { return !onPhone() && waVia() === 'app' ? null : window.open('', '_blank'); }
   function waChat(win, phone, text) { var u = phone ? waHref(phone, text) : 'https://wa.me/?text=' + encodeURIComponent(text); if (win && !win.closed) win.location.href = u; else if (onPhone()) location.href = u; else waOpen(u); }
+  /* Second step after the message: the PDF itself. WhatsApp lets no website put a file into a chosen chat, but after the message is sent this guest is the
+     first chat in the list. The PDF must be ready before the tap (phones refuse to share later). ready() = the PDF or null, make() = promise that makes it. */
+  function pdfStep(btn, ready, make, note, who) {
+    var r = ready();
+    function give(r) {
+      if (!onPhone()) { NikadiBillPdf.download(r); note('The PDF is downloaded. Drag it into ' + who + '’s chat in WhatsApp, or attach it with 📎.'); return; }
+      NikadiBillPdf.share(r).then(function (ok) {
+        if (ok === true) note('PDF sent to WhatsApp.');
+        else if (ok === false) { NikadiBillPdf.download(r); note('This phone cannot share the file directly, so it is downloaded. Attach it in ' + who + '’s chat with 📎.'); }
+      });
+    }
+    if (r) return give(r);
+    busy(btn, true); note('Making the PDF…');
+    make().then(function () { busy(btn, false); if (onPhone()) note('The PDF is ready. Tap “' + btn.textContent.trim() + '” again.'); else give(ready()); }, function (e) { busy(btn, false); note(''); toast(errText(e)); });
+  }
+  function pdfNext(what) { return ' Then send the PDF (' + what + '): this guest is first in the WhatsApp list.'; }
   function waOpen(url) { if (!onPhone() && waVia() === 'app') location.href = waApp(url); else window.open(url, '_blank', 'noopener'); }
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('a[href^="https://wa.me/"]');
@@ -2674,13 +2690,10 @@
        "send to…", which is no use for a new number, so the PDF goes as a link; the file has its own button. */
     var lab = wa.textContent; wa.textContent = 'Getting the message ready…';
     job.then(function () { wa.textContent = lab; }, function () { wa.textContent = lab; });
-    wa.onclick = function (e) { if (!C) { e.preventDefault(); note('One moment: the message is being prepared.'); return; } note('WhatsApp opens ' + nkPhoneShow(b.phone) + ' with the message ready. The guest does not have to write first: just tap send.'); };
+    wa.onclick = function (e) { if (!C) { e.preventDefault(); note('One moment: the message is being prepared.'); return; } note('WhatsApp opens ' + nkPhoneShow(b.phone) + ' with the message ready: tap send.' + pdfNext('booking confirmation' + (b.advancePaid > 0 ? ' with the ' + (b.paidKind === 'full' ? 'payment' : 'advance') + ' receipt' : ''))); };
     if (!b.phone) wa.onclick = function (e) { e.preventDefault(); note('No phone number on this booking. Add it with “Edit dates or rooms”.'); };
     var pf = $('#k-cfile', body);
-    if (pf) { pf.hidden = !phone; pf.onclick = function () {
-      busy(pf, true);
-      (pdf ? Promise.resolve() : job.then(mkPdf)).then(function () { busy(pf, false); return NikadiBillPdf.share(pdf, waText(b, C.url)); }).then(function (ok) { if (ok === false) NikadiBillPdf.download(pdf); }, function (e2) { busy(pf, false); toast(errText(e2)); });
-    }; }
+    if (pf) { job.then(mkPdf).catch(function () {}); pf.onclick = function () { pdfStep(pf, function () { return pdf; }, function () { return job.then(mkPdf); }, note, b.guest); }; }
   }
   function drawBooking(body, b) {
     var t = S.st.today, open = b.status === 'Pending' || b.status === 'Confirmed';
@@ -2709,8 +2722,8 @@
       (b.confirmedBy ? '<p class="small">Confirmed by ' + esc(b.confirmedBy) + ' · ' + esc(tShort(b.confirmedAt)) + '. Created ' + esc(tShort(b.created)) + ' by ' + esc(b.createdBy) + '.</p>' : '<p class="small">Created ' + esc(tShort(b.created)) + ' by ' + esc(b.createdBy) + '.</p>');
     if (b.status === 'Pending') h += '<div class="btns"><button class="btn btn-gold wide big-cta" id="k-conf" type="button">' + (b.comp ? 'Reserve rooms: confirm' : 'Money received: confirm') + '</button>' + (!b.comp && b.phone ? '<button class="btn btn-line" id="k-wadv" type="button">WhatsApp: ask for the advance</button>' : '') + (b.comp || !mgr() ? '' : '<button class="btn btn-quiet" id="k-disc" type="button">' + (b.discount ? 'Change discount' : 'Give discount') + '</button>') + '<button class="btn btn-quiet" id="k-edit" type="button">Edit</button><button class="btn btn-danger" id="k-cancel" type="button">Cancel booking</button></div>';
     if (b.status === 'Confirmed') {
-      h += '<div class="btns">' + (b.checkin <= t ? '<button class="btn btn-gold wide big-cta" id="k-in" type="button">Guest arrived: check in</button>' : '') +
-        '<a class="btn btn-line" style="text-align:center" id="k-wa" target="_blank" rel="noopener" href="' + (b.phone ? 'https://wa.me/' + esc(nkPhoneTel(b.phone).slice(1)) + '?text=' + encodeURIComponent(waText(b)) : '#') + '">Send WhatsApp confirmation</a>' + (conf ? '<button class="btn btn-line" id="k-cview" type="button">View / print confirmation</button><button class="btn btn-quiet" id="k-cfile" type="button" hidden>Share the PDF file (choose the chat)</button>' : '') + (conf ? '<p class="small wide" id="k-cmsg" hidden></p>' : '') +
+      h += '<div class="btns">' + (b.checkin <= t ? '<button class="btn btn-gold wide big-cta" id="k-in" type="button">Guest arrived: check in</button>' : '') + (conf ? '<p class="small wide" id="k-cmsg" style="order:0" hidden></p>' : '') +
+        '<a class="btn btn-line" style="text-align:center" id="k-wa" target="_blank" rel="noopener" href="' + (b.phone ? 'https://wa.me/' + esc(nkPhoneTel(b.phone).slice(1)) + '?text=' + encodeURIComponent(waText(b)) : '#') + '">' + 'Send WhatsApp confirmation' + '</a>' + (conf ? '<button class="btn btn-line" id="k-cfile" type="button">' + 'Send confirmation PDF' + '</button>' : '') + (conf ? '<button class="btn btn-line" id="k-cview" type="button">View / print confirmation</button>' : '') + '' +
         (b.comp ? '' : '<button class="btn btn-quiet" id="k-pay" type="button">Add payment</button>' + (mgr() ? '<button class="btn btn-quiet" id="k-disc" type="button">' + (b.discount ? 'Change discount' : 'Give discount') + '</button>' : '')) + '<button class="btn btn-quiet" id="k-edit" type="button">Edit dates or rooms</button>' +
         (b.advancePaid - b.refunded > 0 ? '<button class="btn btn-quiet" id="k-ref" type="button">Refund part of advance</button>' : '') +
         '<button class="btn btn-danger" id="k-cancel" type="button">Cancel booking</button>' + (b.checkin <= t ? '<button class="btn btn-danger" id="k-ns" type="button">Guest did not come</button>' : '') + '</div>';
@@ -2719,13 +2732,13 @@
     if (b.status === 'Cancelled') {
       var ckept = Math.max(0, b.advancePaid - b.refunded);
       if (b.stmt) h += '<div class="bstat ' + (ckept > 0 ? 'k-bad' : 'k-ok') + '"><span><b>Cancellation invoice ready.</b> ' + (b.refunded > 0 ? inr(b.refunded) + ' refunded to the guest. ' : '') + (ckept > 0 && b.closeKind === 'house' ? '<b>' + inr(ckept) + ' is still to be refunded</b>, because we cancelled. Tap “Refund money” when it is sent. ' : ckept > 0 ? inr(ckept) + ' of the advance is kept (cancellation policy' + (b.festNoRefund ? ', festival months: non-refundable advance' : '') + '). ' : 'Nothing is kept. ') + 'A refund given later is added to it automatically.</span></div>';
-      h += '<div class="btns">' + (b.phone ? '<button class="btn btn-' + (b.stmt ? 'gold' : 'line') + '" id="k-wcan" type="button">WhatsApp: cancellation message' + (b.stmt ? ' + invoice' : '') + '</button>' : '') + (b.stmt ? '<button class="btn btn-line" id="k-nspdf" type="button">View the cancellation invoice</button>' : '') + '</div>';
+      h += '<div class="btns">' + (b.phone ? '<button class="btn btn-' + (b.stmt ? 'gold' : 'line') + '" id="k-wcan" type="button">Send cancellation message</button>' : '') + (b.stmt ? '<button class="btn btn-line" id="k-nspdf" type="button">View cancellation invoice</button><button class="btn btn-line" id="k-cxpdf" type="button">Send cancellation PDF</button><p class="small wide" id="k-cxmsg" hidden></p>' : '') + '</div>';
     }
     if (b.status === 'No-show') {
       var kept = Math.max(0, b.advancePaid - b.refunded);
       h += '<div class="bstat k-bad"><span><b>Guest did not come.</b> ' + (kept > 0 ? 'The advance of ' + inr(kept) + ' is with us and is not refundable (cancellation policy). ' : 'No advance is held. ') + 'The balance of ' + inr(Math.max(0, b.total - b.advancePaid)) + ' is no longer due.</span></div>' +
-        '<div class="btns">' + (b.phone ? '<button class="btn btn-gold" id="k-wns" type="button">WhatsApp: no-show message + invoice</button>' : '') + '<button class="btn btn-line" id="k-nspdf" type="button">View the cancellation invoice</button></div>' +
-        '<p class="small">The WhatsApp message carries a link to the cancellation invoice and advance receipt, so nothing has to be downloaded: the guest taps the link to see it or save it as a PDF.</p>';
+        '<div class="btns">' + (b.phone ? '<button class="btn btn-gold" id="k-wns" type="button">Send no-show message</button>' : '') + '<button class="btn btn-line" id="k-nspdf" type="button">View cancellation invoice</button><button class="btn btn-line" id="k-cxpdf" type="button">Send cancellation PDF</button><p class="small wide" id="k-cxmsg" hidden></p></div>' +
+        '';
     }
     if ((b.status === 'Cancelled' || b.status === 'No-show') && b.advancePaid - b.refunded > 0) h += '<div class="btns"><button class="btn btn-quiet" id="k-ref" type="button">Refund money (' + inr(b.advancePaid - b.refunded) + (b.closeKind === 'house' ? ' to refund' : ' kept') + ')</button></div>';
     if ((b.status === 'Cancelled' || b.status === 'No-show') && mgr() && S.st.cancelEdit) h += '<div class="btns"><button class="btn btn-line" id="k-cedit" type="button">Change the cancellation</button>' + (b.canReopen ? '<button class="btn btn-line" id="k-reopen" type="button">Reverse the cancellation</button>' : '') + '</div>' +
@@ -2753,6 +2766,16 @@
     function nsLink(x, then) { if (b.stmtUrl) return then(b.stmtUrl); busy(x, true); api('deskNoShowLink', { id: b.id }).then(function (r) { busy(x, false); b.stmtUrl = r.url; WK.data = null; then(r.url); }, function (e) { busy(x, false); toast(errText(e)); }); }
     if (q('#k-wns')) q('#k-wns').onclick = function () { nsLink(this, function () { WK.open = b.id; openWaSend('enq'); }); };
     if (q('#k-nspdf')) q('#k-nspdf').onclick = function () { var w = window.open('', '_blank'); nsLink(this, function (u) { if (w) w.location = u; else location.href = u; }); };
+    if (q('#k-cxpdf')) { // the cancellation invoice as a PDF file, after the message
+      var cxPdf = null, cxNote = function (t) { var n = q('#k-cxmsg'); if (n) { n.textContent = t || ''; n.hidden = !t; } };
+      q('#k-cxpdf').onclick = function () {
+        pdfStep(this, function () { return cxPdf; }, function () {
+          return api('deskNoShowLink', { id: b.id }).then(function (r) { b.stmtUrl = r.url; return api('deskStatementView', { id: String(r.url).split('s=')[1] }); }).then(function (r) {
+            var d = r.statement; return NikadiBillPdf.make(d, { base: '', title: 'Cancellation invoice', name: 'Nikadi-Cancellation-invoice-' + d.no + '.pdf', html: function (o) { return NikadiBill.noShowHTML(d, o); } });
+          }).then(function (p) { cxPdf = p; });
+        }, cxNote, b.guest);
+      };
+    }
     if (open && mgr() && !b.comp) q('#k-adv').onclick = function () { openAdvance(b, body); };
     if (q('#k-edit')) q('#k-edit').onclick = function () { openBookingForm(b, body); };
     if (q('#k-cancel')) q('#k-cancel').onclick = function () { openCancel(b, body); };
@@ -3515,7 +3538,7 @@
         '<p class="ok-note" id="bmsg"' + (msg ? '' : ' hidden') + '>' + esc(msg || '') + '</p>' +
         '<p class="small">Message starts: “Dear ' + esc(NikadiBill.greetName(d.guest)) + ',”' + (b.edited ? ' · Last changed ' + esc(b.edited) : '') + '</p>' +
         (A ? '<button class="btn btn-line edit-cta" type="button" id="bedit">✎ Edit this bill: rate, nights, items, payments</button>' : '') +
-        '<div class="btn-col"><button class="btn btn-gold" type="button" id="bw">' + ICON_SHARE + ' Send bill on WhatsApp</button>' +
+        '<div class="btn-col"><button class="btn btn-gold" type="button" id="bw">' + ICON_SHARE + ' Send bill on WhatsApp</button><button class="btn btn-gold" type="button" id="bwp">' + ICON_SHARE + ' Send bill PDF</button>' +
         '<div class="btn-row"><button class="btn btn-line" type="button" id="bd">' + ICON_DL + ' Download PDF</button><button class="btn btn-line" type="button" id="bp">🖨 Print bill</button></div>' +
         '<button class="btn btn-quiet" type="button" id="bv">View bill online</button></div>' +
         (A ? '<div class="sec-h"><h2>Email</h2></div><div class="btn-row">' +
@@ -3549,6 +3572,7 @@
         var x = this; busy(x, true);
         makePdf(b).then(function (r) { busy(x, false); NikadiBillPdf.download(r); }, function (e) { busy(x, false); toast(errText(e)); });
       };
+      $('#bwp', body).onclick = function () { pdfStep(this, function () { return pdf; }, function () { return makePdf(b); }, note, b.guest || 'the guest'); };
       $('#bw', body).onclick = function () {
         if (!ph) { toast('No phone number for this guest'); return; }
         var x = this, text = NikadiBill.billWhatsApp(billData(b), { link: true }); var win = waWin();
@@ -3569,7 +3593,7 @@
           // fallback: share from this phone (the message carries the online bill link too)
           try { if (navigator.clipboard) navigator.clipboard.writeText(text).catch(function () {}); } catch (e2) {}
           var pre = why === 'wa_template_pending' ? 'The guest has not written to us in the last 24 hours and the WhatsApp bill message is still waiting for Meta approval, so it could not go automatically. ' : '';
-          waChat(win, ph, text); win = null; note(pre + 'WhatsApp is open at ' + nkPhoneShow(ph) + ' with the message and a link to the bill. The guest does not have to write first: just tap send.');
+          waChat(win, ph, text); win = null; note(pre + 'WhatsApp is open at ' + nkPhoneShow(ph) + ' with the message ready: tap send.' + pdfNext('the bill'));
         });
       };
       function sched(what, x) {
@@ -3690,7 +3714,7 @@
         (D.payments.length > 1 ? field('Make the receipt for', '<select class="input" id="r-which">' + D.payments.map(function (p, i) { return '<option value="' + i + '"' + (i === sel ? ' selected' : '') + '>Payment ' + (i + 1) + ' · ' + inr(Number(p.amount) || 0) + (p.date ? ' · ' + dShort(p.date) : '') + '</option>'; }).join('') + '</select>') : '') +
         '<p class="err" id="r-err" role="alert"></p>' +
         '<button class="btn btn-gold" type="button" id="r-save">' + (D.id ? 'Save changes' : 'Save receipt') + '</button>' +
-        (D.id ? '<div class="btns"><button class="btn btn-line" id="r-view" type="button">View</button><button class="btn btn-line" id="r-pdf" type="button">PDF</button><button class="btn btn-line" id="r-wa" type="button">WhatsApp</button><button class="btn btn-quiet" id="r-print" type="button">Print</button></div><p class="small" id="r-msg" hidden></p>' : '') +
+        (D.id ? '<div class="btns"><button class="btn btn-line" id="r-view" type="button">View</button><button class="btn btn-line" id="r-pdf" type="button">PDF</button><button class="btn btn-line" id="r-wa" type="button">Send receipt on WhatsApp</button><button class="btn btn-line" id="r-wap" type="button">Send receipt PDF</button><button class="btn btn-quiet" id="r-print" type="button">Print</button></div><p class="small" id="r-msg" hidden></p>' : '') +
         '</div>';
       drawPays();
       $('#r-name', body).oninput = function () { D.guest.name = this.value; };
@@ -3702,7 +3726,7 @@
       var addp = $('#r-addpay', body); if (addp) addp.onclick = function () { D.payments.push({ date: S.st ? S.st.today : '', method: 'Cash', ref: '', amount: '', note: '' }); sel = D.payments.length - 1; draw(); };
       if (D.linked) { wireSegs(body); var rps = $('#rp-save', body); if (rps) rps.onclick = function () { addLinkedPay(this); }; }
       $('#r-save', body).onclick = function () { save(this); };
-      if (D.id) { $('#r-view', body).onclick = function () { out('view', this); }; $('#r-pdf', body).onclick = function () { out('pdf', this); }; $('#r-wa', body).onclick = function () { out('wa', this); }; $('#r-print', body).onclick = function () { out('print', this); }; }
+      if (D.id) { $('#r-view', body).onclick = function () { out('view', this); }; $('#r-pdf', body).onclick = function () { out('pdf', this); }; $('#r-wa', body).onclick = function () { out('wa', this); }; $('#r-wap', body).onclick = function () { var x = this; if (!rPdf) return out('wapdf', x); pdfStep(x, function () { return rPdf; }, null, note, D.guest.name || 'the guest'); }; body.addEventListener('input', function () { rPdf = null; }); body.addEventListener('click', function (e) { if (!e.target.closest('#r-wap,#r-wa')) rPdf = null; }); $('#r-print', body).onclick = function () { out('print', this); }; }
     }
     function note(t) { var n = $('#r-msg', body); if (n) { n.textContent = t || ''; n.hidden = !t; } }
     function validate() {
@@ -3719,6 +3743,7 @@
       api('deskReceiptSave', payload()).then(function (r) { busy(btn, false); fill(r.receipt); RCPT.list = null; toast('Receipt saved'); draw(); if (then) then(); },
         function (e) { busy(btn, false); $('#r-err', body).textContent = errText(e); });
     }
+    var rPdf = null;
     function out(what, btn) {
       if (!validate()) return;
       busy(btn, true); note('');
@@ -3729,9 +3754,12 @@
         if (what === 'view') { if (demo) { var w = window.open('', '_blank'); if (w) { w.document.open(); w.document.write(NikadiBill.receiptHTML(d, { toolbar: true, logo: '../img/brand/logo.png' })); w.document.close(); } } else { var w2 = window.open(D.url + '&n=' + sel, '_blank', 'noopener'); if (!w2) toast('Allow pop-ups to view the receipt'); } return; }
         if (what === 'print') { if (demo) { var wp = window.open('', '_blank'); if (wp) { wp.document.open(); wp.document.write(NikadiBill.receiptHTML(d, { logo: '../img/brand/logo.png' })); wp.document.close(); setTimeout(function () { try { wp.focus(); wp.print(); } catch (e) {} }, 700); } } else { var wp2 = window.open(D.url + '&n=' + sel + '&print=1', '_blank'); if (!wp2) toast('Allow pop-ups to print'); } return; }
         if (what === 'pdf') { var x = btn; busy(x, true); NikadiBillPdf.make(d, { base: '', title: 'Payment receipt', name: 'Nikadi-Payment-receipt-' + String(d.no).replace(/[^A-Za-z0-9-]+/g, '-') + '.pdf', html: function (o) { return NikadiBill.receiptHTML(d, o); } }).then(function (rr) { busy(x, false); NikadiBillPdf.download(rr); }, function (e) { busy(x, false); toast(errText(e)); }); return; }
+        function rMake() { return NikadiBillPdf.make(d, { base: '', title: 'Payment receipt', name: 'Nikadi-Payment-receipt-' + String(d.no).replace(/[^A-Za-z0-9-]+/g, '-') + '.pdf', html: function (o) { return NikadiBill.receiptHTML(d, o); } }).then(function (rr) { rPdf = rr; }); }
+        if (what === 'wapdf') { var x3 = $('#r-wap', body) || btn; pdfStep(x3, function () { return rPdf; }, rMake, note, D.guest.name || 'the guest'); return; }
         if (what === 'wa') {
+          rMake().catch(function () {});
           waChat(win, D.guest.phone, NikadiBill.receiptWhatsApp(d, { link: true })); win = null;
-          note(D.guest.phone ? 'WhatsApp is open at ' + nkPhoneShow(D.guest.phone) + ' with the receipt. The guest does not have to write first: just tap send.' : 'No phone number on this receipt: choose the chat in WhatsApp.');
+          note(D.guest.phone ? 'WhatsApp is open at ' + nkPhoneShow(D.guest.phone) + ' with the message ready: tap send.' + pdfNext('payment receipt') : 'No phone number on this receipt: choose the chat in WhatsApp.');
           return;
         }
       }, function (e) { if (win) win.close(); busy(btn, false); $('#r-err', body).textContent = errText(e); });
