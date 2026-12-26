@@ -950,11 +950,11 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
   ok((await call('deskBookingRefund', { token: ow, id: rf, amount: '2500', method: 'UPI', ref: 'R2', reason: 'refund' })).ok && (await call('deskPayInfo', { b: rf })).state === 'closed', 'refunded');
   console.log('holds, guest cancellation, refused and refunded: true');
 
-  /* 50% or the whole amount: shown to the desk; the published policy keeps only the 50% advance */
+  /* 50% or the whole amount: shown to the desk; the same no-refund rule for both */
   const ff = (await call('deskBookingRequest', { guest: 'Full Payer', phone: '9800077050', guests: 1, roomsNeeded: 1, roomType: 'Deluxe Double', checkin: '2027-02-10', checkout: '2027-02-11', waOk: true })).id;
   const fi = await call('deskPayInfo', { b: ff }); ok(fi.full > fi.due && fi.full === fi.total, 'two amounts ' + JSON.stringify(fi)); await call('deskPayReport', { b: ff, ref: '121212121212', amount: fi.full });
   ok((await call('deskBooking', { token: ow, id: ff })).booking.said.full === true, 'desk: full payment');
-  const fc = (await call('deskBookingConfirm', { token: ow, id: ff, rooms: [vb], amount: fi.full, method: 'UPI', ref: '121212121212' })).booking; ok(fc.paidKind === 'full' && fc.refundable === fi.full - fi.due, 'full received; festival: only the 50% is kept ' + JSON.stringify([fc.paidKind, fc.refundable]));
+  const fc = (await call('deskBookingConfirm', { token: ow, id: ff, rooms: [vb], amount: fi.full, method: 'UPI', ref: '121212121212' })).booking; ok(fc.paidKind === 'full' && fc.refundable === 0, 'full received; festival: nothing is refunded ' + JSON.stringify([fc.paidKind, fc.refundable]));
   ok((await call('deskPayInfo', { b: ff })).full === 0, 'nothing left');
   console.log('50% or full: true');
 }

@@ -53,7 +53,7 @@
   window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();installEvt=e;var b=document.getElementById('installBox');if(b)b.hidden=false;});
   var standalone=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone;
   var isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
-  var POLICY='To confirm a booking we need an advance of 50% of the total room price. <b style="color:#8fe0a8">FULL REFUND</b> of the advance if you cancel 3 or more days before check-in, for stays from 1 April to 23 December; less than 3 days before check-in, on the day of arrival, or a no-show is <b style="color:#ff9e9e">not refunded</b>. <b style="color:#ff9e9e">Festival months, stays from 24 December to 31 March: NON-REFUNDABLE ADVANCE.</b> Once paid, it is not refunded if you cancel. The advance cannot be moved to another date.';
+  var POLICY='To confirm a booking we need an advance of 50% of the total room price. <b style="color:#8fe0a8">FULL REFUND</b> of the advance if you cancel 3 or more days before check-in, for stays from 1 April to 23 December; less than 3 days before check-in, on the day of arrival, or a no-show is <b style="color:#ff9e9e">not refunded</b>. <b style="color:#ff9e9e">Festival months, stays from 24 December to 31 March: NON-REFUNDABLE ADVANCE.</b> Once paid, it is not refunded if you cancel. <b style="color:#ff9e9e">If you pay in full, the same rules apply to the full amount: when the advance is not refundable, the full payment is not refunded.</b> No payment can be moved to another date.';
 
   function $(id){return document.getElementById(id);}
   function busy(btn,on){if(btn){btn.classList.toggle('busy',on);btn.disabled=on;}}
@@ -292,9 +292,8 @@
   function cancelView(id){
     var b=(S.stays.bookings||[]).filter(function(x){return x.id===id;})[0];if(!b)return;var x=b.more||{},paid=Number(b.advancePaid||0)-Number(b.refunded||0),money=paid>0||x.reported;
     var rule=!money?'<div class="note"><b>Nothing paid yet</b>This booking is cancelled at once and the room is released.</div>'
-      :x.refund>0&&x.refund<paid?'<div class="note"><b>Refund: '+nkInr(x.refund)+'</b>The 50% advance of '+nkInr(paid-x.refund)+' is not refunded for this booking. The rest of your payment is returned.</div>'
       :x.refund>0?'<div class="note"><b>Full refund: '+nkInr(x.refund)+'</b>You are cancelling '+x.days+' days before check-in, so your full advance is returned.</div>'
-      :'<div class="note"><b>No refund for this booking</b>'+(x.fest||/-(01|02|03)-/.test(b.checkin)||b.checkin.slice(5)>='12-24'?'Stays from 24 December to 31 March have a non-refundable advance.':x.reported?'If you cancel 3 or more days before check-in, your full advance is returned once we have checked your payment.':'The advance is refunded only when you cancel 3 or more days before check-in.')+'</div>';
+      :'<div class="note"><b>No refund for this booking</b>'+(x.fest||/-(01|02|03)-/.test(b.checkin)||b.checkin.slice(5)>='12-24'?'For stays from 24 December to 31 March nothing is refunded once paid, whether you paid 50% or in full.':x.reported?'If you cancel 3 or more days before check-in, your full advance is returned once we have checked your payment.':'Your payment, 50% or full, is refunded only when you cancel 3 or more days before check-in.')+'</div>';
     show('<div style="display:grid;gap:6px"><p class="kicker">Booking '+nkEsc(b.id)+'</p><h1 class="title">Cancel this booking?</h1><p class="sub">'+nkEsc(dS(b.checkin))+' to '+nkEsc(dS(b.checkout))+' · '+nkEsc(b.rooms?'Room '+b.rooms:x.type||b.roomType)+(paid>0?' · paid '+nkInr(paid):'')+'</p></div>'+rule+
       '<div class="note"><b>Terms and conditions</b><span class="pol">'+POLICY+'</span></div>'+
       '<form class="panel" id="cxF" novalidate><label class="field"><span>Reason (optional)</span><input class="input" id="cxWhy" maxlength="120"></label>'+

@@ -4142,5 +4142,26 @@
 "Далее выберите: 50% сейчас или вся сумма, через UPI или банковским переводом.",
 "下一步请选择：先付 50% 或一次付清，可用 UPI 或银行转账。",
 "Después elija: pagar el 50% ahora o el total, por UPI o transferencia."
+],
+"If you pay in full, the same rules apply to the full amount: when the advance is not refundable, the full payment is not refunded.": [
+"পুরো টাকা দিলে একই নিয়ম পুরো টাকার জন্য প্রযোজ্য: যখন অগ্রিম ফেরতযোগ্য নয়, তখন পুরো টাকাও ফেরত দেওয়া হয় না।",
+"पूरा भुगतान करने पर यही नियम पूरी राशि पर लागू होते हैं: जब अग्रिम वापस नहीं होता, तब पूरा भुगतान भी वापस नहीं होता।",
+"При полной оплате те же правила действуют для всей суммы: если предоплата не возвращается, вся сумма также не возвращается.",
+"如果一次付清，同样的规则适用于全部金额：当定金不可退时，全部付款也不予退还。",
+"Si paga el total, las mismas reglas se aplican al importe completo: cuando el anticipo no es reembolsable, el pago total tampoco se reembolsa."
+],
+"If you pay in full": [
+"পুরো টাকা দিলে",
+"पूरा भुगतान करने पर",
+"При полной оплате",
+"如果一次付清",
+"Si paga el total"
+],
+"<b>If you pay in full, the same rules apply to the full amount: when the advance is not refundable, the full payment is not refunded.</b>": [
+"<b>পুরো টাকা দিলে একই নিয়ম পুরো টাকার জন্য প্রযোজ্য: যখন অগ্রিম ফেরতযোগ্য নয়, তখন পুরো টাকাও ফেরত দেওয়া হয় না।</b>",
+"<b>पूरा भुगतान करने पर यही नियम पूरी राशि पर लागू होते हैं: जब अग्रिम वापस नहीं होता, तब पूरा भुगतान भी वापस नहीं होता।</b>",
+"<b>При полной оплате те же правила действуют для всей суммы: если предоплата не возвращается, вся сумма также не возвращается.</b>",
+"<b>如果一次付清，同样的规则适用于全部金额：当定金不可退时，全部付款也不予退还。</b>",
+"<b>Si paga el total, las mismas reglas se aplican al importe completo: cuando el anticipo no es reembolsable, el pago total tampoco se reembolsa.</b>"
 ]
 }

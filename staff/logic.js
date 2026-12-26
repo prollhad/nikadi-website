@@ -95,7 +95,7 @@ var DESK_POLICY = {
   festFrom: '2026-11-30',
   text: 'To confirm a booking we need an advance of 50% of the total room price. FESTIVAL MONTHS, stays from 24 December to 31 March: NON-REFUNDABLE ADVANCE. Once the advance is paid it is not refunded if you cancel, ' +
     'because these are our busiest months and we turn other guests away to hold your room. Other dates: cancel 3 or more days before check-in and we refund the full advance; ' +
-    'less than 3 days before, on the day of arrival, or a no-show is not refunded. The advance cannot be moved to another date.'
+    'less than 3 days before, on the day of arrival, or a no-show is not refunded. If you pay in full, the same rules apply to the full amount: when the advance is not refundable, the full payment is not refunded. No payment can be moved to another date.'
 };
 /* Is this night in the festival months (24 December to 31 March)? With a check-out date: does any night of the stay fall in them? */
 function deskFestDate(ymd, cout) {
@@ -108,11 +108,11 @@ function deskFestDate(ymd, cout) {
 }
 /* Both rules in two lines, for messages sent before we know the dates */
 var DESK_CANCEL_BOTH = 'Cancellation: for stays from 24 December to 31 March (festival months) the advance is *NON-REFUNDABLE*: once paid, it is not refunded if you cancel.\n' +
-  'For other dates you get a *full refund* if you cancel 3 or more days before check-in; after that the advance is not refundable.';
+  'For other dates you get a *full refund* if you cancel 3 or more days before check-in; after that the advance is not refundable.\nIf you pay in full, the same applies to the *full amount*.';
 /* The one cancellation line to tell a guest for their dates */
 function deskCancelLine(ymd, cout) {
-  return deskFestDate(ymd, cout) ? 'Cancellation: *NON-REFUNDABLE ADVANCE.* Your dates are in our festival months (24 December to 31 March), so the advance is not refunded if you cancel and cannot be moved to another date.'
-    : 'Cancellation: 3 or more days before check-in, full refund of the advance; after that the advance is not refundable.';
+  return deskFestDate(ymd, cout) ? 'Cancellation: *NON-REFUNDABLE ADVANCE.* Your dates are in our festival months (24 December to 31 March), so the advance is not refunded if you cancel and cannot be moved to another date. If you pay in full, the *full amount is non-refundable*.'
+    : 'Cancellation: 3 or more days before check-in, full refund; after that nothing is refunded, also if you paid in full.';
 }
 
 var DESK_SCHEMA = {
@@ -313,12 +313,12 @@ function deskCore(db, hooks) {
   function festNoRefund(b) { return deskFestDate(b.checkin, b.checkout) && String(b.confirmedAt || stamp()).slice(0, 10) >= DESK_POLICY.festFrom; }
   /* what the policy gives back if this booking is cancelled today */
   function askDays(b) { return b.cancelAsk ? Math.round(dayNum(b.checkin) - dayNum(String(b.cancelAsk).slice(0, 10))) : daysBefore(b); } // the guest asked to cancel in the app: the policy counts from that day
-  /* The published policy is about the 50% advance. A guest who chose to pay in full online gets the other half back even when the advance itself is not refunded. */
+  /* Paid in full = the same rule for the whole amount (owner, 26 Dec 2026: "we keep full money, no refund") */
   function policyRefundOf(b) {
     if (b.status !== 'Confirmed') return 0;
     var held = Number(b.advancePaid || 0) - Number(b.refunded || 0);
     if (!festNoRefund(b) && askDays(b) >= DESK_POLICY.freeCancelDays) return held;
-    return b.payFull === 'Yes' ? Math.max(0, held - Number(b.advanceDue || 0)) : 0;
+    return 0;
   }
   /* 'full' = the whole room price is received, 'half' = the 50% advance, 'part' = less than that */
   function paidKind(b) { var h = heldOf(b), t = Number(b.total || 0); return b.comp || !(h > 0) || !(t > 0) ? '' : h >= t - 1 ? 'full' : h >= Math.floor(t / 2) ? 'half' : 'part'; }
