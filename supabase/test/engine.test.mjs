@@ -926,4 +926,35 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
   const vq = (await call('deskBooking', { token: ow, id: rq.id })).booking; ok(vq.status === 'Pending' && vq.said && vq.advanceDue === 2500, 'enquiry payer is now in the staff app');
   ok((await call('deskPayInfo', { b: 'BNOPE' })).error === 'no_booking', 'unknown');
   console.log('payment links: sold out blocked, pay only when free, reported payments shown: true');
+
+  /* hold times, guest cancels from the member app, refusing a guest who has paid */
+  const hold = async (n, ph) => (await call('deskBookingRequest', { guest: 'Hold ' + n, phone: ph, guests: 1, roomsNeeded: 1, roomType: 'Deluxe Double', checkin: D(n), checkout: D(n + 1), waOk: true }));
+  const h1 = await hold(1, '9800077031'), h5 = await hold(5, '9800077032'), h60 = await hold(330, '9800077033');
+  ok((!h1.ok || h1.hold === 60) && (!h5.ok || h5.hold === 120) && h60.hold === 240, 'hold times ' + JSON.stringify([h1, h5, h60]));
+  const jn = await call('join', { name: 'Own Booking', phone: '9800077033', email: 'o@example.com', password: 'secret1', city: 'K' }); ok(jn.token && jn.stays.bookings[0].id === h60.id && jn.stays.bookings[0].more, 'guest sees the booking ' + JSON.stringify(jn).slice(0, 300));
+  ok((await call('deskGuestCancel', { phone: '9800077033', id: h60.id, agree: true, _internal: true })).error === 'unknown_action', 'not from outside');
+  ok((await call('bookingCancel', { token: jn.token, id: b3, agree: true })).error === 'no_booking', 'only own bookings'); ok((await call('bookingCancel', { token: jn.token, id: h60.id })).error === 'agree_required', 'terms');
+  ok((await call('bookingCancel', { token: jn.token, id: h60.id, agree: true })).state === 'cancelled', 'unpaid: cancelled at once');
+  const g2 = (await call('deskBookingRequest', { guest: 'Paid Guest', phone: '9800077033', guests: 1, roomsNeeded: 1, roomType: 'Deluxe Double', checkin: '2027-08-10', checkout: '2027-08-11', waOk: true })).id;
+  await call('deskPayReport', { b: g2, ref: '888877776666', amount: 2000 }); const vb = (await call('deskState', { token: ow })).rooms.find(x => /double/i.test(x.type)).room;
+  ok((await call('deskBookingConfirm', { token: ow, id: g2, rooms: [vb], amount: 2000, method: 'UPI', ref: '888877776666' })).ok, 'conf g2');
+  const ask = await call('bookingCancel', { token: jn.token, id: g2, agree: true, reason: 'plans' }); ok(ask.state === 'asked' && ask.stays.bookings.find(x => x.id === g2).more.refund === 2000, 'paid: a request, refund by policy');
+  const vg = (await call('deskBooking', { token: ow, id: g2 })).booking; ok(vg.status === 'Confirmed' && vg.cancelAsk && vg.refundable === 2000 && (await call('deskState', { token: ow })).online[0].cancel, 'desk sees the request first');
+  ok((await call('bookingCancel', { token: jn.token, id: g2, undo: true })).state === 'kept', 'keep'); await call('bookingCancel', { token: jn.token, id: g2, agree: true });
+  ok((await call('deskBookingCancel', { token: ow, id: g2, kind: 'guest', refund: '2000', method: 'UPI', ref: 'R1' })).booking.refunded === 2000, 'refund as per policy');
+  const rf = (await call('deskBookingRequest', { guest: 'Refused Guest', phone: '9800077040', guests: 1, roomsNeeded: 1, roomType: 'Deluxe Double', checkin: D(335), checkout: D(336), waOk: true })).id;
+  await call('deskPayReport', { b: rf, ref: '555544443333', amount: 2500 });
+  const rx = await call('deskBookingCancel', { token: ow, id: rf, kind: 'house', paidIn: true, reason: 'room problem' }); ok(rx.ok && rx.booking.status === 'Cancelled' && rx.booking.advancePaid === 2500 && rx.booking.refunded === 0 && rx.booking.stmt, 'refused, money owed ' + JSON.stringify(rx).slice(0, 300));
+  const pr = await call('deskPayInfo', { b: rf }); ok(pr.state === 'refund' && pr.paid === 2500 && !pr.upi, 'refund page');
+  const kw = (await call('deskWaKit', { token: ow })); ok(JSON.stringify(kw).includes('UPI QR code'), 'message asks for the UPI QR');
+  ok((await call('deskBookingRefund', { token: ow, id: rf, amount: '2500', method: 'UPI', ref: 'R2', reason: 'refund' })).ok && (await call('deskPayInfo', { b: rf })).state === 'closed', 'refunded');
+  console.log('holds, guest cancellation, refused and refunded: true');
+
+  /* 50% or the whole amount: shown to the desk; the published policy keeps only the 50% advance */
+  const ff = (await call('deskBookingRequest', { guest: 'Full Payer', phone: '9800077050', guests: 1, roomsNeeded: 1, roomType: 'Deluxe Double', checkin: '2027-02-10', checkout: '2027-02-11', waOk: true })).id;
+  const fi = await call('deskPayInfo', { b: ff }); ok(fi.full > fi.due && fi.full === fi.total, 'two amounts ' + JSON.stringify(fi)); await call('deskPayReport', { b: ff, ref: '121212121212', amount: fi.full });
+  ok((await call('deskBooking', { token: ow, id: ff })).booking.said.full === true, 'desk: full payment');
+  const fc = (await call('deskBookingConfirm', { token: ow, id: ff, rooms: [vb], amount: fi.full, method: 'UPI', ref: '121212121212' })).booking; ok(fc.paidKind === 'full' && fc.refundable === fi.full - fi.due, 'full received; festival: only the 50% is kept ' + JSON.stringify([fc.paidKind, fc.refundable]));
+  ok((await call('deskPayInfo', { b: ff })).full === 0, 'nothing left');
+  console.log('50% or full: true');
 }

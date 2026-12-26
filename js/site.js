@@ -757,12 +757,12 @@ try{
           roomType:(f.querySelector('[data-role=mixsum]')||{}).value||g('a_room'),checkin:g('a_ci'),checkout:g('a_co'),waOk:!!(document.getElementById('a_wa')||{}).checked,notes:[g('a_city'),g('a_cit')?'Arrival '+g('a_cit'):'',extras,g('a_req')].filter(Boolean).join(' · ')};
         /* the request is saved with our front desk first; only then does the guest see "Request received" */
         var bt=f.querySelector('button[type=submit]'),lab=bt.textContent,er=f.querySelector('[data-role=senderr]'),no=done.querySelector('[data-role=bkno]');
-        var finish=function(id){bt.disabled=false;bt.textContent=lab;no.hidden=!id;no.textContent=id?nkT('Your booking ID: {0}').replace('{0}',id):'';if(id){text+='\n\nBooking ID: '+id;done.querySelector('[data-role=paynow]').href='/pay/?b='+id;ta.value=text;again.href='https://wa.me/'+WA_NO+'?text='+encodeURIComponent(text);}
+        var finish=function(id,hold){if(hold)done.querySelector('[data-role=holdtxt]').textContent=nkT('Pay 50% now, or pay in full for a hassle-free check-in. Please pay by {0} (India time): after that the room may go to another guest.').replace('{0}',new Date(Date.now()+hold*6e4).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',timeZone:'Asia/Kolkata'}));bt.disabled=false;bt.textContent=lab;no.hidden=!id;no.textContent=id?nkT('Your booking ID: {0}').replace('{0}',id):'';if(id){text+='\n\nBooking ID: '+id;done.querySelector('[data-role=paynow]').href='/pay/?b='+id;ta.value=text;again.href='https://wa.me/'+WA_NO+'?text='+encodeURIComponent(text);}
           f.hidden=true;done.hidden=false;var sh=f.closest('.sheet');if(sh)sh.scrollTop=0;};
         er.hidden=true;bt.disabled=true;bt.textContent=nkT('Checking your room…');
         var ctl=window.AbortController?new AbortController():null,tm=setTimeout(function(){if(ctl)ctl.abort();},25000);
         fetch(BOOKING_API,{method:'POST',signal:ctl?ctl.signal:undefined,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}).then(function(r){return r.json();}).then(function(j){
-          clearTimeout(tm);if(j&&j.ok)return finish(j.id);
+          clearTimeout(tm);if(j&&j.ok)return finish(j.id,j.hold);
           var c=j&&j.error;bt.disabled=false;bt.textContent=lab;
           if(c==='sold_out'){soldShow(f,true);f.querySelector('[data-role=soldout]').scrollIntoView({block:'center'});return;}
           er.hidden=false;er.textContent=nkT(c==='invalid_phone'||c==='phone_required'?'Please check the mobile number (other countries: start with + and the country code).':c==='bad_dates'?'Please check your dates.':'That did not go through. Please try again, or message us on WhatsApp: +91 75011 01137.');

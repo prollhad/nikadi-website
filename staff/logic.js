@@ -128,7 +128,7 @@ var DESK_SCHEMA = {
     ['checkout', 'Check-out date', 'd'], ['nights', 'Nights', 'n'], ['rate', 'Rate per room per night (₹)', 'n'], ['rates', 'Rate by room type (₹)'], ['total', 'Total (₹)', 'n'],
     ['advanceDue', 'Advance required, 50% (₹)', 'n'], ['advancePaid', 'Advance paid (₹)', 'n'], ['refunded', 'Refunded (₹)', 'n'], ['notes', 'Notes'],
     ['created', 'Created', 't'], ['createdBy', 'Created by'], ['confirmedBy', 'Confirmed by'], ['confirmedAt', 'Confirmed at', 't'],
-    ['closedBy', 'Closed by'], ['closedAt', 'Closed at', 't'], ['closeNote', 'Cancellation / closing note'], ['advanceSet', 'Advance agreed (₹, blank = 50%)', 'n'], ['comp', 'Free stay (whose guest)'], ['compRef', 'Free stay reference'], ['waOk', 'WhatsApp messages OK (guest agreed)'], ['rateNote', 'Rate note'], ['billSolo', 'Separate bill for this room'], ['closeKind', 'Why it was closed'], ['closeWhy', 'Closing reason'], ['closeEdited', 'Closing last changed', 't'], ['closeLog', 'Cancellation history'], ['payRef', 'Payment reported by the guest: reference', 's'], ['payAmt', 'Payment reported (₹)', 'n'], ['payHow', 'Payment reported: method'], ['payAt', 'Payment reported at', 't']] },
+    ['closedBy', 'Closed by'], ['closedAt', 'Closed at', 't'], ['closeNote', 'Cancellation / closing note'], ['advanceSet', 'Advance agreed (₹, blank = 50%)', 'n'], ['comp', 'Free stay (whose guest)'], ['compRef', 'Free stay reference'], ['waOk', 'WhatsApp messages OK (guest agreed)'], ['rateNote', 'Rate note'], ['billSolo', 'Separate bill for this room'], ['closeKind', 'Why it was closed'], ['closeWhy', 'Closing reason'], ['closeEdited', 'Closing last changed', 't'], ['closeLog', 'Cancellation history'], ['payRef', 'Payment reported by the guest: reference', 's'], ['payAmt', 'Payment reported (₹)', 'n'], ['payHow', 'Payment reported: method'], ['payAt', 'Payment reported at', 't'], ['payFull', 'Guest chose to pay in full'], ['cancelAsk', 'Guest asked to cancel at', 't'], ['cancelWhy', 'Guest cancel reason']] },
   charges: { sheet: 'Room charges', cols: [['id', 'ID'], ['at', 'Date', 't'], ['stay', 'Stay ID'], ['room', 'Room', 'n'], ['item', 'Item'], ['qty', 'Qty', 'n'],
     ['price', 'Unit price (₹)', 'n'], ['total', 'Total (₹)', 'n'], ['free', 'Free'], ['note', 'Note'], ['by', 'Added by'], ['removed', 'Removed'], ['from', 'Bedding taken from (clean store / reuse)']] },
   payments: { sheet: 'Payments', cols: [['id', 'ID'], ['at', 'Date', 't'], ['stay', 'Stay ID'], ['room', 'Room', 'n'], ['amount', 'Amount (₹)', 'n'],
@@ -312,7 +312,16 @@ function deskCore(db, hooks) {
   /* festival-month booking whose advance falls under the no-refund rule (advance recorded on or after festFrom) */
   function festNoRefund(b) { return deskFestDate(b.checkin, b.checkout) && String(b.confirmedAt || stamp()).slice(0, 10) >= DESK_POLICY.festFrom; }
   /* what the policy gives back if this booking is cancelled today */
-  function policyRefundOf(b) { return b.status === 'Confirmed' && !festNoRefund(b) && daysBefore(b) >= DESK_POLICY.freeCancelDays ? Number(b.advancePaid || 0) - Number(b.refunded || 0) : 0; }
+  function askDays(b) { return b.cancelAsk ? Math.round(dayNum(b.checkin) - dayNum(String(b.cancelAsk).slice(0, 10))) : daysBefore(b); } // the guest asked to cancel in the app: the policy counts from that day
+  /* The published policy is about the 50% advance. A guest who chose to pay in full online gets the other half back even when the advance itself is not refunded. */
+  function policyRefundOf(b) {
+    if (b.status !== 'Confirmed') return 0;
+    var held = Number(b.advancePaid || 0) - Number(b.refunded || 0);
+    if (!festNoRefund(b) && askDays(b) >= DESK_POLICY.freeCancelDays) return held;
+    return b.payFull === 'Yes' ? Math.max(0, held - Number(b.advanceDue || 0)) : 0;
+  }
+  /* 'full' = the whole room price is received, 'half' = the 50% advance, 'part' = less than that */
+  function paidKind(b) { var h = heldOf(b), t = Number(b.total || 0); return b.comp || !(h > 0) || !(t > 0) ? '' : h >= t - 1 ? 'full' : h >= Math.floor(t / 2) ? 'half' : 'part'; }
   /* who closed the booking and why (owner, 26 Dec 2026): can be corrected later, and the invoice and messages follow it */
   var CLOSE_KINDS = { guest: 'Guest cancelled', noshow: 'Guest did not come', house: 'We cancelled (guest house)', nopay: 'Advance not received' };
   function closeKindOf(b) { return b.status === 'No-show' ? 'noshow' : b.status !== 'Cancelled' ? '' : b.closeKind || (b.confirmedAt || Number(b.advancePaid || 0) > 0 ? 'guest' : 'nopay'); }
@@ -327,16 +336,17 @@ function deskCore(db, hooks) {
     var mgr = isMgr(me);
     var v = { id: b.id, status: b.status, source: b.source, guest: mgr ? b.guest : String(b.guest || '').split(/\s+/)[0], guests: b.guests, roomsNeeded: b.roomsNeeded,
       roomType: b.roomType, rooms: roomList(b.rooms), checkin: b.checkin, checkout: b.checkout, nights: b.nights, created: b.created, createdBy: b.createdBy,
-      confirmedBy: b.confirmedBy, confirmedAt: b.confirmedAt, closedBy: b.closedBy, closedAt: b.closedAt, closeNote: b.closeNote, daysBefore: daysBefore(b), waOk: b.waOk === 'Yes', comp: b.comp || '', compRef: b.compRef || '' };
+      confirmedBy: b.confirmedBy, confirmedAt: b.confirmedAt, closedBy: b.closedBy, closedAt: b.closedAt, closeNote: b.closeNote, daysBefore: askDays(b), waOk: b.waOk === 'Yes', comp: b.comp || '', compRef: b.compRef || '' };
     if (mgr) {
-      v.phone = b.phone; v.email = b.email; v.rate = b.rate; v.rateNote = b.rateNote || ''; v.rateAuto = bookingAuto(b); v.total = b.total; v.advanceDue = b.advanceDue; v.advanceSet = Number(b.advanceSet) > 0; v.advancePaid = b.advancePaid; v.refunded = b.refunded; v.notes = b.notes;
+      v.phone = b.phone; v.email = b.email; v.rate = b.rate; v.rateNote = b.rateNote || ''; v.rateAuto = bookingAuto(b); v.total = b.total; v.advanceDue = b.advanceDue; v.advanceSet = Number(b.advanceSet) > 0; v.advancePaid = b.advancePaid; v.paidKind = b.status === 'Confirmed' || b.status === 'Checked in' ? paidKind(b) : ''; v.refunded = b.refunded; v.notes = b.notes;
       v.payments = bookingPays(b.id).map(function (p) { return { id: p.id, at: p.at, amount: p.amount, method: p.method, ref: p.ref, note: p.note, by: p.by }; }).reverse();
       if (b.status === 'Checked in') { var bu = checkinUndoList(b, true); v.undoIn = checkinUndoBlock(bu) || 'ok'; v.undoInRooms = bu.list.map(function (x) { return Number(x.room); }).sort(function (a, c) { return a - c; }); }
       if (stmtFor(b) && stmtKey(b)) v.stmtUrl = DESK_STMT_URL + stmtKey(b);
       v.stmt = stmtFor(b);
       v.closeKind = closeKindOf(b); v.closeWhy = b.closeWhy || ''; v.closeLog = String(b.closeLog || '').split(' ¦ ').filter(Boolean); v.wasConfirmed = !!b.confirmedAt; v.canReopen = (b.status === 'Cancelled' || b.status === 'No-show') && String(b.checkout) > today();
       v.split = splitOf(b); v.rates = ratesOf(b);
-      if (b.payRef && b.status === 'Pending') v.said = { ref: b.payRef, amount: Number(b.payAmt || 0), method: b.payHow || 'UPI', at: b.payAt, used: refUsed(b.payRef, b.id) };
+      if (b.cancelAsk && (b.status === 'Pending' || b.status === 'Confirmed')) { v.cancelAsk = b.cancelAsk; v.cancelWhy = b.cancelWhy || ''; }
+      if (b.payRef && b.status === 'Pending') v.said = { ref: b.payRef, amount: Number(b.payAmt || 0), method: b.payHow || 'UPI', at: b.payAt, full: b.payFull === 'Yes', used: refUsed(b.payRef, b.id) };
       v.refundable = policyRefundOf(b); v.fest = deskFestDate(b.checkin, b.checkout); v.festNoRefund = festNoRefund(b); v.festOld = v.fest && !v.festNoRefund && b.status === 'Confirmed';
     }
     return v;
@@ -352,7 +362,7 @@ function deskCore(db, hooks) {
     Staff: ['rooms', 'guest', 'inroom', 'calendar', 'housekeeping', 'add', 'stock', 'laundry'],
     Laundry: ['laundry'] };
   var AREA_OF = {}; // actions that belong to one page: refused when the role does not have that page
-  [['checkin', 'checkIn checkOut undoCheckin undoCheckout bookingCheckIn'], ['bookings', 'bookings booking confirmation bookingCreate bookingUpdate bookingConfirm bookingAdvance bookingPay bookingCancel bookingNoShow bookingRefund bookingCloseEdit bookingReopen'],
+  [['checkin', 'checkIn checkOut undoCheckin undoCheckout bookingCheckIn'], ['bookings', 'bookings booking confirmation bookingCreate bookingUpdate bookingConfirm bookingAdvance bookingPay bookingCancel bookingKeep bookingNoShow bookingRefund bookingCloseEdit bookingReopen'],
    ['calendar', 'calendar'], ['bills', 'bills bill billSolo billPdf billSchedule billSend billWhatsApp receipts receipt receiptForStay receiptSave receiptDelete'], ['whatsapp', 'waToSend waHandDone waKit waEnquiry waKitDone waKitSent waSeen waOut waSend waChats waChat waPhoto waDone waMark'],
    ['regs', 'registrations'], ['idcopy', 'idStays idList idGet idSave idRemove'], ['expenses', 'expenses expenseSave expenseRemove expenseGst expensePhoto'], ['commission', 'commissions commissionSave commissionRemove'],
    ['reports', 'report caReport'], ['housekeeping', 'housekeeping serviceDone serviceUndo'], ['add', 'charge'], ['stock', 'stock'],
@@ -1025,7 +1035,7 @@ function deskCore(db, hooks) {
     return { no: b.id, date: today(), closed: String(b.closedAt || '').slice(0, 10), guest: { name: b.guest, phone: b.phone ? '+91 ' + String(waPhone(b.phone)).slice(-10) : '', email: b.email || '' },
       checkin: b.checkin, checkout: b.checkout, nights: Number(b.nights), rooms: roomList(b.rooms), roomType: b.roomType, guests: Number(b.guests), rate: Number(b.rate || 0), total: Number(b.total || 0),
       paid: Number(b.advancePaid || 0), refunded: Number(b.refunded || 0), policy: DESK_POLICY.text, status: b.status, kind: b.status === 'No-show' ? 'noshow' : b.closeKind || '', roomsNeeded: Number(b.roomsNeeded || 0), split: splitOf(b), fest: festNoRefund(b), freeDays: DESK_POLICY.freeCancelDays,
-      daysBefore: b.closedAt ? Math.round(dayNum(b.checkin) - dayNum(String(b.closedAt).slice(0, 10))) : '',
+      daysBefore: b.closedAt ? Math.round(dayNum(b.checkin) - dayNum(String(b.cancelAsk && b.closeKind === 'guest' ? b.cancelAsk : b.closedAt).slice(0, 10))) : '',
       payments: bookingPays(b.id).map(function (p) { return { date: String(p.at).slice(0, 10), method: p.method, ref: p.ref, amount: Number(p.amount) }; }) };
   }
   /* the booking confirmation (with the advance receipt) a guest gets: only for a confirmed booking whose advance is with us */
@@ -1093,7 +1103,7 @@ function deskCore(db, hooks) {
     var paid = Number(b.advancePaid || 0), back = Number(b.refunded || 0), due = Math.max(0, paid - back);
     return sal + ', Hare Krishna! 🙏 We are truly sorry. We have had to cancel your reservation ' + b.id + ' at Nikadi Guest House for ' + dd(b.checkin) + ' to ' + dd(b.checkout) + ' from our side. This was not your doing, and we apologise for the trouble it causes to your plans.' +
       (back > 0 ? '\nYour refund of ' + rupees(back) + ' has been processed. Kindly allow a few working days for it to reflect in your account.' : '') +
-      (due > 0 ? '\n' + (back > 0 ? 'The remaining ' : 'Your full advance of ') + rupees(due) + ' will be returned to you. Kindly share your UPI ID here so that we can send it.' : '') +
+      (due > 0 ? '\n' + (back > 0 ? 'The remaining ' : 'Your full advance of ') + rupees(due) + ' will be returned to you. Kindly send your UPI QR code or UPI ID here so that we can send it.' : '') +
       (paid > 0 ? '\n📄 Your cancellation invoice with the advance receipt' + (back > 0 ? ' and refund details' : '') + ': ' + DESK_STMT_URL + stmtKey(b, true) : '') +
       '\nIf other dates suit you, please tell us and we will do our very best to host you. – Team Nikadi · +91 75011 01137';
   }
@@ -1513,7 +1523,7 @@ function deskCore(db, hooks) {
       linen: linenAll().filter(function (i) { return yes(i.active); }).map(function (i) { return linenView(i, me); }), linenGroups: DESK_LINEN_GROUPS,
       toBuy: items.filter(function (i) { return i.track && Number(i.stock) < Number(i.low); }).map(function (i) { return { item: i.item, stock: i.stock, low: i.low, buy: Math.max(1, Number(i.low) * 2 - Number(i.stock)) }; }),
       pending: bks.filter(function (b) { return b.status === 'Pending'; }).length,
-      online: mgr ? bks.filter(function (b) { return b.status === 'Pending' && b.checkout > t && (b.payRef || (isOnline(b) && String(b.created).slice(0, 10) >= addDays(t, -1))); }).map(function (b) { return { id: b.id, guest: b.guest, checkin: b.checkin, checkout: b.checkout, rooms: b.roomsNeeded, paid: b.payRef ? Number(b.payAmt || 0) : 0, at: b.payRef ? b.payAt : b.created }; }).sort(function (a, b) { return (b.paid > 0) - (a.paid > 0) || (a.at < b.at ? 1 : -1); }) : [],
+      online: mgr ? bks.filter(function (b) { return b.cancelAsk && (b.status === 'Pending' || b.status === 'Confirmed') || b.status === 'Pending' && b.checkout > t && (b.payRef || (isOnline(b) && String(b.created).slice(0, 10) >= addDays(t, -1))); }).map(function (b) { return { id: b.id, guest: b.guest, checkin: b.checkin, checkout: b.checkout, rooms: b.roomsNeeded, full: b.payFull === 'Yes', cancel: !!b.cancelAsk, paid: b.payRef && b.status === 'Pending' ? Number(b.payAmt || 0) : 0, at: b.cancelAsk || (b.payRef ? b.payAt : b.created) }; }).sort(function (a, b) { return b.cancel - a.cancel || (b.paid > 0) - (a.paid > 0) || (a.at < b.at ? 1 : -1); }) : [],
       dummy: dummyGet(),
       regNew: mgr ? db.all('regs').filter(function (r) { return r.status === 'New'; }).length : 0,
       waNew: mgr ? db.all('wachats').filter(function (c) { return Number(c.unread) > 0 || c.important; }).length : 0,
@@ -4027,14 +4037,14 @@ function deskCore(db, hooks) {
       waOk: req._internal && /WhatsApp/.test(String(req.source || '')) ? true : !!req.waOk }); // asked on WhatsApp = they wrote to us first; website: their own tick
     if (dayNum(p.checkin) < dayNum(today()) || dayNum(p.checkin) > dayNum(today()) + 400) fail('bad_dates');
     var dup = db.all('bookings').filter(function (b) { return b.status === 'Pending' && b.phone === p.phone && b.checkin === p.checkin && b.checkout === p.checkout; })[0];
-    if (dup) return { id: dup.id, duplicate: true };
+    if (dup) return { id: dup.id, duplicate: true, hold: holdLeft(dup) };
     /* the website and the member app: no request for a night that is sold out (real rooms, or "Sold out" chosen by the front desk) */
     if (!req._internal || req.source === 'Member app') { if (db.all('bookings').filter(function (b) { return isOnline(b) && b.status === 'Pending' && b.phone === p.phone && !b.payRef && holdLeft(b); }).length >= 3) fail('too_many_requests'); if (siteClosed(p.checkin, p.checkout, typeList(p.roomType, p.roomsNeeded)) || !roomsFree(p.checkin, p.checkout, typeList(p.roomType, p.roomsNeeded), '')) fail('sold_out'); }
     var b = db.add('bookings', Object.assign(p, { id: id('B'), status: 'Pending', source: req._internal && req.source ? text(req.source, 30) : 'Website', rooms: '', nights: 0, total: 0, advanceDue: 0, advancePaid: 0, refunded: 0,
       created: stamp(), createdBy: req._internal && req.source ? text(req.source, 30) : 'Website form', confirmedBy: '', confirmedAt: '', closedBy: '', closedAt: '', closeNote: '' }));
     recomputeBooking(b);
     memberSync(b); // an online booking from a member's number gets the member price
-    return { id: b.id };
+    return { id: b.id, hold: holdLeft(b) };
   };
 
   /* ---- Paying the advance (owner, 26 Dec 2026: "we don't want to take payments and then refund") ----
@@ -4051,7 +4061,7 @@ function deskCore(db, hooks) {
     return o;
   }
   function countTypes(list) { var c = {}; list.forEach(function (k) { c[k] = (c[k] || 0) + 1; }); return c; }
-  /* enough free rooms of these types for every night? A guest who has already reported a payment holds a room until the desk checks it; a new online booking holds it for 30 minutes. */
+  /* enough free rooms of these types for every night? A guest who has already reported a payment holds a room until the desk checks it; a new online booking holds it for a while (holdFor). */
   function roomsFree(ci, co, list, skip) {
     var free = {}, all = 0, need = countTypes(list.length ? list : []);
     api.availability({ _internal: true, checkin: ci, checkout: co }).types.forEach(function (t) { var k = roomTypeKey(t.type) || t.type; free[k] = (free[k] || 0) + t.free; });
@@ -4078,13 +4088,13 @@ function deskCore(db, hooks) {
     return o ? o.guest + ' (' + o.id + ')' : '';
   }
   /* Booking online needs no work from the front desk (owner, 26 Dec 2026): if the room is free the guest gets a booking ID, the room is held
-     for 30 minutes and the payment page is open at once. "Sold out" chosen by the desk closes it, unless the desk itself asked for the advance. */
-  var WEB_HOLD = 30;
+     (30 minutes for today, 1 hour for tomorrow, 2 hours within a week, 4 hours later) and the payment page is open at once. "Sold out" chosen by the desk closes it, unless the desk itself asked for the advance. */
+  function holdFor(b) { var d = dayNum(b.checkin) - dayNum(String(b.created).slice(0, 10)); return d <= 0 ? 30 : d === 1 ? 60 : d <= 7 ? 120 : 240; }
   function isOnline(b) { return /^(Website|Member app)$/.test(String(b.source || '')); }
   function holdLeft(b) { // minutes this online request still holds its room
     if (!isOnline(b) || b.status !== 'Pending') return 0;
     var age = (Date.parse(stamp().replace(' ', 'T') + 'Z') - Date.parse(String(b.created).slice(0, 16).replace(' ', 'T') + 'Z')) / 60000;
-    return age >= 0 && age < WEB_HOLD ? Math.ceil(WEB_HOLD - age) : 0;
+    return age >= 0 && age < holdFor(b) ? Math.ceil(holdFor(b) - age) : 0;
   }
   function payAsked(b) {
     var ph = waPhone(b.phone || '');
@@ -4092,6 +4102,7 @@ function deskCore(db, hooks) {
   }
   function payState(b) {
     if (b.status === 'Confirmed' || b.status === 'Checked in') return 'confirmed';
+    if (b.status === 'Cancelled' && closeKindOf(b) === 'house' && heldOf(b) > 0) return 'refund';
     if (b.status !== 'Pending' || b.checkin < today() || b.comp) return 'closed';
     if (b.payRef) return 'reported';
     var l = typeList(b.roomType, b.roomsNeeded);
@@ -4103,12 +4114,15 @@ function deskCore(db, hooks) {
   api.payInfo = function (req) {
     if (req.q) {
       var e = payEnq(req.q), l = typeList(e.type, e.rooms), tot = quoteOf(e.type, e.ci, e.co, e.rooms);
-      return payDetails({ state: e.ci < today() ? 'closed' : roomsFree(e.ci, e.co, l, '') ? 'pay' : 'full', ask: true, checkin: e.ci, checkout: e.co, nights: nightsBetween(e.ci, e.co), rooms: e.rooms, type: e.type, total: Math.max(tot > e.adv * 2 + 1 || tot < e.adv ? e.adv * 2 : tot, 0), due: e.adv, fest: deskFestDate(e.ci, e.co) });
+      return payDetails({ state: e.ci < today() ? 'closed' : roomsFree(e.ci, e.co, l, '') ? 'pay' : 'full', ask: true, checkin: e.ci, checkout: e.co, nights: nightsBetween(e.ci, e.co), rooms: e.rooms, type: e.type, total: Math.max(tot > e.adv * 2 + 1 || tot < e.adv ? e.adv * 2 : tot, 0), due: e.adv, full: Math.max(tot > e.adv * 2 + 1 || tot < e.adv ? e.adv * 2 : tot, 0), fest: deskFestDate(e.ci, e.co) });
     }
     var b = find('bookings', 'id', String(req.b || '').toUpperCase()) || fail('no_booking');
     var o = { state: payState(b), id: b.id, name: String(b.guest || '').split(/\s+/)[0], checkin: b.checkin, checkout: b.checkout, nights: Number(b.nights || 0), rooms: roomList(b.rooms).length || Number(b.roomsNeeded || 1), type: fitTypes(bookingTypes(b)).text || roomTypeKey(b.roomType) || '',
       total: Number(b.total || 0), due: Math.max(0, Number(b.advanceDue || 0) - Number(b.advancePaid || 0)), paid: Math.max(0, Number(b.advancePaid || 0) - Number(b.refunded || 0)), fest: deskFestDate(b.checkin, b.checkout) };
+    o.full = Math.max(0, Number(b.total || 0) - o.paid);
     if (b.payRef) o.ref = String(b.payRef).slice(-4);
+    if (b.cancelAsk && b.status !== 'Cancelled') o.asked = true;
+    o.refunded = Number(b.refunded || 0); o.cancelled = b.status === 'Cancelled';
     if (o.state === 'pay' && holdLeft(b)) o.hold = holdLeft(b);
     return payDetails(o);
   };
@@ -4126,7 +4140,7 @@ function deskCore(db, hooks) {
     } else b = find('bookings', 'id', String(req.b || '').toUpperCase()) || fail('no_booking');
     if (b.status !== 'Pending') fail('booking_closed');
     if (b.payRef && refKey(b.payRef) !== ref) fail('pay_reported');
-    if (!b.payRef) db.set('bookings', b, { payRef: ref, payAmt: amt, payHow: how, payAt: stamp() });
+    if (!b.payRef) db.set('bookings', b, { payRef: ref, payAmt: amt, payHow: how, payAt: stamp(), payFull: Number(b.total) > 0 && amt >= Number(b.total) - Number(b.advancePaid || 0) - 1 ? 'Yes' : '' });
     return { id: b.id, state: 'reported' };
   };
 
@@ -4290,7 +4304,15 @@ function deskCore(db, hooks) {
     if (b.status !== 'Pending' && b.status !== 'Confirmed') fail('booking_closed');
     var reason = text(req.reason, 160), why0 = reason;
     var kind = ['guest', 'house', 'nopay'].indexOf(req.kind) >= 0 ? req.kind : b.status === 'Pending' ? '' : 'guest';
-    var policyRefund = kind === 'house' && b.status === 'Confirmed' ? heldOf(b) : policyRefundOf(b); // when WE cancel, the whole advance goes back
+    /* we refuse an online booking, but the guest's payment did reach the account: record it, so the whole amount shows as money to give back */
+    var paidIn = b.status === 'Pending' && !!req.paidIn && !!b.payRef;
+    if (paidIn) {
+      var pa = money(req.paidAmount || b.payAmt); if (!(pa > 0)) fail('invalid_amount');
+      if (!req.refSure && refUsed(b.payRef, b.id)) fail('ref_used');
+      db.add('payments', { id: id('P'), at: stamp(), stay: '', room: '', amount: pa, method: b.payHow || 'UPI', note: 'Online payment, booking not accepted', by: me.name, booking: b.id, ref: b.payRef });
+      recomputeBooking(b); kind = 'house'; req.later = true;
+    }
+    var policyRefund = kind === 'house' && (b.status === 'Confirmed' || paidIn) ? heldOf(b) : policyRefundOf(b); // when WE cancel, the whole advance goes back
     var later = kind === 'house' && !!req.later && policyRefund > 0; // refund still to be sent: it stays on the booking as money we owe
     if (req._approvedReq && req.policyRefund != null) policyRefund = Number(req.policyRefund); // policy as on the day reception asked
     if (later) { req.refund = ''; req.method = ''; }
@@ -4298,7 +4320,7 @@ function deskCore(db, hooks) {
     if (b.status === 'Confirmed' && me.role === 'Receptionist') {
       if (req.refund != null && req.refund !== '' && Number(req.refund) !== policyRefund) fail('not_allowed');
       req.policyRefund = policyRefund;
-      var g = gate(me, 'bookingCancel', req, 'Booking ' + b.id + ' · ' + b.guest + ': cancel (' + daysBefore(b) + ' days before check-in' + (kind === 'house' ? ', cancelled by the guest house' : festNoRefund(b) ? ', festival months: non-refundable advance' : '') + ') · ' + (later ? 'refund of ₹' + policyRefund + ' to be sent later' : policyRefund > 0 ? 'refund ₹' + policyRefund + ' by ' + req.method : 'no refund, ₹' + (Number(b.advancePaid || 0) - Number(b.refunded || 0)) + ' kept'));
+      var g = gate(me, 'bookingCancel', req, 'Booking ' + b.id + ' · ' + b.guest + ': cancel (' + askDays(b) + ' days before check-in' + (kind === 'house' ? ', cancelled by the guest house' : festNoRefund(b) ? ', festival months: non-refundable advance' : '') + ') · ' + (later ? 'refund of ₹' + policyRefund + ' to be sent later' : policyRefund > 0 ? 'refund ₹' + policyRefund + ' by ' + req.method : 'no refund, ₹' + (Number(b.advancePaid || 0) - Number(b.refunded || 0)) + ' kept'));
       if (g) return g;
     }
     if (req.refund != null && req.refund !== '' && Number(req.refund) !== policyRefund) {
@@ -4314,11 +4336,39 @@ function deskCore(db, hooks) {
     }
     var kept = Number(b.advancePaid || 0) - Number(b.refunded || 0) - refund;
     db.set('bookings', b, { status: 'Cancelled', closedBy: who(me, req), closedAt: stamp(), closeKind: kind, closeWhy: why0, closeEdited: '', closeLog: closeLogAdd(b, who(me, req) + ': cancelled' + (kind ? ' (' + CLOSE_KINDS[kind] + ')' : '')),
-      closeNote: text((kind ? CLOSE_KINDS[kind] + ' · ' : '') + (reason ? reason + ' · ' : '') + (b.status === 'Confirmed' ? daysBefore(b) + ' days before check-in · refunded ₹' + refund + (kept > 0 ? ' · ₹' + kept + (kind === 'house' ? ' still to refund' : ' kept (policy)') : '') : 'Not confirmed'), 300) });
+      closeNote: text((kind ? CLOSE_KINDS[kind] + ' · ' : '') + (reason ? reason + ' · ' : '') + (b.status === 'Confirmed' || paidIn ? askDays(b) + ' days before check-in · refunded ₹' + refund + (kept > 0 ? ' · ₹' + kept + (kind === 'house' ? ' still to refund' : ' kept (policy)') : '') : 'Not confirmed'), 300) });
     recomputeBooking(b);
     if (stmtFor(b)) stmtKey(b, true); // the cancellation invoice + advance receipt link
     return { booking: bookingView(b, me) };
   };
+
+  /* the guest changed their mind about cancelling (told us by phone): the request is taken off */
+  api.bookingKeep = function (req) {
+    var me = auth(req); needMgr(me);
+    var b = find('bookings', 'id', req.id) || fail('no_booking');
+    db.set('bookings', b, { cancelAsk: '', cancelWhy: '', closeLog: closeLogAdd(b, me.name + ': cancellation request removed, the booking stays') });
+    return { booking: bookingView(b, me) };
+  };
+  /* ---- From the member app, signed in (called only by Code.gs with the phone of the session) ----
+     Nothing paid: cancelled at once. Money paid or reported: a request to the front desk, and the policy counts from that moment. */
+  function guestBooking(req) {
+    if (!req._internal) fail('unknown_action');
+    var b = find('bookings', 'id', String(req.id || '')) || fail('no_booking'); if (!b.phone || String(b.phone) !== String(req.phone)) fail('no_booking'); return b;
+  }
+  api.guestCancel = function (req) {
+    var b = guestBooking(req);
+    if (b.status !== 'Pending' && b.status !== 'Confirmed') fail('booking_closed');
+    if (req.undo) { if (b.cancelAsk) db.set('bookings', b, { cancelAsk: '', cancelWhy: '', closeLog: closeLogAdd(b, 'Guest (member app): wants to keep the booking') }); return { state: 'kept' }; }
+    if (!req.agree) fail('agree_required');
+    var why = text(req.reason, 120);
+    if (b.status === 'Pending' && !b.payRef && !(Number(b.advancePaid) > 0)) {
+      db.set('bookings', b, { status: 'Cancelled', closedBy: 'Guest (member app)', closedAt: stamp(), closeKind: 'guest', closeWhy: why, closeEdited: '', closeLog: closeLogAdd(b, 'Guest (member app): cancelled'), closeNote: text('Guest cancelled in the member app' + (why ? ' · ' + why : '') + ' · Not confirmed', 300) });
+      return { state: 'cancelled' };
+    }
+    if (!b.cancelAsk) db.set('bookings', b, { cancelAsk: stamp(), cancelWhy: why, closeLog: closeLogAdd(b, 'Guest (member app): asked to cancel' + (why ? ' · ' + why : '')) });
+    return { state: 'asked' };
+  };
+  api._guestInfo = function (b) { return { fest: deskFestDate(b.checkin, b.checkout) && festNoRefund(b), refund: policyRefundOf(b), days: askDays(b), asked: b.cancelAsk || '', reported: b.status === 'Pending' && !!b.payRef, owed: closeKindOf(b) === 'house' ? heldOf(b) : 0, type: fitTypes(bookingTypes(b)).text || roomTypeKey(b.roomType) || b.roomType }; };
 
   api.bookingNoShow = function (req) {
     var me = auth(req); needMgr(me);

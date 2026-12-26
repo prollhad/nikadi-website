@@ -2583,8 +2583,8 @@ At least you should visit this hotel once.It is right next to the temple.</p><bu
     <div class="pay">
       <ol class="steps">
         <li><div><h3>Choose your dates and room</h3><p>Pick your dates and room type in the booking form. You see straight away if a room is free, and sold-out nights are marked.</p></div></li>
-        <li><div><h3>Get your booking ID</h3><p>Fill in your details and you get a booking ID at once. We hold the room for you for 30 minutes.</p></div></li>
-        <li><div><h3>Pay the 50% advance</h3><p>Your booking ID opens the QR code and bank details. After paying, enter the payment number: it reaches our front desk at once, and we confirm on WhatsApp once we have checked it.</p></div></li>
+        <li><div><h3>Get your booking ID</h3><p>Fill in your details and you get a booking ID at once. We hold the room while you pay: 30 minutes for today, 1 hour for tomorrow and 2 to 4 hours for later dates.</p></div></li>
+        <li><div><h3>Pay 50% now or pay in full</h3><p>Pay 50% now and 50% at check-in, or pay in full now for a hassle-free check-in. Your booking ID opens the QR code and bank details. After paying, enter the UTR number: it reaches our front desk at once, and we confirm on WhatsApp once we have checked it.</p></div></li>
       </ol>
       <div class="cpol" id="cancellation">
         <p class="kicker">Advance and cancellation policy</p>
@@ -2604,6 +2604,7 @@ At least you should visit this hotel once.It is right next to the temple.</p><bu
         </div>
         <div class="cpol-card no"><span class="cpol-when">Outside the festival months: less than 3 days before, on the day of arrival, or no-show</span><b>The advance is not refunded</b><small>The room was held for you and turned away other guests.</small></div>
         <dl class="cpol-list">
+          <div><dt>Cancel online</dt><dd>Log in to your Nikadi account with the mobile number of your booking, open the booking and ask to cancel. The time you send it is your cancellation time, and the terms on this page apply. <a href="/app/?stays=1">Log in</a></dd></div>
           <div><dt>How to cancel</dt><dd>Send a WhatsApp message to +91 75011 01137 or an email to nikadiguesthouse@gmail.com with your name, booking reference and dates. The time we receive your message is your cancellation time, and we reply to confirm it.</dd></div>
           <div><dt>Refunds</dt><dd>When a refund is due (not for festival-month stays), the full advance goes back to the same UPI ID or bank account you paid from.</dd></div>
           <div><dt>Changing dates</dt><dd>The advance is for the dates you booked and cannot be moved to other dates. Outside the festival months, to change dates, cancel 3 or more days before check-in for a full refund, then make a new booking.</dd></div>
@@ -2613,7 +2614,7 @@ At least you should visit this hotel once.It is right next to the temple.</p><bu
       <div class="paylock" id="paylock">
         <div class="pl-pic"><div class="pl-fz" aria-hidden="true"><svg viewBox="0 0 21 21" id="plQr"></svg><p>●●●●●●●●●●●●●●</p><p>●●●●●●●●●●●</p></div>
           <div class="pl-over"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></svg><b id="plOpen">Enter your booking ID to see the QR code and bank details</b><b id="plSold" hidden>No bank details available for these dates, as the rooms are sold out.</b></div></div>
-        <form id="plForm" novalidate><h3>Pay the 50% advance</h3><label class="fld"><span>Booking ID</span><input id="plId" autocomplete="off" autocapitalize="characters" maxlength="12" placeholder="B2JNW53HI"></label><p class="err" id="plErr" role="alert" hidden>Please enter the booking ID from your booking.</p><button class="btn btn-gold" type="submit">Show payment details</button><a class="btn btn-line" href="#advance-booking">No booking ID yet? Book now</a></form>
+        <form id="plForm" novalidate><h3>Pay 50% now or pay in full</h3><label class="fld"><span>Booking ID</span><input id="plId" autocomplete="off" autocapitalize="characters" maxlength="12" placeholder="B2JNW53HI"></label><p class="err" id="plErr" role="alert" hidden>Please enter the booking ID from your booking.</p><button class="btn btn-gold" type="submit">Show payment details</button><a class="btn btn-line" href="#advance-booking">No booking ID yet? Book now</a></form>
       </div>
     </div>
     <div class="forms" id="forms">
@@ -2884,15 +2885,15 @@ At least you should visit this hotel once.It is right next to the temple.</p><bu
       </fieldset>
       <div class="send-row">
         <button class="btn btn-gold" type="submit">Get my booking ID</button>
-        <p>Next you can pay the 50% advance by UPI or bank transfer.</p>
+        <p>Next you choose: pay 50% now, or pay in full, by UPI or bank transfer.</p>
         <p class="err" data-role="senderr" role="alert" hidden></p>
       </div>
     </form>
     <div class="done" hidden>
       <h3 data-role="donehead">We are holding your room</h3>
       <p class="bkno" data-role="bkno" hidden></p>
-      <p>Pay the 50% advance in the next 30 minutes to book it. After that the room may go to another guest.</p>
-      <div class="acts"><a class="btn btn-gold" data-role="paynow" href="/pay/">Pay the advance now</a><a class="btn btn-line wa-again" href="#" target="_blank" rel="noopener">Send on WhatsApp too</a><a class="btn btn-line" href="/app/?join=1">Join the free membership</a></div>
+      <p data-role="holdtxt">Pay 50% now, or pay in full for a hassle-free check-in. After the holding time the room may go to another guest.</p>
+      <div class="acts"><a class="btn btn-gold" data-role="paynow" href="/pay/">Pay now</a><a class="btn btn-line wa-again" href="#" target="_blank" rel="noopener">Send on WhatsApp too</a><a class="btn btn-line" href="/app/?join=1">Join the free membership</a></div>
       <details><summary>See the details I sent</summary><textarea readonly aria-label="Your completed form"></textarea><div class="acts"><button class="btn btn-line copy-form" type="button">Copy form</button><button class="btn btn-line edit-form" type="button">Edit form</button></div></details>
       <span class="msg" aria-live="polite"></span>
     </div>
@@ -4215,12 +4216,12 @@ var WA = "917501101137";
           roomType:(f.querySelector('[data-role=mixsum]')||{}).value||g('a_room'),checkin:g('a_ci'),checkout:g('a_co'),waOk:!!(document.getElementById('a_wa')||{}).checked,notes:[g('a_city'),g('a_cit')?'Arrival '+g('a_cit'):'',extras,g('a_req')].filter(Boolean).join(' · ')};
         /* the request is saved with our front desk first; only then does the guest see "Request received" */
         var bt=f.querySelector('button[type=submit]'),lab=bt.textContent,er=f.querySelector('[data-role=senderr]'),no=done.querySelector('[data-role=bkno]');
-        var finish=function(id){bt.disabled=false;bt.textContent=lab;no.hidden=!id;no.textContent=id?nkT('Your booking ID: {0}').replace('{0}',id):'';if(id){text+='\n\nBooking ID: '+id;done.querySelector('[data-role=paynow]').href='/pay/?b='+id;ta.value=text;again.href='https://wa.me/'+WA_NO+'?text='+encodeURIComponent(text);}
+        var finish=function(id,hold){if(hold)done.querySelector('[data-role=holdtxt]').textContent=nkT('Pay 50% now, or pay in full for a hassle-free check-in. Please pay by {0} (India time): after that the room may go to another guest.').replace('{0}',new Date(Date.now()+hold*6e4).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',timeZone:'Asia/Kolkata'}));bt.disabled=false;bt.textContent=lab;no.hidden=!id;no.textContent=id?nkT('Your booking ID: {0}').replace('{0}',id):'';if(id){text+='\n\nBooking ID: '+id;done.querySelector('[data-role=paynow]').href='/pay/?b='+id;ta.value=text;again.href='https://wa.me/'+WA_NO+'?text='+encodeURIComponent(text);}
           f.hidden=true;done.hidden=false;var sh=f.closest('.sheet');if(sh)sh.scrollTop=0;};
         er.hidden=true;bt.disabled=true;bt.textContent=nkT('Checking your room…');
         var ctl=window.AbortController?new AbortController():null,tm=setTimeout(function(){if(ctl)ctl.abort();},25000);
         fetch(BOOKING_API,{method:'POST',signal:ctl?ctl.signal:undefined,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}).then(function(r){return r.json();}).then(function(j){
-          clearTimeout(tm);if(j&&j.ok)return finish(j.id);
+          clearTimeout(tm);if(j&&j.ok)return finish(j.id,j.hold);
           var c=j&&j.error;bt.disabled=false;bt.textContent=lab;
           if(c==='sold_out'){soldShow(f,true);f.querySelector('[data-role=soldout]').scrollIntoView({block:'center'});return;}
           er.hidden=false;er.textContent=nkT(c==='invalid_phone'||c==='phone_required'?'Please check the mobile number (other countries: start with + and the country code).':c==='bad_dates'?'Please check your dates.':'That did not go through. Please try again, or message us on WhatsApp: +91 75011 01137.');

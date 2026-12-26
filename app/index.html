@@ -36,7 +36,7 @@
 </div>
 
 <script src="../pricing.js"></script>
-<script src="core.js?v=21"></script>
+<script src="core.js?v=22"></script>
 <script src="demo.js"></script>
 <script>
 (function(){
@@ -150,7 +150,7 @@
   function phoneField(id,label){return '<label class="field"><span>'+label+'</span>'+nkPhoneHtml(id,'',' placeholder="Mobile number"')+'<span class="small">Change +91 for a number from another country.</span></label>';}
   function pwField(id,label,auto){return '<label class="field"><span>'+label+'</span><div class="pwwrap"><input class="input" id="'+id+'" type="password" autocomplete="'+(auto||'current-password')+'" maxlength="64"><button type="button" class="pwshow" data-for="'+id+'" aria-label="Show password">Show</button></div></label>';}
   function wirePw(){document.querySelectorAll('.pwshow').forEach(function(b){b.onclick=function(){var i=$(b.dataset.for);var on=i.type==='password';i.type=on?'text':'password';b.textContent=on?'Hide':'Show';};});}
-  function signedIn(r,msg){S.token=r.token;nkStore('nk_token',r.token);nkAppVisit();S.member=r.member;S.history=r.history||[];S.stays=r.stays||{stays:[],bookings:[]};dash('card');if(msg)toast(msg);}
+  function signedIn(r,msg){S.token=r.token;nkStore('nk_token',r.token);nkAppVisit();S.member=r.member;S.history=r.history||[];S.stays=r.stays||{stays:[],bookings:[]};dash(/[?&]stays=1/.test(location.search)?'stays':'card');if(msg)toast(msg);}
 
   /* ---------- card preview: every level with the visitor's name ---------- */
   var PV_PTS={silver:100,gold:1250,platinum:3400,plus:9800};
@@ -277,10 +277,39 @@
   /* ---------- dashboard ---------- */
   var BST={Pending:'Waiting for payment',Confirmed:'Confirmed','Checked in':'Stayed',Cancelled:'Cancelled','No-show':'No-show'};
   function bookingHTML(b){
+    var x=b.more||{},open=(b.status==='Pending'||b.status==='Confirmed')&&b.checkin>=today();
     return '<div class="stay"><div class="stay-top"><b>'+nkEsc(dS(b.checkin))+' → '+nkEsc(dS(b.checkout))+'</b><span class="chip s-'+nkEsc(String(b.status).toLowerCase().replace(/\s+/g,'-'))+'">'+nkEsc(BST[b.status]||b.status)+'</span></div>'+
       '<p>'+b.nights+' night'+(b.nights>1?'s':'')+' · '+b.guests+' guest'+(b.guests>1?'s':'')+' · '+(b.rooms?'Room '+nkEsc(b.rooms):nkEsc(b.roomType))+'</p>'+
-      '<p class="stay-money"><span>'+nkInr(b.rate)+' / night · total '+nkInr(b.total)+'</span><span>'+(b.status==='Pending'?'Advance '+nkInr(b.advanceDue)+' to confirm':b.advancePaid?'Paid '+nkInr(b.advancePaid-(b.refunded||0)):'')+'</span></p>'+(b.status==='Pending'?'<a class="btn btn-gold" href="../pay/?b='+nkEsc(b.id)+'">Pay the advance</a>':'')+'</div>';
+      '<p class="stay-money"><span>'+nkInr(b.rate)+' / night · total '+nkInr(b.total)+'</span><span>'+(b.status==='Pending'?'Advance '+nkInr(b.advanceDue)+' to confirm':b.advancePaid?'Paid '+nkInr(b.advancePaid-(b.refunded||0)):'')+'</span></p>'+
+      '<p class="small">Booking ID '+nkEsc(b.id)+(x.type&&!b.rooms?'':x.type?' · '+nkEsc(x.type):'')+'</p>'+
+      (x.owed>0?'<div class="note"><b>We owe you '+nkInr(x.owed)+'</b>Please send us your UPI QR code on WhatsApp and we will send it back.</div>':'')+
+      (x.reported?'<p class="small">We are checking your payment.</p>':'')+
+      (open&&x.asked?'<div class="note"><b>You asked to cancel</b>Our front desk is checking it and will message you on WhatsApp.<br><button class="linkbtn" type="button" data-keep="'+nkEsc(b.id)+'">Keep my booking</button></div>':'')+
+      (open&&b.status==='Pending'&&!x.reported&&!x.asked?'<a class="btn btn-gold" href="../pay/?b='+nkEsc(b.id)+'">Pay now: 50% or in full</a>':'')+
+      (open&&!x.asked?'<button class="linkbtn" type="button" data-cancel="'+nkEsc(b.id)+'">Cancel this booking</button>':'')+'</div>';
   }
+  /* the guest cancels: nothing paid = cancelled at once; money paid = a request to the front desk, under the policy */
+  function cancelView(id){
+    var b=(S.stays.bookings||[]).filter(function(x){return x.id===id;})[0];if(!b)return;var x=b.more||{},paid=Number(b.advancePaid||0)-Number(b.refunded||0),money=paid>0||x.reported;
+    var rule=!money?'<div class="note"><b>Nothing paid yet</b>This booking is cancelled at once and the room is released.</div>'
+      :x.refund>0&&x.refund<paid?'<div class="note"><b>Refund: '+nkInr(x.refund)+'</b>The 50% advance of '+nkInr(paid-x.refund)+' is not refunded for this booking. The rest of your payment is returned.</div>'
+      :x.refund>0?'<div class="note"><b>Full refund: '+nkInr(x.refund)+'</b>You are cancelling '+x.days+' days before check-in, so your full advance is returned.</div>'
+      :'<div class="note"><b>No refund for this booking</b>'+(x.fest||/-(01|02|03)-/.test(b.checkin)||b.checkin.slice(5)>='12-24'?'Stays from 24 December to 31 March have a non-refundable advance.':x.reported?'If you cancel 3 or more days before check-in, your full advance is returned once we have checked your payment.':'The advance is refunded only when you cancel 3 or more days before check-in.')+'</div>';
+    show('<div style="display:grid;gap:6px"><p class="kicker">Booking '+nkEsc(b.id)+'</p><h1 class="title">Cancel this booking?</h1><p class="sub">'+nkEsc(dS(b.checkin))+' to '+nkEsc(dS(b.checkout))+' · '+nkEsc(b.rooms?'Room '+b.rooms:x.type||b.roomType)+(paid>0?' · paid '+nkInr(paid):'')+'</p></div>'+rule+
+      '<div class="note"><b>Terms and conditions</b><span class="pol">'+POLICY+'</span></div>'+
+      '<form class="panel" id="cxF" novalidate><label class="field"><span>Reason (optional)</span><input class="input" id="cxWhy" maxlength="120"></label>'+
+      '<label class="check"><input type="checkbox" id="cxOk"> I have read and accept the cancellation terms.</label><p class="err" id="cxErr"></p>'+
+      '<button class="btn btn-gold" id="cxGo" type="submit">'+(money?'Send my cancellation request':'Cancel my booking')+'</button><button class="btn btn-line" type="button" id="cxNo">Keep my booking</button></form>'+
+      (money?'<p class="small">The time you send this counts as your cancellation time. Our front desk confirms it on WhatsApp.</p>':''));
+    $('cxNo').onclick=function(){dash('stays');};
+    $('cxF').onsubmit=function(e){e.preventDefault();var er=$('cxErr');er.textContent='';if(!$('cxOk').checked)return er.textContent='Please accept the cancellation terms.';busy($('cxGo'),true);
+      nkApi('bookingCancel',{token:S.token,id:id,reason:$('cxWhy').value.trim(),agree:true}).then(function(r){S.stays=r.stays||S.stays;toast(r.state==='cancelled'?'Your booking is cancelled.':'Request sent. We will message you on WhatsApp.');dash('stays');},function(c){busy($('cxGo'),false);er.textContent=nkError(c);});};
+  }
+  view.addEventListener('click',function(e){
+    var c=e.target.closest('[data-cancel]'),k=e.target.closest('[data-keep]');
+    if(c)cancelView(c.dataset.cancel);
+    if(k){busy(k,true);nkApi('bookingCancel',{token:S.token,id:k.dataset.keep,undo:true}).then(function(r){S.stays=r.stays||S.stays;toast('Your booking stays.');dash('stays');},function(x){busy(k,false);toast(nkError(x));});}
+  });
   function stayHTML(s){
     return '<div class="stay"><div class="stay-top"><b>'+nkEsc(dS(s.checkin))+' → '+nkEsc(dS(s.checkout))+'</b><span class="chip">'+(s.status==='In house'?'Staying now':'Room '+nkEsc(s.room))+'</span></div>'+
       '<p>'+s.nights+' night'+(s.nights>1?'s':'')+' · '+nkInr(s.rate)+' per night</p>'+
@@ -322,7 +351,7 @@
         '<label class="field"><span>Guests</span><input class="input" id="bkGuests" inputmode="numeric" value="2"><span class="small" id="bkHint">Up to 3 guests per room.</span></label>'+
         '<label class="field"><span>Notes (optional)</span><textarea class="input" id="bkNotes" rows="2" maxlength="200" placeholder="Arrival time, special requests…"></textarea></label>'+
         '<div class="sum" id="bkSum"></div>'+
-        '<div class="note"><b>Advance and cancellation</b>'+POLICY+'</div>'+
+        '<div class="note"><b>Advance and cancellation</b><span class="pol">'+POLICY+'</span></div>'+
         '<p class="err" id="bkErr"></p><button class="btn btn-gold" id="bkBtn" type="submit">Send booking request</button>'+
         '<p class="small">If the room is free you get a booking ID and can pay the 50% advance right away. Your booking is confirmed once we have received it.</p></form>');
       var room=types[0];
@@ -345,8 +374,8 @@
         nkApi('book',d).then(function(r){
           busy(b,false);S.stays=r.stays||S.stays;
           show('<div style="display:grid;gap:8px;text-align:center;justify-items:center"><p class="kicker">Request sent</p><h1 class="title">Thank you, '+nkEsc(m.firstName)+'!</h1>'+
-            '<p class="sub">We have your request for '+nkEsc(dS(d.checkin))+' to '+nkEsc(dS(d.checkout))+' at your '+nkEsc(m.tier)+' rate of '+nkInr(r.rate)+' per night. Your booking ID is <b>'+nkEsc(r.booking)+'</b>. We hold the room for you for 30 minutes: pay the advance now to book it.</p></div>'+
-            '<a class="btn btn-gold" href="../pay/?b='+nkEsc(r.booking)+'">Pay the advance now</a>'+
+            '<p class="sub">We have your request for '+nkEsc(dS(d.checkin))+' to '+nkEsc(dS(d.checkout))+' at your '+nkEsc(m.tier)+' rate of '+nkInr(r.rate)+' per night. Your booking ID is <b>'+nkEsc(r.booking)+'</b>. Pay 50% now, or pay in full for a hassle-free check-in: we hold the room only for a short time.</p></div>'+
+            '<a class="btn btn-gold" href="../pay/?b='+nkEsc(r.booking)+'">Pay now: 50% or in full</a>'+
             '<a class="btn btn-line" target="_blank" rel="noopener" href="'+nkWa('Hare Krishna! I just sent booking request '+r.booking+' from the member app ('+dS(d.checkin)+' to '+dS(d.checkout)+', '+d.guests+' guests).')+'">Message us on WhatsApp</a>'+
             '<button class="btn btn-line" type="button" id="toStays">See my bookings</button>');
           $('toStays').onclick=function(){dash('stays');};
@@ -395,12 +424,12 @@
   /* ---------- start ---------- */
   function start(){
     var cfg=nkApi('config').then(function(c){['pointsPer100','welcome','discountPoints','discountValue','freeNightPoints','channel','tiers','rates','plusYears','windowYears'].forEach(function(k){if(c[k]!=null)S.cfg[k]=c[k];});}).catch(function(){});
-    var want=/[?&]join=1/.test(location.search)||location.hash==='#join',wantBook=/[?&]book=1/.test(location.search)||location.hash==='#book';
+    var want=/[?&]join=1/.test(location.search)||location.hash==='#join',wantBook=/[?&]book=1/.test(location.search)||location.hash==='#book',wantStays=/[?&]stays=1/.test(location.search);
     if(!S.token){home();cfg.then(function(){if(!S.token){if(want)join();else home();}});return;}
     tabs.hidden=true;setTop('',null);
     view.innerHTML='<div class="mcard ghost" style="opacity:.6" aria-label="Loading your card"></div><p class="small" style="text-align:center">Loading your membership…</p>';
     cfg.then(function(){return nkApi('me',{token:S.token});})
-      .then(function(r){S.member=r.member;S.history=r.history||[];S.stays=r.stays||{stays:[],bookings:[]};dash(wantBook?'book':'card');nkAppVisit();},function(c){S.token=null;nkStore('nk_token',null);home();if(c!=='network')toast(nkError(c));});
+      .then(function(r){S.member=r.member;S.history=r.history||[];S.stays=r.stays||{stays:[],bookings:[]};dash(wantStays?'stays':wantBook?'book':'card');nkAppVisit();},function(c){S.token=null;nkStore('nk_token',null);home();if(c!=='network')toast(nkError(c));});
   }
   start();
 })();

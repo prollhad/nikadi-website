@@ -63,6 +63,7 @@
           var id = "B" + Math.random().toString(36).slice(2, 8).toUpperCase();
           m.stays.bookings.unshift({ id: id, status: "Pending", checkin: d.checkin, checkout: d.checkout, nights: nn, guests: +d.guests, rooms: "", roomsNeeded: rn, roomType: d.roomType, rate: rate, total: nn * rn * rate, advanceDue: Math.ceil(nn * rn * rate / 2), advancePaid: 0, refunded: 0 });
           return ok({ booking: id, rate: rate, stays: m.stays });
+        case "bookingCancel": m = members[String(d.token).replace("demo-", "")]; if (!m) return fail("not_logged_in"); m.stays.bookings.forEach(function (b) { if (b.id !== d.id) return; b.more = b.more || {}; if (d.undo) b.more.asked = ""; else if (b.advancePaid) b.more.asked = now(); else b.status = "Cancelled"; }); return ok({ state: "asked", stays: m.stays });
         case "otpSend": phone = get(d.phone); if (!members[phone]) return fail("not_member"); return ok({ channel: "sms", to: mask(phone) + " (demo code 123456)" });
         case "otpVerify": phone = get(d.phone); if (d.code !== "123456") return fail("otp_wrong"); m = members[phone]; return ok(full(m));
         case "reviewSeen": m = members[String(d.token).replace("demo-", "")]; if (m) m.review = []; return ok({});

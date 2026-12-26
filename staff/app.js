@@ -517,11 +517,11 @@
   function chime() { try { var A = window.AudioContext || window.webkitAudioContext, a = new A(); [660, 880].forEach(function (f, i) { var o = a.createOscillator(), g = a.createGain(); o.frequency.value = f; g.gain.setValueAtTime(.12, a.currentTime + i * .18); g.gain.exponentialRampToValueAtTime(.001, a.currentTime + i * .18 + .35); o.connect(g); g.connect(a.destination); o.start(a.currentTime + i * .18); o.stop(a.currentTime + i * .18 + .4); }); setTimeout(function () { a.close(); }, 1200); } catch (e) {} }
   function onlineBar(v) {
     var l = S.st && S.st.online || []; if (!mgr()) return;
-    var keys = l.map(function (x) { return x.id + (x.paid ? '$' : ''); }), fresh = onSeen && keys.filter(function (k) { return onSeen.indexOf(k) < 0; }).length; onSeen = keys;
-    if (fresh) { chime(); vibrate(); toast(l[0].paid ? 'Payment to check: ' + l[0].guest : 'New online booking: ' + l[0].guest); }
+    var keys = l.map(function (x) { return x.id + (x.cancel ? 'x' : x.paid ? '$' : ''); }), fresh = onSeen && keys.filter(function (k) { return onSeen.indexOf(k) < 0; }).length; onSeen = keys;
+    if (fresh) { chime(); vibrate(); toast(l[0].cancel ? 'Cancellation request: ' + l[0].guest : l[0].paid ? 'Payment to check: ' + l[0].guest : 'New online booking: ' + l[0].guest); }
     l.slice(0, 4).reverse().forEach(function (x) {
-      var b = document.createElement('button'); b.type = 'button'; b.className = 'wa-send-bar on-bar' + (x.paid ? ' on-paid' : '');
-      b.innerHTML = '<b>' + (x.paid ? 'Paid ' + inr(x.paid) + '? Check the account · ' : 'New online booking · ') + esc(x.guest) + '</b><i>→</i><span>' + esc(dShort(x.checkin)) + ' to ' + esc(dShort(x.checkout)) + ' · ' + x.rooms + (x.rooms > 1 ? ' rooms' : ' room') + ' · ' + esc(tShort(x.at)) + (x.paid ? ' · tap to approve or cancel' : ' · waiting for the guest to pay') + '</span>';
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'wa-send-bar on-bar' + (x.cancel ? ' on-cancel' : x.paid ? ' on-paid' : '');
+      b.innerHTML = '<b>' + (x.cancel ? 'Guest wants to cancel · ' : x.paid ? (x.full ? 'Full payment ' : '50% advance ') + inr(x.paid) + '? Check the account · ' : 'New online booking · ') + esc(x.guest) + '</b><i>→</i><span>' + esc(dShort(x.checkin)) + ' to ' + esc(dShort(x.checkout)) + ' · ' + x.rooms + (x.rooms > 1 ? ' rooms' : ' room') + ' · ' + esc(tShort(x.at)) + (x.cancel ? ' · tap to cancel or keep' : x.paid ? ' · tap to approve or cancel' : ' · waiting for the guest to pay') + '</span>';
       b.onclick = function () { openBooking(x.id); }; v.insertBefore(b, v.firstChild);
     });
   }
@@ -1643,9 +1643,9 @@
       busy(btn, false);
       if (r && r.requested) { vibrate(); toast('Sent to the manager for approval'); closeSheet(); refresh(); return; }
       done(r);
-    }, function (e) { busy(btn, false); errEl.textContent = errText(e); if ((e && e.message || e) === 'ref_used') btn.dataset.refsure = data.ref; vibrate(); });
+    }, function (e) { busy(btn, false); errEl.textContent = errText(e); if ((e && e.message || e) === 'ref_used') btn.dataset.refsure = data.ref || (data.paidIn ? 'paidIn' : ''); vibrate(); });
   }
-  function refSure(btn, ref) { return !!ref && btn.dataset.refsure === ref; } // the desk was warned that this payment number is used twice, and tapped again
+  function refSure(btn, ref) { return !!ref && (btn.dataset.refsure === ref || btn.dataset.refsure === 'paidIn'); } // the desk was warned that this payment number is used twice, and tapped again
 
   /* free welcome kit: Morning kit (full kit) or Dental kit (for guests on a lower rate) */
   var KIT_OPTS = ['Morning kit', 'Dental kit', 'Choose later'];
@@ -2560,13 +2560,13 @@
           return '<tr data-booking="' + esc(b.id) + '"><td><span class="st-pill s-' + BSTAT[b.status] + '">' + esc(b.status) + '</span></td><td><b>' + esc(b.guest) + '</b><small>' + esc(nkPhoneShow(b.phone)) + '</small></td>' +
             '<td>' + esc(dLong(b.checkin)) + '<small>to ' + esc(dShort(b.checkout)) + '</small></td><td>' + b.nights + '</td><td>' + b.guests + '</td>' +
             '<td>' + (b.rooms.length ? b.rooms.join(', ') : '<span class="muted">' + b.roomsNeeded + ' needed</span>') + '</td>' + (b.comp ? '<td class="r" colspan="2"><span class="bal comp">Free · ' + esc(b.comp) + '</span></td>' : '<td class="r">' + inr(b.total) + '</td>' +
-            '<td class="r">' + inr(b.advancePaid) + '<small>' + (b.said ? '<span class="said-tag">says paid ' + inr(b.said.amount) + ' · check</span>' : b.status === 'Pending' ? 'needs ' + inr(b.advanceDue) : b.refunded ? 'refunded ' + inr(b.refunded) : 'of ' + inr(b.advanceDue)) + '</small></td>') + '<td>' + esc(b.source) + '</td></tr>';
+            '<td class="r">' + inr(b.advancePaid) + '<small>' + (b.said ? '<span class="said-tag">says paid ' + inr(b.said.amount) + ' · check</span>' : b.status === 'Pending' ? 'needs ' + inr(b.advanceDue) : b.refunded ? 'refunded ' + inr(b.refunded) : b.paidKind === 'full' ? 'Full payment' : 'of ' + inr(b.advanceDue)) + '</small></td>') + '<td>' + esc(b.source) + '</td></tr>';
         }).join('') + '</tbody></table></div>';
     } else {
       html += '<div class="bcards">' + list.map(function (b) {
         return '<button type="button" class="bcard" data-booking="' + esc(b.id) + '"><span class="st-pill s-' + BSTAT[b.status] + '">' + esc(b.status) + '</span><b>' + esc(b.guest) + '</b>' +
           '<span>' + esc(dShort(b.checkin)) + ' → ' + esc(dShort(b.checkout)) + ' · ' + b.nights + 'n · ' + b.guests + ' guests</span>' +
-          '<span>' + (b.rooms.length ? 'Room ' + b.rooms.join(', ') : b.roomsNeeded + (b.roomsNeeded > 1 ? ' rooms' : ' room') + ' needed') + ' · ' + (b.comp ? 'Free · ' + esc(b.comp) : b.status === 'Pending' ? 'advance ' + inr(b.advanceDue) + ' needed' : 'paid ' + inr(b.advancePaid)) + '</span>' + (b.said ? '<span class="said-tag">Guest says paid ' + inr(b.said.amount) + ' · check</span>' : '') + '</button>';
+          '<span>' + (b.rooms.length ? 'Room ' + b.rooms.join(', ') : b.roomsNeeded + (b.roomsNeeded > 1 ? ' rooms' : ' room') + ' needed') + ' · ' + (b.comp ? 'Free · ' + esc(b.comp) : b.status === 'Pending' ? 'advance ' + inr(b.advanceDue) + ' needed' : (b.paidKind === 'full' ? 'full payment received ' : b.paidKind === 'half' ? '50% advance received ' : 'paid ') + inr(b.advancePaid)) + '</span>' + (b.said ? '<span class="said-tag">Guest says ' + (b.said.full ? 'full payment ' : '50% advance ') + inr(b.said.amount) + ' · check</span>' : '') + '</button>';
       }).join('') + '</div>';
     }
     v.innerHTML = html; wire();
@@ -2588,12 +2588,13 @@
     var p = S.st.policy;
     return 'Hare Krishna ' + b.guest.split(' ')[0] + '! 🙏 Thank you for choosing us. We are delighted to confirm that your reservation at Nikadi Guest House, Mayapur is CONFIRMED.\n\n' +
       'Booking: ' + b.id + '\nRoom' + (b.rooms.length > 1 ? 's' : '') + ': ' + b.rooms.join(', ') + '\nCheck-in: ' + dLong(b.checkin) + ', from 11:00 AM\nCheck-out: ' + dLong(b.checkout) + ', by 9:00 AM\n' +
-      'Guests: ' + b.guests + (b.comp ? '\nYou are our guest: no charge for the room.\n\n' : '\n' + (b.split && b.split.length > 1 ? b.split.map(function (x) { return x.n + ' × ' + x.type + ': ' + nkInr(x.rate) + ' per room per night'; }).join('\n') : 'Rate: ' + nkInr(Math.round(b.rate)) + ' per room per night' + (b.rooms.length > 1 ? ' × ' + b.rooms.length + ' rooms' : '')) + '\nTotal' + (b.nights > 1 ? ' for ' + b.nights + ' nights' : '') + ': ' + nkInr(b.total) + '\nAdvance received: ' + nkInr(b.advancePaid) + '\nBalance at check-in: ' + nkInr(Math.max(0, b.total - b.advancePaid + b.refunded)) + '\n\n' + (link ? '📄 Your booking confirmation with the advance receipt (view or save as PDF): ' + link + '\n\n' : '') +
+      'Guests: ' + b.guests + (b.comp ? '\nYou are our guest: no charge for the room.\n\n' : '\n' + (b.split && b.split.length > 1 ? b.split.map(function (x) { return x.n + ' × ' + x.type + ': ' + nkInr(x.rate) + ' per room per night'; }).join('\n') : 'Rate: ' + nkInr(Math.round(b.rate)) + ' per room per night' + (b.rooms.length > 1 ? ' × ' + b.rooms.length + ' rooms' : '')) + '\nTotal' + (b.nights > 1 ? ' for ' + b.nights + ' nights' : '') + ': ' + nkInr(b.total) + (b.paidKind === 'full' ? '\nFull payment received: ' + nkInr(b.advancePaid) + '\nNothing more to pay at check-in.' : '\nAdvance received: ' + nkInr(b.advancePaid) + '\nBalance at check-in: ' + nkInr(Math.max(0, b.total - b.advancePaid + b.refunded))) + '\n\n' + (link ? '📄 Your booking confirmation with the advance receipt (view or save as PDF): ' + link + '\n\n' : '') +
       'Cancellation policy: ' + p.text + '\n\n') +
       'Reception is on the first floor: enter at the left corner of the building, by the picture of Sri Chaitanya Mahaprabhu, and take the stairs up. We are opposite ISKCON Gate No. 4.\n\nOur entire team eagerly awaits your arrival. Should you require anything before then, we are only a message away. Wishing you a serene journey and a truly blessed stay. 🙏\nTeam Nikadi · +91 75011 01137';
   }
   /* Booking confirmation PDF: made ready in the background. On a phone "Send WhatsApp confirmation" shares the PDF with the message;
      on a computer WhatsApp can't be handed a file, so the message opens in the guest's chat with a link to the PDF. */
+  var PAIDK = { full: 'Full payment received', half: '50% advance received', part: 'Part of the advance received' };
   function wireConfirmation(b, body) {
     var wa = $('#k-wa', body), view = $('#k-cview', body), C = null, pdf = null, phone = window.matchMedia('(pointer: coarse)').matches;
     function note(t) { var n = $('#k-cmsg', body); if (n) { n.textContent = t || ''; n.hidden = !t; } }
@@ -2624,11 +2625,12 @@
   function drawBooking(body, b) {
     var t = S.st.today, open = b.status === 'Pending' || b.status === 'Confirmed';
     var bal = Math.max(0, b.total - b.advancePaid + b.refunded), conf = b.status === 'Confirmed' && !b.comp && mgr() && b.advancePaid - b.refunded > 0;
-    var h = '<div class="hrow"><div><p class="kicker"><span class="st-pill s-' + BSTAT[b.status] + '">' + esc(b.status) + '</span> · ' + esc(b.id) + '</p><h2 style="font-size:1.9rem">' + esc(b.guest) + '</h2></div></div>' +
+    var h = '<div class="hrow"><div><p class="kicker"><span class="st-pill s-' + BSTAT[b.status] + '">' + esc(b.status) + '</span> · ' + esc(b.id) + '</p><h2 style="font-size:1.9rem">' + esc(b.guest) + '</h2>' + (b.paidKind ? '<p class="pk pk-' + b.paidKind + '">' + PAIDK[b.paidKind] + (b.paidKind === 'full' ? ' · nothing to pay at check-in' : '') + '</p>' : '') + '</div></div>' +
       '<dl class="facts"><div><dt>Check-in</dt><dd>' + esc(dLong(b.checkin)) + '</dd></div><div><dt>Check-out</dt><dd>' + esc(dLong(b.checkout)) + '</dd></div>' +
       '<div><dt>Guests · nights</dt><dd>' + b.guests + ' · ' + b.nights + '</dd></div><div><dt>Rooms</dt><dd>' + (b.rooms.length ? 'Room ' + b.rooms.join(', ') : b.roomsNeeded + ' needed · ' + esc(b.roomType)) + '</dd></div>' +
       '<div><dt>Phone</dt><dd>' + (b.phone ? '<a href="tel:' + esc(nkPhoneTel(b.phone)) + '">' + esc(nkPhoneShow(b.phone)) + '</a>' : '—') + '</dd></div><div><dt>Source</dt><dd>' + esc(b.source) + (b.email ? '<small class="muted"> · ' + esc(b.email) + '</small>' : '') + '</dd></div></dl>' +
-      (b.said ? '<div class="note gold said"><b>Guest says: paid ' + inr(b.said.amount) + ' · check the account</b>' + esc(b.said.method) + ' reference <b class="said-ref">' + esc(b.said.ref) + '</b> · ' + esc(tShort(b.said.at)) + '<br>Look for this payment in the bank or UPI app first. If it is there, tap “Money received: confirm”.' + (b.said.used ? '<br><span class="said-bad">Careful: this number is already recorded for ' + esc(b.said.used) + '.</span>' : '') + '</div>' : '') +
+      (b.cancelAsk ? '<div class="note bad"><b>The guest asked to cancel · ' + esc(tShort(b.cancelAsk)) + '</b>' + (b.cancelWhy ? esc(b.cancelWhy) + '<br>' : '') + (b.said ? 'The guest also says they have paid: check the account first. ' : '') + 'Policy, counted from that day: ' + (b.refundable > 0 ? 'refund ' + inr(b.refundable) : 'no refund') + '.<br><button class="btn btn-quiet" id="k-keep" type="button">Guest wants to keep the booking</button></div>' : '') +
+      (b.said ? '<div class="note gold said"><b>Guest says: ' + (b.said.full ? 'full payment' : '50% advance') + ' ' + inr(b.said.amount) + ' · check the account</b>' + esc(b.said.method) + ' reference <b class="said-ref">' + esc(b.said.ref) + '</b> · ' + esc(tShort(b.said.at)) + '<br>Look for this payment in the bank or UPI app first. If it is there, tap “Money received: confirm”. To refuse, tap “Cancel booking”.' + (b.said.used ? '<br><span class="said-bad">Careful: this number is already recorded for ' + esc(b.said.used) + '.</span>' : '') + '</div>' : '') +
       (b.notes ? '<div class="note"><b>Notes</b>' + esc(b.notes) + '</div>' : '') +
       (b.comp ? '<div class="note comp-note"><b>Free stay · ' + esc(b.comp) + '</b>' + (b.compRef ? esc(b.compRef) : 'No charge') + ' · no advance, nothing to pay</div><div hidden>' : '') +
       '<div class="bill"><h3>Money</h3>' +
@@ -2672,6 +2674,7 @@
     body.innerHTML = h;
     var q = function (sel) { return $(sel, body); };
     if (conf && q('#k-cview')) wireConfirmation(b, body);
+    if (q('#k-keep')) q('#k-keep').onclick = function () { var x = this; busy(x, true); api('deskBookingKeep', { id: b.id }).then(function (r) { toast('The booking stays'); drawBooking(body, r.booking); refresh(); }, function (e) { busy(x, false); toast(errText(e)); }); };
     if (q('#k-conf')) q('#k-conf').onclick = function () { openConfirm(b, body); };
     if (q('#k-wadv')) q('#k-wadv').onclick = function () { WK.open = b.id; openWaSend('enq'); };
     if (q('#k-wcan')) q('#k-wcan').onclick = function () { if (b.stmt) nsLink(this, function () { WK.open = b.id; openWaSend('enq'); }); else { WK.open = b.id; openWaSend('enq'); } };
@@ -3082,11 +3085,14 @@
     var body = openSheet('Cancel booking', 'dirty');
     var paid = b.advancePaid - b.refunded, refund = b.refundable || 0, days = b.daysBefore;
     var outcome = b.status === 'Pending' ? '<div class="note"><b>Not confirmed</b>No advance was recorded, so there is nothing to refund. The booking will be closed.</div>'
+      : refund > 0 && refund < paid ? '<div class="note"><b>Refund ' + inr(refund) + ' · ' + inr(paid - refund) + ' is kept</b>This guest paid in full. As per the policy the 50% advance is not refunded; the rest goes back to the guest.</div>'
       : b.festNoRefund ? '<div class="note bad fest-note"><b>No refund · NON-REFUNDABLE ADVANCE (festival months)</b>This stay is between 24 December and 31 March, so the advance of ' + inr(paid) + ' is kept whenever the booking is cancelled. It cannot be moved to another date.' + (owner() ? ' Only you, the owner, can give back a different amount below.' : '') + '</div>'
       : refund > 0 ? '<div class="note ok"><b>Full refund: ' + inr(refund) + '</b>Cancelled ' + days + ' days before check-in (3 or more days), so the full advance is refunded.' + (b.festOld ? ' This is a festival-month stay, but the advance was recorded before 30 Nov 2026, so the old 3-day rule applies to it.' : '') + '</div>'
       : '<div class="note bad"><b>No refund</b>' + (days < 0 ? 'The check-in date has passed.' : days === 0 ? 'Cancelled on the day of arrival.' : 'Cancelled ' + days + (days === 1 ? ' day' : ' days') + ' before check-in (less than 3).') + ' The advance of ' + inr(paid) + ' is kept, as per the policy. It cannot be moved to another date.</div>';
-    var kinds = S.st.cancelEdit ? (b.status === 'Pending' ? ['nopay', 'guest', 'house'] : ['guest', 'house']) : [];
-    body.innerHTML = (kinds.length ? '<div class="field"><span>Who cancelled</span>' + seg('ck', kinds.map(function (k) { return CLOSE_K[k]; }), CLOSE_K[kinds[0]]) + '</div>' : '') + '<div id="x-out">' + outcome + '</div>' +
+    var kinds = S.st.cancelEdit ? (b.status === 'Pending' ? (b.cancelAsk ? ['guest', 'house', 'nopay'] : b.said ? ['house', 'guest', 'nopay'] : ['nopay', 'guest', 'house']) : ['guest', 'house']) : [];
+    var YES = 'Yes, it came', NO = 'No, not found';
+    body.innerHTML = (b.said ? '<div class="field"><span>Did the ' + inr(b.said.amount) + ' (ref ' + esc(b.said.ref) + ') reach the account?</span>' + seg('came', [YES, NO], '') + '</div>' : '') +
+      '<div id="x-ckw">' + (kinds.length ? '<div class="field"><span>Who cancelled</span>' + seg('ck', kinds.map(function (k) { return CLOSE_K[k]; }), CLOSE_K[kinds[0]]) + '</div>' : '') + '</div><div id="x-out">' + outcome + '</div>' +
       (kinds.length && b.status === 'Confirmed' && paid > 0 ? '<div class="field" id="x-later" hidden><span>Refund of ' + inr(paid) + '</span>' + seg('later', ['Send it now', 'I will send it later'], 'Send it now') + '</div>' : '') +
       (b.status === 'Confirmed' && (refund > 0 || owner() || (kinds.length && paid > 0)) ? (owner() ? field('Refund amount (₹)' + (refund > 0 ? '' : ' (owner can change)'), '<input class="input" id="x-amt" inputmode="numeric" value="' + refund + '">') : '') +
         '<div id="x-how"' + (refund > 0 ? '' : ' hidden') + '><div class="field"><span>Refunded by</span>' + seg('method', S.st.methods, 'UPI') + '</div>' + refField('x-ref') + '</div>' : '') +
@@ -3098,7 +3104,9 @@
     function ckind() { return closeKey(segVal(body, 'ck')); }
     function isLater() { return ckind() === 'house' && !!lat && /later/.test(segVal(body, 'later')); }
     /* we cancel = the whole advance goes back; guest cancels = the policy decides */
+    function came() { return b.said ? segVal(body, 'came') : ''; }
     function kindSet() {
+      if (b.said) { var yes = came() === YES; $('#x-ckw', body).hidden = yes; if (yes) { $('#x-out', body).innerHTML = '<div class="note ok"><b>We give back ' + inr(b.said.amount) + '</b>The payment is recorded and shows as money still to refund. After this, send the ready WhatsApp message: it asks the guest for their UPI QR code. When the money is sent, tap “Refund money” on this booking.</div>'; return; } }
       var k = ckind(), house = k === 'house' && b.status === 'Confirmed'; if (!kinds.length) return;
       if (lat) lat.hidden = !house;
       $('#x-out', body).innerHTML = house && paid > 0 ? '<div class="note ok"><b>We cancel: full refund ' + inr(paid) + '</b>The guest did not cancel, so the policy does not apply and the whole advance goes back. The invoice and the message say so, with an apology.</div>' : outcome;
@@ -3110,8 +3118,10 @@
     if (amtEl) amtEl.addEventListener('input', function () { $('#x-how', body).hidden = isLater() || !(Number(amtEl.value.replace(/\D/g, '')) > 0); });
     $('#go', body).onclick = function () {
       var x = this;
+      if (b.said && !came()) { $('#err', body).textContent = 'First choose if the money reached the account.'; return; }
       if (!x.dataset.sure) { x.dataset.sure = 1; x.textContent = 'Tap again to confirm'; return; }
       var d = { id: b.id, reason: $('#x-why', body).value };
+      if (b.said && came() === YES) { d.paidIn = true; d.refSure = refSure(x, b.said.ref); }
       if (kinds.length) d.kind = ckind(); if (isLater()) d.later = true;
       if (amtEl && !isLater()) d.refund = amtEl.value.replace(/\D/g, '');
       if ($('#x-how', body)) { d.method = segVal(body, 'method'); d.ref = $('#x-ref', body).value; }

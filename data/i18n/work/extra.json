@@ -4051,5 +4051,96 @@
 "Забронировать эти даты",
 "预订这些日期",
 "Reservar estas fechas"
+],
+"Fill in your details and you get a booking ID at once. We hold the room while you pay: 30 minutes for today, 1 hour for tomorrow and 2 to 4 hours for later dates.": [
+"আপনার তথ্য দিন, সঙ্গে সঙ্গে বুকিং আইডি পাবেন। টাকা দেওয়ার জন্য আমরা ঘরটি রাখি: আজকের জন্য ৩০ মিনিট, আগামীকালের জন্য ১ ঘণ্টা, পরের তারিখের জন্য ২ থেকে ৪ ঘণ্টা।",
+"अपनी जानकारी भरें और तुरंत बुकिंग आईडी पाएँ। भुगतान के लिए हम कमरा रोकते हैं: आज के लिए 30 मिनट, कल के लिए 1 घंटा और आगे की तारीखों के लिए 2 से 4 घंटे।",
+"Заполните данные и сразу получите номер брони. Пока вы платите, мы держим номер: 30 минут на сегодня, 1 час на завтра и от 2 до 4 часов на более поздние даты.",
+"填写信息后立即获得预订编号。付款期间我们为您保留房间：当天 30 分钟，次日 1 小时，更晚日期 2 至 4 小时。",
+"Rellene sus datos y recibirá un número de reserva al instante. Le guardamos la habitación mientras paga: 30 minutos para hoy, 1 hora para mañana y de 2 a 4 horas para fechas posteriores."
+],
+"Pay the 50% advance now to book it. After the holding time the room may go to another guest.": [
+"ঘরটি বুক করতে এখনই ৫০% অগ্রিম দিন। নির্ধারিত সময়ের পর ঘরটি অন্য অতিথি পেতে পারেন।",
+"कमरा बुक करने के लिए अभी 50% अग्रिम दें। रोकने का समय बीतने पर कमरा किसी और मेहमान को मिल सकता है।",
+"Чтобы забронировать, внесите предоплату 50% сейчас. Когда время удержания истечёт, номер может достаться другому гостю.",
+"请立即支付 50% 定金以完成预订。保留时间过后，房间可能会给其他客人。",
+"Pague ahora el anticipo del 50% para reservarla. Pasado el tiempo de espera, la habitación puede quedar para otro huésped."
+],
+"Pay the 50% advance by {0} (India time) to book it. After that the room may go to another guest.": [
+"ঘরটি বুক করতে {0} (ভারতীয় সময়)-এর মধ্যে ৫০% অগ্রিম দিন। তারপর ঘরটি অন্য অতিথি পেতে পারেন।",
+"कमरा बुक करने के लिए {0} (भारतीय समय) तक 50% अग्रिम दें। उसके बाद कमरा किसी और मेहमान को मिल सकता है।",
+"Чтобы забронировать, внесите предоплату 50% до {0} (по индийскому времени). После этого номер может достаться другому гостю.",
+"请在 {0}（印度时间）前支付 50% 定金以完成预订，逾期房间可能会给其他客人。",
+"Pague el anticipo del 50% antes de las {0} (hora de India) para reservarla. Después la habitación puede quedar para otro huésped."
+],
+"Cancel online": [
+"অনলাইনে বাতিল",
+"ऑनलाइन रद्द करें",
+"Отмена онлайн",
+"在线取消",
+"Cancelar en línea"
+],
+"Log in to your Nikadi account with the mobile number of your booking, open the booking and ask to cancel. The time you send it is your cancellation time, and the terms on this page apply.": [
+"বুকিংয়ের মোবাইল নম্বর দিয়ে আপনার নিকাডি অ্যাকাউন্টে লগ ইন করুন, বুকিং খুলে বাতিলের অনুরোধ করুন। পাঠানোর সময়ই আপনার বাতিলের সময়, এবং এই পাতার শর্ত প্রযোজ্য।",
+"बुकिंग वाले मोबाइल नंबर से अपने निकाडी खाते में लॉग इन करें, बुकिंग खोलें और रद्द करने का अनुरोध करें। भेजने का समय ही आपका रद्द करने का समय है, और इस पेज की शर्तें लागू होती हैं।",
+"Войдите в аккаунт Nikadi с номером телефона из брони, откройте бронь и запросите отмену. Временем отмены считается время отправки; действуют условия, указанные на этой странице.",
+"使用预订时的手机号码登录 Nikadi 账户，打开预订并申请取消。提交时间即为取消时间，适用本页条款。",
+"Inicie sesión en su cuenta Nikadi con el móvil de la reserva, abra la reserva y pida la cancelación. La hora de envío es su hora de cancelación y se aplican las condiciones de esta página."
+],
+"Log in": [
+"লগ ইন",
+"लॉग इन",
+"Войти",
+"登录",
+"Iniciar sesión"
+],
+"Log in to your Nikadi account with the mobile number of your booking, open the booking and ask to cancel. The time you send it is your cancellation time, and the terms on this page apply. <a>Log in</a>": [
+"বুকিংয়ের মোবাইল নম্বর দিয়ে আপনার নিকাডি অ্যাকাউন্টে লগ ইন করুন, বুকিং খুলে বাতিলের অনুরোধ করুন। পাঠানোর সময়ই আপনার বাতিলের সময়, এবং এই পাতার শর্ত প্রযোজ্য। <a>লগ ইন</a>",
+"बुकिंग वाले मोबाइल नंबर से अपने निकाडी खाते में लॉग इन करें, बुकिंग खोलें और रद्द करने का अनुरोध करें। भेजने का समय ही आपका रद्द करने का समय है, और इस पेज की शर्तें लागू होती हैं। <a>लॉग इन</a>",
+"Войдите в аккаунт Nikadi с номером телефона из брони, откройте бронь и запросите отмену. Временем отмены считается время отправки; действуют условия, указанные на этой странице. <a>Войти</a>",
+"使用预订时的手机号码登录 Nikadi 账户，打开预订并申请取消。提交时间即为取消时间，适用本页条款。 <a>登录</a>",
+"Inicie sesión en su cuenta Nikadi con el móvil de la reserva, abra la reserva y pida la cancelación. La hora de envío es su hora de cancelación y se aplican las condiciones de esta página. <a>Iniciar sesión</a>"
+],
+"Pay 50% now or pay in full": [
+"এখন ৫০% দিন অথবা পুরোটা দিন",
+"अभी 50% दें या पूरा भुगतान करें",
+"Оплатите 50% сейчас или всю сумму",
+"先付 50% 或一次付清",
+"Pague el 50% ahora o el total"
+],
+"Pay 50% now and 50% at check-in, or pay in full now for a hassle-free check-in. Your booking ID opens the QR code and bank details. After paying, enter the UTR number: it reaches our front desk at once, and we confirm on WhatsApp once we have checked it.": [
+"এখন ৫০% ও চেক-ইনের সময় ৫০% দিন, অথবা ঝামেলাহীন চেক-ইনের জন্য এখনই পুরোটা দিন। বুকিং আইডি দিয়ে QR কোড ও ব্যাংকের তথ্য খোলে। টাকা দেওয়ার পর UTR নম্বর লিখুন: তা সঙ্গে সঙ্গে আমাদের রিসেপশনে পৌঁছায়, দেখে নিয়ে আমরা WhatsApp-এ নিশ্চিত করি।",
+"अभी 50% और चेक-इन पर 50% दें, या आसान चेक-इन के लिए अभी पूरा भुगतान करें। बुकिंग आईडी से QR कोड और बैंक विवरण खुलते हैं। भुगतान के बाद UTR नंबर लिखें: वह तुरंत हमारे रिसेप्शन तक पहुँचता है, और जाँचकर हम WhatsApp पर पुष्टि करते हैं।",
+"Оплатите 50% сейчас и 50% при заезде или сразу всю сумму, чтобы заселиться без хлопот. Номер брони открывает QR-код и банковские реквизиты. После оплаты введите номер UTR: он сразу поступит на стойку, и после проверки мы подтвердим бронь в WhatsApp.",
+"现在付 50%、入住时付 50%，或现在一次付清，入住更省心。凭预订编号可查看二维码和银行信息。付款后填写 UTR 编号，前台会立即收到，核对后我们通过 WhatsApp 确认。",
+"Pague el 50% ahora y el 50% al llegar, o el total ahora para una llegada sin complicaciones. Su número de reserva abre el código QR y los datos bancarios. Tras pagar, introduzca el número UTR: llega al momento a recepción y, una vez comprobado, lo confirmamos por WhatsApp."
+],
+"Pay 50% now, or pay in full for a hassle-free check-in. After the holding time the room may go to another guest.": [
+"এখন ৫০% দিন, অথবা ঝামেলাহীন চেক-ইনের জন্য পুরোটা দিন। নির্ধারিত সময়ের পর ঘরটি অন্য অতিথি পেতে পারেন।",
+"अभी 50% दें, या आसान चेक-इन के लिए पूरा भुगतान करें। रोकने का समय बीतने पर कमरा किसी और मेहमान को मिल सकता है।",
+"Оплатите 50% сейчас или всю сумму, чтобы заселиться без хлопот. Когда время удержания истечёт, номер может достаться другому гостю.",
+"先付 50%，或一次付清以便轻松入住。保留时间过后，房间可能会给其他客人。",
+"Pague el 50% ahora, o el total para una llegada sin complicaciones. Pasado el tiempo de espera, la habitación puede quedar para otro huésped."
+],
+"Pay 50% now, or pay in full for a hassle-free check-in. Please pay by {0} (India time): after that the room may go to another guest.": [
+"এখন ৫০% দিন, অথবা ঝামেলাহীন চেক-ইনের জন্য পুরোটা দিন। {0} (ভারতীয় সময়)-এর মধ্যে দিন: তারপর ঘরটি অন্য অতিথি পেতে পারেন।",
+"अभी 50% दें, या आसान चेक-इन के लिए पूरा भुगतान करें। कृपया {0} (भारतीय समय) तक भुगतान करें: उसके बाद कमरा किसी और मेहमान को मिल सकता है।",
+"Оплатите 50% сейчас или всю сумму, чтобы заселиться без хлопот. Пожалуйста, оплатите до {0} (по индийскому времени): после этого номер может достаться другому гостю.",
+"先付 50%，或一次付清以便轻松入住。请在 {0}（印度时间）前付款，逾期房间可能会给其他客人。",
+"Pague el 50% ahora, o el total para una llegada sin complicaciones. Pague antes de las {0} (hora de India): después la habitación puede quedar para otro huésped."
+],
+"Pay now": [
+"এখনই পেমেন্ট করুন",
+"अभी भुगतान करें",
+"Оплатить сейчас",
+"立即付款",
+"Pagar ahora"
+],
+"Next you choose: pay 50% now, or pay in full, by UPI or bank transfer.": [
+"এরপর বেছে নিন: এখন ৫০% অথবা পুরোটা, UPI বা ব্যাংক ট্রান্সফারে।",
+"इसके बाद चुनें: अभी 50% या पूरा भुगतान, UPI या बैंक ट्रांसफ़र से।",
+"Далее выберите: 50% сейчас или вся сумма, через UPI или банковским переводом.",
+"下一步请选择：先付 50% 或一次付清，可用 UPI 或银行转账。",
+"Después elija: pagar el 50% ahora o el total, por UPI o transferencia."
 ]
 }

@@ -160,7 +160,7 @@ function doPost(e) {
   try { req = JSON.parse(e.postData.contents || '{}'); } catch (err) { return json_({ ok: false, error: 'bad_request' }); }
   var actions = {
     config: apiConfig_, lookup: apiLookup_, join: apiJoin_, otpSend: apiOtpSend_, otpVerify: apiOtpVerify_, me: apiMe_,
-    login: apiLogin_, reviewSeen: apiReviewSeen_, passStart: apiPassStart_, passSet: apiPassSet_, book: apiBook_,
+    login: apiLogin_, reviewSeen: apiReviewSeen_, passStart: apiPassStart_, passSet: apiPassSet_, book: apiBook_, bookingCancel: apiBookingCancel_,
     payConfig: payConfig_, payOrder: payOrder_, payVerify: payVerify_,
     staffLogin: staffLogin_, staffMember: staffMember_, staffCreate: staffCreate_, staffAddStay: staffAddStay_,
     staffRedeemStart: staffRedeemStart_, staffRedeemConfirm: staffRedeemConfirm_, staffAdjust: staffAdjust_, staffRecent: staffRecent_
@@ -723,7 +723,7 @@ function apiPassSet_(req) {
 /** A member's stays (from the staff app) and bookings, newest first. */
 function memberStays_(phone) {
   if (typeof deskDb_ !== 'function') return { stays: [], bookings: [] };
-  var db = deskDb_(), stays = [], bookings = [];
+  var db = deskDb_(), stays = [], bookings = [], core = deskCore(db);
   try {
     db.all('stays').forEach(function (s) {
       if (String(s.phone) !== phone || (s.status !== 'Checked out' && s.status !== 'In house')) return;
@@ -733,10 +733,17 @@ function memberStays_(phone) {
     db.all('bookings').forEach(function (b) {
       if (String(b.phone) !== phone) return;
       bookings.push({ id: b.id, status: b.status, checkin: b.checkin, checkout: b.checkout, nights: b.nights, guests: b.guests, rooms: b.rooms, roomsNeeded: b.roomsNeeded,
-        roomType: b.roomType, rate: b.rate, total: b.total, advanceDue: b.advanceDue, advancePaid: b.advancePaid, refunded: b.refunded, created: b.created });
+        roomType: b.roomType, rate: b.rate, total: b.total, advanceDue: b.advanceDue, advancePaid: b.advancePaid, refunded: b.refunded, created: b.created, more: core._guestInfo(b) });
     });
   } catch (e) {}
   return { stays: stays.reverse(), bookings: bookings.reverse() };
+}
+
+/** A signed-in guest cancels (nothing paid) or asks to cancel (money paid): only their own bookings, by the phone of the session. */
+function apiBookingCancel_(req) {
+  var phone = sessionGet_(req.token, 'member');
+  var r = deskCore(deskDb_()).guestCancel({ _internal: true, phone: phone, id: req.id, reason: req.reason, agree: !!req.agree, undo: !!req.undo });
+  return { state: r.state, stays: memberStays_(phone) };
 }
 
 /** Members book in the app: lands in the staff app as Pending with their member rate. */
