@@ -273,6 +273,7 @@
     opt = opt || {};
     var g = d.guest || {}, paid = Number(d.paid || 0), back = Number(d.refunded || 0), kept = Math.max(0, paid - back), total = Number(d.total || 0), bal = Math.max(0, total - paid);
     var nr = (d.rooms || []).length || Number(d.roomsNeeded) || 1; if (!d.roomType || /^any$/i.test(d.roomType)) d.roomType = 'Room';
+    var house = d.status === 'Cancelled' && d.kind === 'house', byGuest = d.kind === 'guest'; // who cancelled: can be corrected by the desk, the invoice follows
     var ns = d.status !== 'Cancelled', n = Number(d.daysBefore), free = Number(d.freeDays || 3), site = HOTEL.web;
     var refs = (d.payments || []).filter(function (p) { return Number(p.amount) < 0; });
     var pays = (d.payments || []).map(function (p) {
@@ -285,15 +286,18 @@
       (d.fest ? ' In the festival months rooms are booked two to three months ahead, so a room released late usually stays empty.' : ' A room released at short notice usually stays empty.') + '</p>';
     var where = '<p><b>Where this policy is published:</b> on our website ' + site + ' (Cancellation policy, and Terms &amp; house rules), on the booking form, and in the booking and confirmation messages sent to you before the advance was paid.</p>';
     var box;
-    if (ns) box = '<div class="ns"><div class="big">No-show · advance not refundable</div><p>The guest did not arrive on the booked check-in date' + (d.closed ? ' and the booking was closed' + when : '') + '. ' +
+    if (house) box = '<div class="ns ' + (kept > 0 ? 'part' : 'ok') + '"><div class="big">Cancelled by the guest house' + (kept > 0 ? ' · refund due to you' : back > 0 ? ' · advance refunded in full' : '') + '</div><p>We are sorry: ' + HOTEL.name + ' had to cancel this booking' + when + '. The guest did not cancel it, so the cancellation policy does not apply and <b>the full advance is returned</b>.</p>' +
+        (back > 0 ? '<p>Refund paid to the guest: ' + refLine + '. A refund can take a few working days to reach your account.</p>' : '') + (kept > 0 ? '<p>Refund still to be paid to the guest: <b>' + inr(kept) + '</b>.</p>' : '') + '<p>Nothing is payable on this booking.</p></div>';
+    else if (ns && kept <= 0) box = '<div class="ns ok"><div class="big">No-show' + (back > 0 ? ' · advance refunded' : '') + '</div><p>The guest did not arrive on the booked check-in date' + (d.closed ? ' and the booking was closed' + when : '') + '. ' + (back > 0 ? 'The advance of <b>' + inr(back) + '</b> has been refunded: ' + refLine + '. ' : 'No advance is held. ') + 'Nothing is payable on this booking.</p></div>';
+    else if (ns) box = '<div class="ns"><div class="big">No-show · advance not refundable</div><p>The guest did not arrive on the booked check-in date' + (d.closed ? ' and the booking was closed' + when : '') + '. ' +
         'As per the cancellation policy of ' + HOTEL.name + ', the advance of <b>' + inr(kept) + '</b> is <b>not refundable</b> for a no-show and cannot be moved to another date. ' +
         'The balance of ' + inr(bal) + ' that would have been paid at check-in is no longer payable.</p>' + (back > 0 ? '<p>Refund paid to the guest: ' + refLine + '.</p>' : '') + why + where + '</div>';
-    else if (kept <= 0 && back > 0) box = '<div class="ns ok"><div class="big">Advance refunded in full</div><p>The booking was cancelled' + when + (isNaN(n) ? '' : ', ' + late) + '. ' +
+    else if (kept <= 0 && back > 0) box = '<div class="ns ok"><div class="big">Advance refunded in full</div><p>The booking was cancelled' + (byGuest ? ' by the guest' : '') + when + (isNaN(n) ? '' : ', ' + late) + '. ' +
         (d.fest || isNaN(n) || n < free ? '' : 'As per our cancellation policy, a booking cancelled ' + free + ' days or more before check-in gets the full advance back. ') +
         'The full advance of <b>' + inr(back) + '</b> has been <b>refunded</b>: ' + refLine + '.</p><p>A refund can take a few working days to reach your account. Nothing more is payable on this booking.</p></div>';
-    else if (kept > 0 && back > 0) box = '<div class="ns part"><div class="big">Part refund</div><p>The booking was cancelled' + when + (isNaN(n) ? '' : ', ' + late) + '. ' +
+    else if (kept > 0 && back > 0) box = '<div class="ns part"><div class="big">Part refund</div><p>The booking was cancelled' + (byGuest ? ' by the guest' : '') + when + (isNaN(n) ? '' : ', ' + late) + '. ' +
         'Refund paid to the guest: ' + refLine + '. The remaining advance of <b>' + inr(kept) + '</b> is <b>not refundable</b> under our cancellation policy and cannot be moved to another date.</p>' + why + where + '</div>';
-    else if (kept > 0) box = '<div class="ns"><div class="big">Non-refundable advance</div><p>The booking was cancelled' + when + (isNaN(n) ? '' : ', ' + late) + '. ' +
+    else if (kept > 0) box = '<div class="ns"><div class="big">Non-refundable advance</div><p>The booking was cancelled' + (byGuest ? ' by the guest' : '') + when + (isNaN(n) ? '' : ', ' + late) + '. ' +
         (d.fest ? 'The booked dates, ' + day(d.checkin) + ' to ' + day(d.checkout) + ', are in our <b>festival months (24 December to 31 March)</b>. For these dates the advance is <b>non-refundable</b> from the moment it is paid, whenever the booking is cancelled.'
           : 'Under our cancellation policy the full advance is refunded only when a booking is cancelled <b>' + free + ' days or more</b> before check-in. A booking cancelled later than that, on the day of arrival, or a no-show is <b>not refunded</b>.') +
         ' The advance of <b>' + inr(kept) + '</b> is therefore kept and cannot be moved to another date. The balance of ' + inr(bal) + ' that would have been paid at check-in is no longer payable.</p>' + why + where + '</div>';
@@ -306,7 +310,7 @@
       (opt.toolbar ? '<div class="toolbar"><span>' + name + ' ' + esc(d.no) + '</span><span class="tb-btns"><button type="button" onclick="if(window.nikadiPdf){window.nikadiPdf(this)}else{window.print()}">Download PDF</button><button type="button" class="tb-print" onclick="window.print()">Print</button></span></div>' : '') + '<div class="sheet">' +
       '<img class="wm" src="' + esc(opt.logo || HOTEL.logo) + '" alt="" aria-hidden="true">' +
       '<header class="top"><div class="brand"><img class="logo" src="' + esc(opt.logo || HOTEL.logo) + '" alt="' + HOTEL.name + '" width="150"></div>' +
-        '<div class="doc"><h1>CANCELLATION INVOICE</h1><div class="orig">' + (ns ? 'No-show' : 'Booking cancelled') + ' · advance receipt</div><table class="kv">' +
+        '<div class="doc"><h1>CANCELLATION INVOICE</h1><div class="orig">' + (ns ? 'No-show' : house ? 'Cancelled by the guest house' : byGuest ? 'Cancelled by the guest' : 'Booking cancelled') + ' · advance receipt</div><table class="kv">' +
           kv('Booking No.', '<b class="mono">' + esc(d.no) + '</b>') + kv('Document Date', day(d.date)) + (d.closed ? kv(ns ? 'Closed On' : 'Cancelled On', day(d.closed)) : '') + kv('Booked Arrival', day(d.checkin)) + kv('Booked Departure', day(d.checkout)) +
           kv('Rooms', esc(nr + ' × ' + (d.roomType || 'room') + ((d.rooms || []).length ? ' (No. ' + d.rooms.join(', ') + ')' : ''))) + kv('Guests (Pax)', d.guests) +
         '</table></div></header>' +
@@ -327,8 +331,8 @@
         '<div class="srow' + (back > 0 ? ' back' : '') + '"><span>Refunded to guest</span><span>' + inr(back > 0 ? -back : 0) + '</span></div>' +
         '<div class="srow"><span>Balance that was due at check-in</span><span>' + inr(bal) + '</span></div>' +
         '<div class="srow tot"><span>Balance now payable</span><span>' + inr(0) + '</span></div>' +
-        '<div class="srow bal' + (kept > 0 ? ' kept' : '') + '"><span>' + (kept > 0 ? 'Advance kept (not refundable)' : 'Advance kept') + '</span><span>' + inr(kept) + '</span></div>' +
-        '<div class="words">' + (kept > 0 ? 'Advance kept: Rupees ' + words(Math.round(kept)) + ' only' : back > 0 ? 'Refunded: Rupees ' + words(Math.round(back)) + ' only' : '') + '</div>' +
+        '<div class="srow bal' + (kept > 0 ? ' kept' : '') + '"><span>' + (house && kept > 0 ? 'Refund due to the guest' : kept > 0 ? 'Advance kept (not refundable)' : 'Advance kept') + '</span><span>' + inr(kept) + '</span></div>' +
+        '<div class="words">' + (kept > 0 ? (house ? 'Refund due: Rupees ' : 'Advance kept: Rupees ') + words(Math.round(kept)) + ' only' : back > 0 ? 'Refunded: Rupees ' + words(Math.round(back)) + ' only' : '') + '</div>' +
       '</div></div>' +
       '<div class="decl"><p>This document records the ' + (ns ? 'no-show' : 'cancellation') + ' of the booking and is the receipt for the advance received' + (back > 0 ? ' and the refund paid' : '') + '. It is not a tax invoice for a stay. Full cancellation policy: ' + site + '. For any question, please call or WhatsApp ' + HOTEL.phone + '.</p></div>' +
       '<div class="foot">' + HOTEL.name + ' · a unit of ' + HOTEL.company + ' · ' + HOTEL.address.join(', ') + '<br>' + HOTEL.phone + ' · ' + HOTEL.email + ' · ' + HOTEL.web +

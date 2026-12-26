@@ -40,7 +40,7 @@
     room_booked: 'A room you chose is already booked or occupied on those dates. Check the calendar and pick a free room.',
     phone_required: 'Please enter the guest\'s phone number.', wa_window_closed: 'More than 24 hours since the guest last wrote, so WhatsApp does not allow a free message. Call the guest instead.', wa_send_failed: 'The WhatsApp message could not be sent. Try again.', message_required: 'Write a message first.', no_pdf: 'The bill PDF is not ready yet. Try again in a moment.', same_amount: 'That is already the amount.', wa_not_connected: 'WhatsApp is not connected.', bad_guests: 'Please check the number of guests.',
     pick_rooms: 'Choose which room numbers this booking gets.', advance_required: 'Enter the amount received. A booking is confirmed only after money is received.',
-    ref_required: 'Enter the UPI or bank transaction reference number.', booking_closed: 'This booking is already closed.', no_booking: 'Booking not found.',
+    ref_required: 'Enter the UPI or bank transaction reference number.', booking_closed: 'This booking is already closed.', not_cancelled: 'This booking is not cancelled.', close_kind: 'Choose who cancelled.', close_date: 'The date cannot be in the future, or before the booking was made.', not_confirmed_ns: 'This booking was never confirmed, so it cannot be a no-show.', stay_over: 'The booked dates are over, so this booking cannot be opened again. Make a new booking instead.', no_booking: 'Booking not found.',
     not_arrival_day: 'A booking can be marked as no-show only on or after its check-in date.',
     reason_required: 'Please write the reason. The manager sees it.', refund_too_much: 'That is more than the guest has paid.',
     no_payment: 'This payment cannot be changed.', no_request: 'Request not found.', request_done: 'Someone already decided this request.',
@@ -2636,7 +2636,7 @@
     if (b.status === 'Checked in' && b.undoIn && mgr()) h += undoInBox(b.undoIn, b.undoInRooms, true);
     if (b.status === 'Cancelled') {
       var ckept = Math.max(0, b.advancePaid - b.refunded);
-      if (b.stmt) h += '<div class="bstat ' + (ckept > 0 ? 'k-bad' : 'k-ok') + '"><span><b>Cancellation invoice ready.</b> ' + (b.refunded > 0 ? inr(b.refunded) + ' refunded to the guest. ' : '') + (ckept > 0 ? inr(ckept) + ' of the advance is kept (cancellation policy' + (b.festNoRefund ? ', festival months: non-refundable advance' : '') + '). ' : 'Nothing is kept. ') + 'A refund given later is added to it automatically.</span></div>';
+      if (b.stmt) h += '<div class="bstat ' + (ckept > 0 ? 'k-bad' : 'k-ok') + '"><span><b>Cancellation invoice ready.</b> ' + (b.refunded > 0 ? inr(b.refunded) + ' refunded to the guest. ' : '') + (ckept > 0 && b.closeKind === 'house' ? '<b>' + inr(ckept) + ' is still to be refunded</b>, because we cancelled. Tap “Refund money” when it is sent. ' : ckept > 0 ? inr(ckept) + ' of the advance is kept (cancellation policy' + (b.festNoRefund ? ', festival months: non-refundable advance' : '') + '). ' : 'Nothing is kept. ') + 'A refund given later is added to it automatically.</span></div>';
       h += '<div class="btns">' + (b.phone ? '<button class="btn btn-' + (b.stmt ? 'gold' : 'line') + '" id="k-wcan" type="button">WhatsApp: cancellation message' + (b.stmt ? ' + invoice' : '') + '</button>' : '') + (b.stmt ? '<button class="btn btn-line" id="k-nspdf" type="button">View the cancellation invoice</button>' : '') + '</div>';
     }
     if (b.status === 'No-show') {
@@ -2645,7 +2645,10 @@
         '<div class="btns">' + (b.phone ? '<button class="btn btn-gold" id="k-wns" type="button">WhatsApp: no-show message + invoice</button>' : '') + '<button class="btn btn-line" id="k-nspdf" type="button">View the cancellation invoice</button></div>' +
         '<p class="small">The WhatsApp message carries a link to the cancellation invoice and advance receipt, so nothing has to be downloaded: the guest taps the link to see it or save it as a PDF.</p>';
     }
-    if ((b.status === 'Cancelled' || b.status === 'No-show') && b.advancePaid - b.refunded > 0) h += '<div class="btns"><button class="btn btn-quiet" id="k-ref" type="button">Refund money (' + inr(b.advancePaid - b.refunded) + ' kept)</button></div>';
+    if ((b.status === 'Cancelled' || b.status === 'No-show') && b.advancePaid - b.refunded > 0) h += '<div class="btns"><button class="btn btn-quiet" id="k-ref" type="button">Refund money (' + inr(b.advancePaid - b.refunded) + (b.closeKind === 'house' ? ' to refund' : ' kept') + ')</button></div>';
+    if ((b.status === 'Cancelled' || b.status === 'No-show') && mgr() && S.st.cancelEdit) h += '<div class="btns"><button class="btn btn-line" id="k-cedit" type="button">Change the cancellation</button>' + (b.canReopen ? '<button class="btn btn-line" id="k-reopen" type="button">Reverse the cancellation</button>' : '') + '</div>' +
+      '<p class="small">Change: guest cancelled, guest did not come, or we cancelled; also the date and the reason. The invoice and the WhatsApp message follow it.' + (b.canReopen ? ' Reverse: the booking is open again.' : ' The booked dates are over, so it cannot be opened again.') + '</p>';
+    if (b.closeLog && b.closeLog.length > 1 || (b.closeLog && b.closeLog.length && open)) h += '<details class="small"><summary>Cancellation history</summary>' + b.closeLog.slice().reverse().map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') + '</details>';
     if (b.payments.length) h += '<p class="small">Tap a payment to correct a mistake.' + (rcp() ? ' Changes go to the manager for approval.' : '') + '</p>';
     if (open && !b.comp && b.fest) h += b.festOld ? '<div class="note gold"><b>Festival months · old rule for this booking</b>The advance was recorded before 30 Nov 2026, when the guest was told the 3-day rule, so that rule still applies to this booking.</div>'
       : '<div class="note bad fest-note"><b>NON-REFUNDABLE ADVANCE · festival months</b>This stay is between 24 December and 31 March. The advance is not refunded if the guest cancels, and cannot be moved to another date.</div>';
@@ -2663,6 +2666,8 @@
     if (open && mgr() && !b.comp) q('#k-adv').onclick = function () { openAdvance(b, body); };
     if (q('#k-edit')) q('#k-edit').onclick = function () { openBookingForm(b, body); };
     if (q('#k-cancel')) q('#k-cancel').onclick = function () { openCancel(b, body); };
+    if (q('#k-cedit')) q('#k-cedit').onclick = function () { openCloseEdit(b, body); };
+    if (q('#k-reopen')) q('#k-reopen').onclick = function () { openReopen(b, body); };
     if (q('#k-pay')) q('#k-pay').onclick = function () { openBookingPay(b, body); };
     if (q('#k-ref')) q('#k-ref').onclick = function () { openRefund('booking', b, body); };
     $$('[data-pay]', body).forEach(function (row) { row.onclick = function () { var p = b.payments.filter(function (x) { return x.id === row.dataset.pay; })[0]; if (p) openVoid(p, 'booking', body); }; });
@@ -3001,6 +3006,61 @@
     };
   }
 
+  /* who cancelled: used when cancelling and when correcting it later */
+  var CLOSE_K = { guest: 'Guest cancelled', noshow: 'Guest did not come', house: 'We cancelled', nopay: 'Advance not received' };
+  function closeKey(label) { return Object.keys(CLOSE_K).filter(function (k) { return CLOSE_K[k] === label; })[0] || ''; }
+  function openCloseEdit(b, parentBody) {
+    var body = openSheet('Change the cancellation', 'dirty'), t = S.st.today, held = Math.max(0, b.advancePaid - b.refunded), day0 = String(b.closedAt || t).slice(0, 10);
+    var ks = ['guest'].concat(b.wasConfirmed && b.checkin <= t ? ['noshow'] : [], ['house'], b.wasConfirmed ? [] : ['nopay']); if (ks.indexOf(b.closeKind) < 0) ks.push(b.closeKind);
+    body.innerHTML = '<div class="note"><b>' + esc(b.guest) + ' · ' + esc(dShort(b.checkin)) + ' to ' + esc(dShort(b.checkout)) + '</b>Now: ' + esc(CLOSE_K[b.closeKind] || b.status) + (b.advancePaid > 0 ? ' · advance ' + inr(b.advancePaid) + (b.refunded > 0 ? ', refunded ' + inr(b.refunded) : '') : '') + '</div>' +
+      '<div class="field"><span>What happened</span>' + seg('ck', ks.map(function (k) { return CLOSE_K[k]; }), CLOSE_K[b.closeKind]) + '</div>' +
+      field('Date it was cancelled', '<input class="input" type="date" id="x-date" max="' + t + '" value="' + day0 + '">') +
+      field('Reason (for us, the guest does not see it)', '<input class="input" id="x-why" maxlength="160" value="' + esc(b.closeWhy || '') + '" placeholder="e.g. Train cancelled, room repair">') +
+      '<div id="x-tell"></div>' + (rcp() && b.advancePaid > 0 ? '<div class="note gold"><b>Needs approval</b>Money is recorded on this booking, so the change is sent to the manager. Please write the reason.</div>' : '') +
+      '<p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" id="go" type="button">Save the change</button>';
+    function tell() {
+      var k = closeKey(segVal(body, 'ck')), d = $('#x-date', body).value || day0, n = nights(d, b.checkin), x = '';
+      if (b.advancePaid > 0) {
+        if (k === 'house') x = '<div class="note ' + (held > 0 ? 'bad' : 'ok') + '"><b>We cancelled: full refund</b>The invoice says we cancelled and that the whole advance goes back. ' + (held > 0 ? inr(held) + ' is still with us: after saving, tap “Refund money” and record it.' : 'Everything is refunded already.') + '</div>';
+        else if (k === 'noshow') x = '<div class="note"><b>Guest did not come</b>The invoice says no-show' + (held > 0 ? ' and that ' + inr(held) + ' is not refundable.' : ', and that the advance was refunded.') + '</div>';
+        else x = '<div class="note"><b>' + esc(CLOSE_K[k] || '') + (n >= 0 ? ' · ' + n + (n === 1 ? ' day' : ' days') + ' before check-in' : '') + '</b>' + (held <= 0 ? 'The invoice says the advance was refunded in full.' : b.festNoRefund ? 'Festival months: the invoice says ' + inr(held) + ' is not refundable.' : n >= 3 ? 'With this date the policy gives the full advance back. ' + inr(held) + ' is still with us: record the refund with “Refund money”.' : 'Less than 3 days before check-in: the invoice says ' + inr(held) + ' is not refundable.') + '</div>';
+      }
+      $('#x-tell', body).innerHTML = x;
+    }
+    wireSegs(body, tell); $('#x-date', body).onchange = tell; tell();
+    $('#go', body).onclick = function () {
+      submit(this, $('#err', body), 'deskBookingCloseEdit', { id: b.id, kind: closeKey(segVal(body, 'ck')), date: $('#x-date', body).value, reason: $('#x-why', body).value }, function (r) { toast('Cancellation updated' + (r.booking.stmt ? '. The invoice is updated too' : '')); X.cal = null; X.bookings = null; WK.data = null; closeSheet(); drawBooking(parentBody, r.booking); refresh(); });
+    };
+  }
+  function openReopen(b, parentBody) {
+    var body = openSheet('Reverse the cancellation', 'arr'), refs = b.payments.filter(function (p) { return p.amount < 0; }), want = Math.max(1, b.roomsNeeded), picked = [], fr = null, undo = {};
+    body.innerHTML = '<div class="note"><b>' + esc(b.guest) + ' · ' + esc(dShort(b.checkin)) + ' to ' + esc(dShort(b.checkout)) + '</b>' + b.guests + ' guests · ' + want + (want > 1 ? ' rooms' : ' room') + '</div>' +
+      refs.map(function (p) { return '<div class="field"><span>Refund of ' + inr(-p.amount) + ' (' + esc(p.method) + ', ' + esc(tShort(p.at)) + ')</span>' + seg('rf-' + p.id, ['Sent to the guest', 'Not sent: remove it'], 'Sent to the guest') + '</div>'; }).join('') +
+      '<div id="r-tell"></div><div class="field" id="r-rooms"><span class="label">Rooms (free on these dates)</span><div class="pick" id="c-pick"><span class="small">Checking free rooms…</span></div></div>' +
+      field('Reason', '<input class="input" id="x-why" maxlength="160" placeholder="e.g. Guest is coming after all">') + (rcp() && b.wasConfirmed ? '<div class="note gold"><b>Needs approval</b>This is sent to the manager. The booking opens again when they approve it.</div>' : '') +
+      '<p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" id="go" type="button">Open the booking again</button>';
+    function calc() {
+      var back = 0; undo = {}; refs.forEach(function (p) { if (/^Not/.test(segVal(body, 'rf-' + p.id))) { undo[p.id] = 1; back -= p.amount; } });
+      var held = Math.max(0, b.advancePaid - b.refunded + back), conf = b.wasConfirmed && (b.comp || held > 0);
+      $('#r-rooms', body).hidden = !conf;
+      $('#r-tell', body).innerHTML = conf ? '<div class="note ok"><b>It becomes Confirmed again</b>' + (b.comp ? 'Free stay: the rooms are blocked again.' : 'Advance with us: ' + inr(held) + '. Balance at check-in: ' + inr(Math.max(0, b.total - held)) + '. The rooms are blocked again, and the guest’s link shows the booking confirmation instead of the cancellation invoice.') + '</div>'
+        : '<div class="note gold"><b>It becomes Pending</b>No advance is with us, so no room is held yet. Take the advance and confirm it as usual.</div>';
+      return conf;
+    }
+    wireSegs(body, calc); var go = $('#go', body); calc();
+    if (b.wasConfirmed) freeRooms(b.checkin, b.checkout, b.id).then(function (x) {
+      fr = x; picked = b.rooms.filter(function (n) { return fr[n] === true; }); var pk = $('#c-pick', body), gone = b.rooms.filter(function (n) { return fr[n] !== true; });
+      pk.innerHTML = S.st.rooms.map(function (r) { return '<button type="button" data-room="' + r.room + '" aria-pressed="' + (picked.indexOf(r.room) >= 0) + '"' + (fr[r.room] === true ? '' : ' disabled title="' + esc(fr[r.room] || '') + '"') + '>' + r.room + '<small>' + esc(r.type.replace('Deluxe ', '')) + '</small></button>'; }).join('') +
+        (gone.length ? '<p class="err" style="grid-column:1/-1">Room ' + gone.join(', ') + (gone.length > 1 ? ' are' : ' is') + ' taken by another guest now. Choose ' + (want > 1 ? want + ' free rooms.' : 'a free room.') + ' The agreed rate stays the same.</p>' : '');
+      pk.onclick = function (e) { var x = e.target.closest('button'); if (!x || x.disabled) return; var n = Number(x.dataset.room), i = picked.indexOf(n); if (i >= 0) picked.splice(i, 1); else picked.push(n); x.setAttribute('aria-pressed', i < 0); };
+    }, function (e) { $('#c-pick', body).innerHTML = '<p class="err">' + esc(errText(e)) + '</p>'; });
+    go.onclick = function () {
+      var conf = calc();
+      if (conf && picked.length !== want) { $('#err', body).textContent = 'Choose ' + want + (want > 1 ? ' rooms.' : ' room.'); return; }
+      submit(this, $('#err', body), 'deskBookingReopen', { id: b.id, undo: Object.keys(undo), rooms: conf ? picked : [], reason: $('#x-why', body).value }, function (r) { vibrate(); toast(r.booking.status === 'Confirmed' ? 'Booking is confirmed again: room ' + r.booking.rooms.join(', ') : 'Booking is open again, waiting for the advance'); X.cal = null; X.bookings = null; WK.data = null; closeSheet(); drawBooking(parentBody, r.booking); refresh(); });
+    };
+  }
+
   function openCancel(b, parentBody) {
     var body = openSheet('Cancel booking', 'dirty');
     var paid = b.advancePaid - b.refunded, refund = b.refundable || 0, days = b.daysBefore;
@@ -3008,21 +3068,35 @@
       : b.festNoRefund ? '<div class="note bad fest-note"><b>No refund · NON-REFUNDABLE ADVANCE (festival months)</b>This stay is between 24 December and 31 March, so the advance of ' + inr(paid) + ' is kept whenever the booking is cancelled. It cannot be moved to another date.' + (owner() ? ' Only you, the owner, can give back a different amount below.' : '') + '</div>'
       : refund > 0 ? '<div class="note ok"><b>Full refund: ' + inr(refund) + '</b>Cancelled ' + days + ' days before check-in (3 or more days), so the full advance is refunded.' + (b.festOld ? ' This is a festival-month stay, but the advance was recorded before 30 Nov 2026, so the old 3-day rule applies to it.' : '') + '</div>'
       : '<div class="note bad"><b>No refund</b>' + (days < 0 ? 'The check-in date has passed.' : days === 0 ? 'Cancelled on the day of arrival.' : 'Cancelled ' + days + (days === 1 ? ' day' : ' days') + ' before check-in (less than 3).') + ' The advance of ' + inr(paid) + ' is kept, as per the policy. It cannot be moved to another date.</div>';
-    body.innerHTML = outcome +
-      (b.status === 'Confirmed' && (refund > 0 || owner()) ? (owner() ? field('Refund amount (₹)' + (refund > 0 ? '' : ' (owner can change)'), '<input class="input" id="x-amt" inputmode="numeric" value="' + refund + '">') : '') +
+    var kinds = S.st.cancelEdit ? (b.status === 'Pending' ? ['nopay', 'guest', 'house'] : ['guest', 'house']) : [];
+    body.innerHTML = (kinds.length ? '<div class="field"><span>Who cancelled</span>' + seg('ck', kinds.map(function (k) { return CLOSE_K[k]; }), CLOSE_K[kinds[0]]) + '</div>' : '') + '<div id="x-out">' + outcome + '</div>' +
+      (kinds.length && b.status === 'Confirmed' && paid > 0 ? '<div class="field" id="x-later" hidden><span>Refund of ' + inr(paid) + '</span>' + seg('later', ['Send it now', 'I will send it later'], 'Send it now') + '</div>' : '') +
+      (b.status === 'Confirmed' && (refund > 0 || owner() || (kinds.length && paid > 0)) ? (owner() ? field('Refund amount (₹)' + (refund > 0 ? '' : ' (owner can change)'), '<input class="input" id="x-amt" inputmode="numeric" value="' + refund + '">') : '') +
         '<div id="x-how"' + (refund > 0 ? '' : ' hidden') + '><div class="field"><span>Refunded by</span>' + seg('method', S.st.methods, 'UPI') + '</div>' + refField('x-ref') + '</div>' : '') +
       field('Reason', '<input class="input" id="x-why" maxlength="160" placeholder="e.g. Guest changed plans">') +
       '<div class="policy"><b>Cancellation policy</b>' + esc(S.st.policy.text) + '</div>' +
       (rcp() && b.status === 'Confirmed' ? '<div class="note gold"><b>Needs approval</b>This booking has money recorded, so the cancellation is sent to the manager. It is cancelled when they approve it.</div>' : '') +
       '<p class="err" id="err" role="alert"></p><button class="btn btn-danger big-cta" id="go" type="button">' + (rcp() && b.status === 'Confirmed' ? 'Send cancellation for approval' : 'Cancel this booking') + '</button>';
-    wireSegs(body);
-    var amtEl = $('#x-amt', body);
-    if (amtEl) amtEl.addEventListener('input', function () { $('#x-how', body).hidden = !(Number(amtEl.value.replace(/\D/g, '')) > 0); });
+    var amtEl = $('#x-amt', body), lat = $('#x-later', body), kWas = '';
+    function ckind() { return closeKey(segVal(body, 'ck')); }
+    function isLater() { return ckind() === 'house' && !!lat && /later/.test(segVal(body, 'later')); }
+    /* we cancel = the whole advance goes back; guest cancels = the policy decides */
+    function kindSet() {
+      var k = ckind(), house = k === 'house' && b.status === 'Confirmed'; if (!kinds.length) return;
+      if (lat) lat.hidden = !house;
+      $('#x-out', body).innerHTML = house && paid > 0 ? '<div class="note ok"><b>We cancel: full refund ' + inr(paid) + '</b>The guest did not cancel, so the policy does not apply and the whole advance goes back. The invoice and the message say so, with an apology.</div>' : outcome;
+      if (amtEl && k !== kWas) amtEl.value = house ? paid : refund; kWas = k;
+      if (amtEl) amtEl.closest('.field').hidden = isLater();
+      if ($('#x-how', body)) $('#x-how', body).hidden = isLater() || !(amtEl ? Number(amtEl.value.replace(/\D/g, '')) > 0 : (house ? paid : refund) > 0);
+    }
+    wireSegs(body, kindSet); kindSet();
+    if (amtEl) amtEl.addEventListener('input', function () { $('#x-how', body).hidden = isLater() || !(Number(amtEl.value.replace(/\D/g, '')) > 0); });
     $('#go', body).onclick = function () {
       var x = this;
       if (!x.dataset.sure) { x.dataset.sure = 1; x.textContent = 'Tap again to confirm'; return; }
       var d = { id: b.id, reason: $('#x-why', body).value };
-      if (amtEl) d.refund = amtEl.value.replace(/\D/g, '');
+      if (kinds.length) d.kind = ckind(); if (isLater()) d.later = true;
+      if (amtEl && !isLater()) d.refund = amtEl.value.replace(/\D/g, '');
       if ($('#x-how', body)) { d.method = segVal(body, 'method'); d.ref = $('#x-ref', body).value; }
       submit(x, $('#err', body), 'deskBookingCancel', d, function (r) { toast('Booking cancelled'); X.cal = null; X.bookings = null; closeSheet(); drawBooking(parentBody, r.booking); refresh(); });
     };
@@ -3079,7 +3153,7 @@
   }
 
   /* ---------- Approvals (managers) / My requests (reception) ---------- */
-  var TYPE_LABEL = { editCharge: 'Bill item', refund: 'Refund', voidPayment: 'Payment correction', payAmount: 'Payment amount change', updateStay: 'Rate change', bookingUpdate: 'Rate change', bookingCancel: 'Cancellation', bookingRefund: 'Refund', undoCheckout: 'Reverse check-out', undoCheckin: 'Reverse check-in' };
+  var TYPE_LABEL = { editCharge: 'Bill item', refund: 'Refund', voidPayment: 'Payment correction', payAmount: 'Payment amount change', updateStay: 'Rate change', bookingUpdate: 'Rate change', bookingCancel: 'Cancellation', bookingCloseEdit: 'Cancellation changed', bookingReopen: 'Cancellation reversed', bookingRefund: 'Refund', undoCheckout: 'Reverse check-out', undoCheckin: 'Reverse check-in' };
   var REQ = null;
   function viewApprovals(v) {
     var title = approver() ? 'Approvals' : 'My requests';
@@ -3733,7 +3807,7 @@
   /* ---------- Change log (owner only, new server): who changed what ---------- */
   var CL = { rows: null, who: '', more: true, people: [] };
   var CL_ACT = { deskCheckIn: 'Check-in', deskCheckOut: 'Check-out', deskUpdateStay: 'Edit stay', deskCharge: 'Item added', deskEditCharge: 'Item changed', deskPay: 'Payment', deskRefund: 'Refund', deskVoidPayment: 'Payment cancelled',
-    deskPayAmount: 'Payment amount changed', deskBookingSave: 'Booking', deskBookingConfirm: 'Booking confirmed', deskBookingCancel: 'Booking cancelled', deskBookingUpdate: 'Booking changed', deskRoomStatus: 'Room status', deskServiceDone: 'Housekeeping',
+    deskPayAmount: 'Payment amount changed', deskBookingSave: 'Booking', deskBookingConfirm: 'Booking confirmed', deskBookingCancel: 'Booking cancelled', deskBookingCloseEdit: 'Cancellation changed', deskBookingReopen: 'Cancellation reversed', deskBookingUpdate: 'Booking changed', deskRoomStatus: 'Room status', deskServiceDone: 'Housekeeping',
     deskStock: 'Stock', deskExpenseSave: 'Expense', deskCommissionSave: 'Commission', deskIdSave: 'ID copy', deskItemSave: 'Item / price', deskStaffSave: 'Team', deskApprove: 'Approval', deskKit: 'Free kit', deskBillEdit: 'Bill edited',
     deskOwnBillSave: 'Own bill', timer: 'Automatic (timer)', 'whatsapp-webhook': 'WhatsApp bot', join: 'Member joined (website)', book: 'Booking (website)' };
   function clAct(a) { return CL_ACT[a] || String(a || '').replace(/^desk/, '').replace(/([a-z])([A-Z])/g, '$1 $2') || 'Change'; }
@@ -3796,6 +3870,7 @@
       ['Photos of GH', 'More → Photos of GH: the website photos in folders (Deluxe Double, Deluxe Twin, Reception, Common spaces, Building & views). On a phone: tap photos to select, tap Share and choose WhatsApp. On a computer: tap a photo → Copy → paste it in WhatsApp Web, or select several and Download. The same photos are also in Google Drive → Photos of GH.'],
       ['Dummy bookings', 'Rooms screen → the small Dummy switch next to To clean (front desk only). Green = on: tap any free room and it shows as Booked in pink; tap it again to free it. No details to fill. Only the screen changes; real bookings, the website and prices are not affected. Turn the switch off to show the real rooms again.'],
       ['Ready WhatsApp messages', 'WhatsApp → Ready messages (or the gold bar). Folder 1 “Welcome & check-in”: booking confirmed, how to reach us, welcome, anything you need, membership. Folder 2 “Check-out, bill & review”: check-out reminder, bill + review, bill only, thank you + Google review, come again. Tap a message: WhatsApp opens with it written, press send. Edit changes the words first. A tick shows who sent it and when.'],
+      ['Cancelled by mistake, or for another reason', 'Open the cancelled booking. “Change the cancellation”: guest cancelled, guest did not come, or we cancelled; the date and the reason. “Reverse the cancellation”: the booking is open again with its advance and rooms. The invoice and the WhatsApp message always follow the latest version.'],
       ['WhatsApp next to the staff app', 'On a computer: Open WhatsApp in the left menu. The first time, follow the steps to connect our number (scan the code with the main guest house phone). After that it stays connected, and every message you tap in this app opens in that window. On a phone: More → WhatsApp → Open WhatsApp.'],
       ['WhatsApp', 'WhatsApp → lists: New enquiry, Advance paid (check the screenshot, then Confirm booking), Checked in, Member. Reply from the app inside 24 hours of the guest\'s last message.'],
       ['Expenses & commission', 'More → Expenses (with bill photo) and Commission (drivers / brokers with phone number).'],

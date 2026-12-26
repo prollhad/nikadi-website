@@ -855,3 +855,40 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
   console.log('booking confirmation:', okC, 'after cancel → invoice', !!after.statement && !after.confirmation);
   if (!okC || !after.statement || after.confirmation) throw new Error('booking confirmation failed ' + JSON.stringify({ early: early.error, f, after }));
 }
+
+{ // ---- cancellation corrected later and reversed (owner, 26 Dec 2026): invoice, money, rooms, links follow ----
+  const s = await call('deskState', { token: tok }), t0 = s.today, add = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10), y = +t0.slice(0, 4) + 3;
+  const B = (await import('../../staff/bill.js')).default, must = (r, w) => { if (!r.ok) throw new Error(w + ' ' + r.error); return r; }, chk = (c, w, x) => { if (!c) throw new Error('cancel edit: ' + w + ' ' + JSON.stringify(x || '')); };
+  const mk = async (ci, co, room, n) => { const a = must(await call('deskBookingCreate', { token: tok, guest: 'Edit Guest ' + n, phone: '98111007' + n, guests: 2, roomsNeeded: 1, roomType: 'any', checkin: ci, checkout: co, waOk: true, source: 'Phone' }), 'create'); return must(await call('deskBookingConfirm', { token: tok, id: a.booking.id, rooms: [room], amount: 3000, method: 'UPI', ref: 'R' + n }), 'confirm').booking; };
+  const doc = async (id) => { const l = must(await call('deskNoShowLink', { token: tok, id }), 'link'); const p = must(await call('deskStatementView', { id: l.url.split('?s=')[1] }), 'view'); return p.statement ? B.noShowHTML(p.statement, {}) : 'CONF ' + B.confirmHTML(p.confirmation, {}); };
+  // 1. guest cancels late, corrected to "we cancelled": refund due, then refunded, message is an apology
+  let b = await mk(y + '-06-10', y + '-06-12', 5, 31);
+  must(await call('deskBookingCancel', { token: tok, id: b.id, kind: 'guest', reason: 'x', refund: 0 }), 'cancel');
+  let h = await doc(b.id); chk(/Cancelled by the guest ·/.test(h) && /Advance kept \(not refundable\)/.test(h), 'guest doc');
+  let e = must(await call('deskBookingCloseEdit', { token: tok, id: b.id, kind: 'house', reason: 'Room repair' }), 'edit').booking;
+  h = await doc(b.id); chk(e.closeKind === 'house' && /refund due to you/.test(h) && /Refund due to the guest/.test(h) && !/Why the advance is kept/.test(h) && !/Room repair/.test(h), 'house doc', e);
+  let kit = must(await call('deskWaKit', { token: tok }), 'kit'); let row = JSON.stringify(kit).includes('We have had to cancel your reservation ' + b.id); 
+  must(await call('deskBookingRefund', { token: tok, id: b.id, amount: 3000, method: 'UPI', ref: 'BK1', reason: 'we cancelled' }), 'refund'); h = await doc(b.id); chk(/advance refunded in full/.test(h) && /BK1/.test(h), 'house refunded');
+  chk((await call('deskBookingCloseEdit', { token: tok, id: b.id, kind: 'noshow' })).error === 'not_arrival_day', 'noshow too early');
+  chk((await call('deskBookingCloseEdit', { token: tok, id: b.id, kind: 'house', date: add(t0, 1) })).error === 'close_date', 'future date');
+  // 2. reversed while the refund was really sent: pending, rooms free; then not possible twice
+  let r = must(await call('deskBookingReopen', { token: tok, id: b.id }), 'reopen').booking; chk(r.status === 'Pending' && !r.rooms.length && r.closeLog.length === 3, 'pending', r);
+  chk((await call('deskBookingReopen', { token: tok, id: b.id })).error === 'not_cancelled', 'twice');
+  // 3. refund never sent: removed, confirmed again in another room when the old one is taken
+  b = await mk(y + '-07-10', y + '-07-12', 5, 32);
+  must(await call('deskBookingCancel', { token: tok, id: b.id, kind: 'guest', reason: 'x', method: 'UPI', ref: 'NOTSENT' }), 'cancel2');
+  await mk(y + '-07-11', y + '-07-13', 5, 33);
+  let c = (await call('deskBooking', { token: tok, id: b.id })).booking, pid = c.payments.filter(p => p.amount < 0).map(p => p.id);
+  chk((await call('deskBookingReopen', { token: tok, id: b.id, undo: pid })).error === 'room_booked', 'clash');
+  chk((await call('deskBooking', { token: tok, id: b.id })).booking.refunded === 3000, 'clash must not touch money');
+  r = must(await call('deskBookingReopen', { token: tok, id: b.id, undo: pid, rooms: [3] }), 'reopen2').booking; chk(r.status === 'Confirmed' && r.rooms[0] === 3 && r.refunded === 0 && r.advancePaid === 3000 && r.total === b.total, 'confirmed again', r);
+  let cv = must(await call('deskConfirmation', { token: tok, id: b.id }), 'conf'); let pub = await call('deskStatementView', { id: cv.url.split('?s=')[1] }); chk(!!pub.confirmation, 'link shows confirmation');
+  // 4. we cancel, refund later
+  r = must(await call('deskBookingCancel', { token: tok, id: b.id, kind: 'house', later: true, reason: 'overbooked' }), 'house later').booking; chk(r.status === 'Cancelled' && r.refunded === 0 && /still to refund/.test(r.closeNote), 'later', r);
+  // 5. no-show corrected to cancelled by guest 5 days earlier, and back
+  b = await mk(t0, add(t0, 2), (await call('deskCalendar', { token: tok, from: t0, days: 3 })).rooms.map(x => x.room).find(n => true && !s.rooms.find(z => z.room === n && z.status === 'Occupied')), 34).catch(() => null);
+  if (b) { must(await call('deskBookingNoShow', { token: tok, id: b.id }), 'ns'); chk(/no-show/i.test(await doc(b.id)), 'ns doc'); e = must(await call('deskBookingCloseEdit', { token: tok, id: b.id, kind: 'guest', reason: 'called us' }), 'ns→guest').booking; chk(e.status === 'Cancelled', 'ns→guest'); chk(/Cancelled by the guest/.test(await doc(b.id)), 'doc guest');
+    e = must(await call('deskBookingCloseEdit', { token: tok, id: b.id, kind: 'noshow' }), 'back').booking; chk(e.status === 'No-show', 'back ns'); r = must(await call('deskBookingReopen', { token: tok, id: b.id }), 'late guest').booking; chk(r.status === 'Confirmed', 'late guest came'); must(await call('deskBookingCancel', { token: tok, id: b.id, refund: 0, reason: 'x' }), 'clean'); }
+  console.log('cancellation edit + reverse: true · apology message', row, '· same-day no-show tested', !!b);
+  if (!row) throw new Error('apology message missing');
+}
