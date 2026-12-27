@@ -1712,7 +1712,7 @@ try{
   if(cur!=='en')document.addEventListener('click',function(e){var a=e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href');if(/^\/(?:[\w-]+\.html)?(?:#.*)?$/.test(h)){var u=new URL(h,location.href);u.searchParams.set('lang',cur);a.href=u.pathname+u.search+u.hash;}},true);
   if(cur==='en')return;
   var done=function(){document.documentElement.classList.remove('i18n-wait');};
-  fetch('/data/i18n/'+cur+'.json?v=11').then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(D){try{apply(D);}catch(e){console.error(e);}done();try{document.dispatchEvent(new Event('nk:lang'));}catch(e){}}).catch(done);
+  fetch('/data/i18n/'+cur+'.json?v=12').then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(D){try{apply(D);}catch(e){console.error(e);}done();try{document.dispatchEvent(new Event('nk:lang'));}catch(e){}}).catch(done);
 })();
 
 }catch(e){console.error("[nikadi part 26]",e);}
@@ -2025,16 +2025,19 @@ try{
   /* coupons: prices and timings come from the staff app; lunch for today closes at 10 AM */
   var ns=[].slice.call(document.querySelectorAll('#prasadam [data-k]')),D=$('cpD');
   function ist(){return new Date(Date.now()+198e5).toISOString();}
-  function late(){return+ist().slice(11,13)>=10;}
-  (function(){var t=ist().slice(0,10);D.min=t;D.value=late()?new Date(Date.now()+198e5+864e5).toISOString().slice(0,10):t;})();
+  function late(){return ist().slice(11,16)>'10:00';}
+  var EK='2027-01-03 2027-01-19 2027-02-02 2027-02-17 2027-03-04 2027-03-19 2027-04-02 2027-04-17 2027-05-02 2027-05-16 2027-06-01 2027-06-15 2027-06-30 2027-07-14 2027-07-30 2027-08-13 2027-08-28 2027-09-12 2027-09-26 2027-10-11 2027-10-26 2027-11-10 2027-11-24 2027-12-09 2027-12-23 2028-01-08 2028-01-22'.split(' ');function next(d){return new Date(Date.parse(d+'T00:00Z')+864e5).toISOString().slice(0,10);}
+  function nice(d){d=d.split('-');return+d[2]+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d[1]-1]+' '+d[0];}
+  function nextEk(){var t=ist().slice(0,10),n=EK.filter(function(d){return d>=t;})[0];$('cpNx').hidden=!n;if(n)$('cpNd').textContent=nice(n);}
+  (function(){var t=ist().slice(0,10);D.min=t;if(late())t=next(t);while(EK.indexOf(t)>=0)t=next(t);D.value=t;nextEk();})();
   ns.forEach(function(n){var w=n.parentNode,bs=w.querySelectorAll('button');function add(d){n.textContent=Math.max(0,Math.min(30,+n.textContent+d));sum();}bs[0].onclick=function(){add(-1);};bs[1].onclick=function(){add(1);};});
-  function sum(){var shut=D.value===ist().slice(0,10)&&late(),c=0,a=0,ask=false,L=[];$('cpW').hidden=!shut;
-    ns.forEach(function(n){var lunch=!/dinner/.test(n.dataset.k),off=shut&&lunch,row=n.parentNode.parentNode;row.classList.toggle('off',off);if(off)n.textContent='0';var q=+n.textContent,p=+n.dataset.p;n.parentNode.classList.toggle('has',q>0);if(!q)return;c+=q;a+=q*p;if(!p)ask=true;L.push(q+' × '+n.dataset.n);});
+  function sum(){var ek=EK.indexOf(D.value)>=0,shut=!ek&&D.value===ist().slice(0,10)&&late(),c=0,a=0,ask=false,L=[];$('cpW').hidden=!shut;$('cpK').hidden=!ek;
+    ns.forEach(function(n){var lunch=!/dinner/.test(n.dataset.k),off=ek||(shut&&lunch),row=n.parentNode.parentNode;row.classList.toggle('off',off);if(off)n.textContent='0';var q=+n.textContent,p=+n.dataset.p;n.parentNode.classList.toggle('has',q>0);if(!q)return;c+=q;a+=q*p;if(!p)ask=true;L.push(q+' × '+n.dataset.n);});
     $('cpN').innerHTML=c?'<span data-noi18n style="color:inherit">'+c+'</span> <span style="color:inherit">'+(c===1?'coupon':'coupons')+'</span>'+(a?'<span data-noi18n style="color:inherit"> · ₹'+a.toLocaleString('en-IN')+(ask?' +':'')+'</span>':''):'Choose your coupons';$('cpL').textContent=L.join(' · ');
     var d=D.value.split('-'),day=d.length===3?+d[2]+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d[1]-1]+' '+d[0]:'';
     $('cpB').href='https://wa.me/917501101137?text='+encodeURIComponent('Hare Krishna! I would like prasadam coupons for '+day+':\n'+L.map(function(x){return'• '+x;}).join('\n')+(a?'\nTotal: ₹'+a.toLocaleString('en-IN')+(ask?' + the price you tell me':''):'')+'\n\nPlease tell me if they are available. I will then pay in full.\nMy name and room number: ');}
   D.onchange=sum;sum();
-  fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'deskCoupons'})}).then(function(r){return r.json();}).then(function(j){if(!j||!j.ok)return;j.list.forEach(function(k){k.rows.forEach(function(r){var n=ns.filter(function(z){return z.dataset.k===r.key;})[0];if(!n)return;var row=n.parentNode.parentNode,pr=row.querySelector('[data-pr]');n.dataset.p=r.price;pr.textContent=r.price?'₹'+r.price:'Price from reception';pr.classList.toggle('no',!r.price);row.querySelector('[data-t]').textContent=r.time;});});sum();}).catch(function(){});
+  fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'deskCoupons'})}).then(function(r){return r.json();}).then(function(j){if(!j||!j.ok)return;if(j.off&&j.off.length){EK=j.off;nextEk();}j.list.forEach(function(k){k.rows.forEach(function(r){var n=ns.filter(function(z){return z.dataset.k===r.key;})[0];if(!n)return;var row=n.parentNode.parentNode,pr=row.querySelector('[data-pr]');n.dataset.p=r.price;pr.textContent=r.price?'₹'+r.price:'Price from reception';pr.classList.toggle('no',!r.price);row.querySelector('[data-t]').textContent=r.time;});});sum();}).catch(function(){});
 })();
 
 }catch(e){console.error("[nikadi part 32]",e);}

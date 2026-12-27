@@ -4891,5 +4891,68 @@
 "Prabhupada Kitchen, зал с кондиционером, Вамши Бхаван",
 "Prabhupada Kitchen，Vamsi Bhavan 空调餐厅",
 "Prabhupada Kitchen, sala con aire acondicionado, Vamsi Bhavan"
+],
+"You pay exactly the ISKCON coupon price.": [
+"আপনি ISKCON কুপনের ঠিক যা দাম, সেটাই দেন।",
+"आप ठीक वही देते हैं जो ISKCON कूपन की कीमत है।",
+"Вы платите ровно столько, сколько купон стоит в ISKCON.",
+"您只需支付 ISKCON 餐券原价。",
+"Usted paga exactamente el precio del cupón en ISKCON."
+],
+"We simply provide the service: we purchase the coupons, collect them and give them to you, for an easier, hassle-free stay.": [
+"আমরা শুধু পরিষেবাটি দিই: কুপন কিনি, সংগ্রহ করি ও আপনার হাতে দিই, যাতে আপনার থাকা সহজ ও ঝামেলামুক্ত হয়।",
+"हम केवल सेवा देते हैं: कूपन ख़रीदते हैं, लेकर आते हैं और आपको देते हैं, ताकि आपका ठहरना आसान और बिना झंझट का हो।",
+"Мы лишь оказываем услугу: покупаем купоны, забираем их и передаём вам, чтобы ваш отдых был лёгким и без хлопот.",
+"我们只提供代办服务：购买、领取并送到您手中，让您的入住更轻松省心。",
+"Nosotros solo prestamos el servicio: compramos los cupones, los recogemos y se los entregamos, para una estancia más fácil y sin complicaciones."
+],
+"By 10 AM": [
+"সকাল ১০টার মধ্যে",
+"सुबह 10 बजे तक",
+"До 10:00",
+"上午10点前",
+"Antes de las 10:00"
+],
+"For lunch coupons for the same day, let us know by <strong>10 in the morning</strong>.": [
+"সেদিনের দুপুরের কুপনের জন্য <strong>সকাল ১০টার মধ্যে</strong> আমাদের জানান।",
+"उसी दिन के दोपहर के कूपन के लिए हमें <strong>सुबह 10 बजे तक</strong> बताएँ।",
+"О купонах на обед в тот же день сообщите нам <strong>до 10 утра</strong>.",
+"当日午餐券请在<strong>上午10点前</strong>告知我们。",
+"Para cupones de almuerzo del mismo día, avísenos <strong>antes de las 10 de la mañana</strong>."
+],
+"Off on Ekadashi": [
+"একাদশীতে বন্ধ",
+"एकादशी को बंद",
+"В Экадаши не работаем",
+"爱卡达西日暂停",
+"Sin servicio en Ekadashi"
+],
+"We do not provide the coupon service on Ekadashi.": [
+"একাদশীর দিন আমরা কুপন পরিষেবা দিই না।",
+"एकादशी के दिन हम कूपन सेवा नहीं देते।",
+"В Экадаши мы не оказываем услугу покупки купонов.",
+"爱卡达西日我们不提供餐券代购服务。",
+"En Ekadashi no ofrecemos el servicio de cupones."
+],
+"Next Ekadashi:": [
+"পরের একাদশী:",
+"अगली एकादशी:",
+"Ближайший Экадаши:",
+"下一个爱卡达西日：",
+"Próximo Ekadashi:"
+],
+"Pick the day and the coupons, and send us the message. Later dates can be asked for any time.": [
+"দিন ও কুপন বেছে আমাদের বার্তা পাঠান। পরের তারিখের জন্য যেকোনো সময় বলা যায়।",
+"दिन और कूपन चुनकर हमें संदेश भेजें। आगे की तारीख़ के लिए कभी भी कह सकते हैं।",
+"Выберите день и купоны и отправьте нам сообщение. На другие даты можно просить в любое время.",
+"选择日期和餐券，然后发消息给我们。之后的日期可随时预约。",
+"Elija el día y los cupones y envíenos el mensaje. Para fechas posteriores puede pedirlos en cualquier momento."
+],
+"This is Ekadashi. Our coupon service is off on this day, please choose another day.": [
+"এটি একাদশী। এই দিন আমাদের কুপন পরিষেবা বন্ধ, অন্য দিন বেছে নিন।",
+"यह एकादशी है। इस दिन हमारी कूपन सेवा बंद है, दूसरा दिन चुनें।",
+"Это Экадаши. В этот день услуга не работает, выберите другой день.",
+"这天是爱卡达西日，代购服务暂停，请选择其他日期。",
+"Es Ekadashi. Nuestro servicio de cupones no funciona ese día, elija otro."
 ]
 }
