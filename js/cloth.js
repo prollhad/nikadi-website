@@ -104,7 +104,7 @@
   function wet(m,t){var c=(t+m.off)%62;return c<34?Math.pow(1-c/34,.8):c<55?0:(c-55)/7;}
   function gust(t){return Math.max(.3,.78+.3*Math.sin(t*.37)+.22*Math.sin(t*.83+1.3)+.12*Math.sin(t*1.9+.4));}
   var VW,VH,sc,ox,dp,drops=[],dirty=false,bx=0,by=0,end=0;
-  function size(){dp=Math.min(2,devicePixelRatio||1);VW=box.clientWidth;VH=box.clientHeight;[cv,ov].forEach(function(c){c.width=Math.round(VW*dp);c.height=Math.round(VH*dp);});gl.viewport(0,0,cv.width,cv.height);rn.width=Math.round(innerWidth*dp);rn.height=Math.round((rn.clientHeight||innerHeight)*dp);var b=box.getBoundingClientRect(),f=document.querySelector('footer');bx=b.left;by=b.top+scrollY;end=(f?f.getBoundingClientRect().top+scrollY:document.documentElement.scrollHeight)-by;sc=Math.max(VW/1600,VH/400);ox=(VW-1600*sc)/2;}
+  function size(){dp=Math.min(2,devicePixelRatio||1);VW=box.clientWidth;sc=VW<700?VW/750:VW/1640;VH=Math.ceil(440*sc);box.style.height=VH+'px';/* the space follows the size of the clothes, so nothing is ever cut */[cv,ov].forEach(function(c){c.width=Math.round(VW*dp);c.height=Math.round(VH*dp);});gl.viewport(0,0,cv.width,cv.height);rn.width=Math.round(innerWidth*dp);rn.height=Math.round((rn.clientHeight||innerHeight)*dp);var b=box.getBoundingClientRect(),f=document.querySelector('footer');bx=b.left;by=b.top+scrollY;end=(f?f.getBoundingClientRect().top+scrollY:document.documentElement.scrollHeight)-by;ox=VW<700?VW/2-803*sc:(VW-1600*sc)/2;}
   function rope(x,t){var q=(x-ox)/sc/1600;return(34+248*q*(1-q)+Math.sin(q*Math.PI)*(1.6*Math.sin(t*.9)+1.1*Math.sin(t*1.7+q*5)))*sc;}
   function draw(t,dt,off){
     if(!off)cloth(t,dt);rain(t,dt);
@@ -116,7 +116,7 @@
     line(4.6,'#5e4419',.6*sc);line(3.6,'#c89a4a',0);line(1.1,'rgba(255,233,180,.75)',-.9*sc);
     g2.lineWidth=.9*sc;g2.strokeStyle='rgba(84,58,18,.7)';g2.beginPath();for(x=((ox%st)+st)%st-st;x<VW+st;x+=st){var ry=rope(x,t);g2.moveTo(x-1.4*sc,ry+1.7*sc);g2.lineTo(x+1.4*sc,ry-1.7*sc);}g2.stroke();
     L.forEach(function(m){
-      var cx=ox+m.x*sc,w=wet(m,t);if(cx+m.w*sc<-40||cx-m.w*sc>VW+40)return;
+      var cx=ox+m.x*sc,w=wet(m,t);if(VW<700&&(m.x<500||m.x>1100)){m._=null;return;} /* phone: the three in the middle, whole */
       var K=(rope(cx+20,t)-rope(cx-20,t))/40,O=[cx,rope(cx,t)-1.5*sc];
       gl.bindTexture(gl.TEXTURE_2D,m.t);gl.uniform1f(U.P,m.P);gl.uniform1f(U.A,m.a);gl.uniform1f(U.W,w);gl.uniform1f(U.G,G);gl.uniform3f(U.Q,m.p[0],m.p[1],m.p[2]==null?-1:m.p[2]);gl.uniform2f(U.O,O[0],O[1]);gl.uniform2f(U.S,m.w*sc,m.h*sc);gl.uniform1f(U.K,K);gl.drawElements(gl.TRIANGLES,ix.length,gl.UNSIGNED_SHORT,0);
       m.p.forEach(function(p){var px=cx+(p-.5)*m.w*sc,py=rope(px,t);g2.save();g2.translate(px,py);g2.rotate(K+Math.sin(t*1.3+m.P+p*4)*.03);g2.scale(sc,sc);var q=g2.createLinearGradient(-4,0,4,0);q.addColorStop(0,'#e9c484');q.addColorStop(.45,'#c4924a');q.addColorStop(1,'#7d5420');g2.fillStyle='rgba(0,0,0,.25)';g2.fillRect(-2.6,-8,7.4,27);g2.fillStyle=q;g2.beginPath();g2.moveTo(-3.2,-11);g2.lineTo(3.2,-11);g2.lineTo(4,17);g2.lineTo(.7,17);g2.lineTo(0,9);g2.lineTo(-.7,17);g2.lineTo(-4,17);g2.closePath();g2.fill();g2.fillStyle='#8d949c';g2.fillRect(-4.3,-1.6,8.6,2.1);g2.fillStyle='rgba(255,255,255,.6)';g2.fillRect(-4.3,-1.6,8.6,.7);g2.restore();});
@@ -127,7 +127,7 @@
   function rain(t,dt){
     var top=by-scrollY,Hh=rn.height/dp;if(dirty){g3.setTransform(1,0,0,1,0,0);g3.clearRect(0,0,rn.width,rn.height);dirty=false;}
     drops=drops.filter(function(d){
-      if(!d.f){if(top+VH<0)return false;d.r+=d.R/d.g*dt;var q=at(d.m,d.x,d.d,t,d.m._[0],d.m._[1],d.m._[2],d.m._[3],sc);d.vx=d.px==null?0:(q[0]-d.px)/Math.max(dt,.008);d.px=q[0];d.py=q[1];if(d.r>=d.R){d.f=1;d.vx=Math.max(-26,Math.min(26,d.vx*.5));}}
+      if(!d.f){if(top+VH<0||!d.m._)return false;d.r+=d.R/d.g*dt;var q=at(d.m,d.x,d.d,t,d.m._[0],d.m._[1],d.m._[2],d.m._[3],sc);d.vx=d.px==null?0:(q[0]-d.px)/Math.max(dt,.008);d.px=q[0];d.py=q[1];if(d.r>=d.R){d.f=1;d.vx=Math.max(-26,Math.min(26,d.vx*.5));}}
       else{d.vy=Math.min(820,d.vy+1050*sc*dt);d.vx+=(9*Math.sin(t*.8+d.R*9)-d.vx*.6)*dt;d.px+=d.vx*dt;d.py+=d.vy*dt;}
       if(d.py>end||d.py+top>Hh+40)return false; // out of the window, or at the end of the page
       var c=d.f?g3:g2,r=d.r,s=Math.min(2.3,1+d.vy/520);if(d.f)dirty=true;c.save();if(d.f){c.setTransform(dp,0,0,dp,0,0);c.translate(d.px+bx,d.py+top);}else c.translate(d.px,d.py);c.beginPath();
