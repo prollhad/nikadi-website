@@ -35,9 +35,10 @@ PAGES = {
     'desc': 'Join Nikadi Membership free: member rates up to 20% off every night, points on every stay, and four levels from Silver to Platinum Plus.',
     'banner': ('Members save up to 20%', 'Nikadi Membership', 'Four levels, member rates up to 20% off every night, and points on every stay. Free to join.', None)},
 }
-NAV = [('/#rooms', 'Rooms', None), ('/temple.html', 'Temple', 'temple.html'), ('/things-to-do.html', 'Things to do', 'things-to-do.html'),
-       ('/travel.html', 'Travel', 'travel.html'), ('/services.html', 'Services', 'services.html'), ('/membership.html', 'Membership', 'membership.html'), ('/#reviews', 'Reviews', None),
-       ('/about.html', 'About', 'about.html'), ('/about.html#team', 'Our team', 'team'), ('/#contact', 'Contact', None)]
+# owner, 28 Dec 2026: Rooms, Services, Travel first and highlighted; Membership in the middle, highlighted most
+NAV = [('/#rooms', 'Rooms', None), ('/services.html', 'Services', 'services.html'), ('/travel.html', 'Travel', 'travel.html'),
+       ('/membership.html', 'Membership', 'membership.html'), ('/temple.html', 'Temple', 'temple.html'), ('/things-to-do.html', 'Things to do', 'things-to-do.html'),
+       ('/#reviews', 'Reviews', None), ('/about.html', 'About', 'about.html'), ('/about.html#team', 'Our team', 'team'), ('/#contact', 'Contact', None)]
 
 # ---- split the master file ----
 hdr_at = src.index('<div class="offerbar"')
