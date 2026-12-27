@@ -87,16 +87,48 @@
       var g = by[k], taxable = r2(g.total / (1 + g.gst / 100)), t = r2(g.total - taxable), c = r2(t / 2);
       return { hsn: g.hsn, gst: g.gst, taxable: taxable, cgst: c, sgst: r2(t - c), tax: t, total: g.total };
     });
-    var total = r2(lines.reduce(function (s, l) { return s + l.net; }, 0));
-    var extras = r2(total - roomGross + disc);
+    var roundOff = r2(d.roundOff || 0); // rupee rounding of the laundry GST
+    var total = r2(lines.reduce(function (s, l) { return s + l.net; }, 0) + roundOff);
+    var extras = r2(total - roundOff - roomGross + disc);
     var sum = function (k) { return r2(tax.reduce(function (s, x) { return s + x[k]; }, 0)); };
     var paid = r2((d.payments || []).reduce(function (s, x) { return s + Number(x.amount || 0); }, 0));
     var refunded = r2((d.refunds || []).reduce(function (s, x) { return s + Number(x.amount || 0); }, 0));
-    return { roomGross: roomGross, disc: disc, extras: extras, total: total, tax: tax, taxable: sum('taxable'), cgst: sum('cgst'), sgst: sum('sgst'), gstTotal: sum('tax'),
+    return { roundOff: roundOff, roomGross: roomGross, disc: disc, extras: extras, total: total, tax: tax, taxable: sum('taxable'), cgst: sum('cgst'), sgst: sum('sgst'), gstTotal: sum('tax'),
       paid: paid, refunded: refunded, due: r2(total - paid + refunded) };
   }
 
   function kv(k, v) { return v === '' || v == null ? '' : '<tr><th>' + k + '</th><td class="colon">:</td><td>' + v + '</td></tr>'; }
+
+  /* things we bought for the guest: shop price only, outside the invoice */
+  function boughtBox(d) {
+    var L = d.bought || []; if (!L.length) return '';
+    var due = L.reduce(function (a, x) { return a + (x.method ? 0 : x.amount); }, 0), all = L.reduce(function (a, x) { return a + x.amount; }, 0);
+    return '<section class="pays bought"><div class="lbl">Purchased on your behalf, at your request</div><div class="tbl-wrap"><table class="ptab"><thead><tr><th>Date</th><th>Item purchased</th><th>Paid by guest</th><th class="r">Amount (₹)</th></tr></thead><tbody>' +
+      L.map(function (x) { return '<tr><td>' + day(x.date) + '</td><td>' + esc(x.what) + '</td><td>' + (x.method ? esc(x.method) : '<b>Not paid yet</b>') + '</td><td class="r">' + num(x.amount) + '</td></tr>'; }).join('') +
+      '</tbody><tfoot><tr><td colspan="3" class="r"><b>' + (due ? 'To pay for these' : 'Paid separately') + '</b></td><td class="r"><b>' + num(due || all) + '</b></td></tr></tfoot></table></div>' +
+      '<div class="small">A courtesy service for our guests. You pay only the actual shop price, with no service charge and no GST added. It is not part of the invoice total above.</div></section>';
+  }
+  /* guest laundry: the slip (count, no prices) and the laundry bill (guest price + GST; already in the room bill) */
+  function laundryHTML(d, opt) {
+    opt = opt || {}; var B = d.bill, n = d.lines.reduce(function (a, l) { return a + l.qty; }, 0), rates = B && d.lines.every(function (l) { return l.rate != null; });
+    var logo = esc(opt.logo || HOTEL.logo), qr = d.url && root.NikadiQR ? root.NikadiQR.svg(d.url, { cls: 'qr-svg' }) : '', T = B ? 'LAUNDRY BILL' : 'LAUNDRY SLIP';
+    var X = '.sheet{max-width:640px;' + (opt.pdf ? '' : 'margin-left:auto;margin-right:auto;') + 'padding:28px 30px 24px}.wm{top:230px}.lh{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;border-bottom:2px solid #1d2326;padding-bottom:16px}.lh .logo{width:128px}.lh h1{margin:0;font-size:21px;letter-spacing:.04em;font-weight:800;text-align:right}.lh .sub{text-align:right;color:#3d474b;font-size:12.5px;margin-top:3px}' +
+      '.code{display:grid;grid-template-columns:auto 1fr auto;gap:18px;align-items:center;margin:18px 0;padding:14px 18px;background:#eef6f8;border-left:5px solid #156b82}.code .g{font-size:40px;font-weight:800;color:#156b82;line-height:1}.code .g small{display:block;font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;margin-bottom:6px;white-space:nowrap}.code .i{font-size:13.5px;line-height:1.6;min-width:0}.code .i b{font-size:15px}.code .qr-svg{width:84px;height:84px}' +
+      '.lt{border:1px solid #1d2326}.lt th{background:#1d2326;color:#fff;font-size:11px;letter-spacing:.04em;text-transform:uppercase;padding:9px 12px;text-align:left}.lt th.c{text-align:center}.lt th.r{text-align:right}.lt td{padding:10px 12px;border-bottom:1px solid #dde3e5;font-size:14px}.lt tfoot td{background:#f2f5f6;border-bottom:0}.lt tfoot tr:first-child td{border-top:1px solid #1d2326}.lt tfoot .t td{font-weight:800;font-size:16px;border-top:1px solid #1d2326}' +
+      '.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:11.5px;font-weight:700;background:#e8f1f4;color:#156b82;white-space:nowrap}.pill.dry{background:#fbf1de;color:#9a6a1a}.steps{display:grid;grid-template-columns:repeat(3,1fr);margin:18px 0 4px;gap:10px}.steps div{border-top:3px solid #cfd6d9;padding-top:7px;font-size:11.5px;color:#66737a}.steps .on{border-color:#1e6b46;color:#1e6b46;font-weight:700}.steps small{display:block;font-weight:400}.n{margin-top:14px;font-size:12px;color:#52606a;line-height:1.55}.foot{margin-top:18px}.lt th,.lt tfoot td,.code,.pill{-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+      (opt.pdf ? 'body{font-size:12px}' : '@media(max-width:560px){.sheet{padding:20px 14px}.code{gap:12px;padding:12px}.code .g{font-size:32px}.code .qr-svg{width:66px;height:66px}.lt td,.lt th{padding-left:8px;padding-right:8px}}');
+    var bar = opt.toolbar ? '<div class="toolbar"><span>' + (B ? 'Laundry bill ' : 'Laundry slip ') + esc(d.tag) + '</span><span class="tb-btns"><button type="button" onclick="if(window.nikadiPdf){window.nikadiPdf(this)}else{window.print()}">Download PDF</button></span></div>' : '';
+    var span = rates ? 4 : 3, row = function (l, v, c) { return '<tr' + (c ? ' class="' + c + '"' : '') + '><td colspan="' + span + '" class="r">' + l + '</td><td class="r">' + v + '</td></tr>'; };
+    return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>' + (B ? 'Laundry bill ' : 'Laundry slip ') + esc(d.tag) + ' · ' + HOTEL.name + '</title><style>' + CSS + (opt.pdf ? PRINT : '') + X + '</style></head><body' + (opt.pdf ? ' class="pdf"' : '') + '>' + bar +
+      '<div class="sheet"><img class="wm" src="' + logo + '" alt="" aria-hidden="true"><div class="lh"><img class="logo" src="' + logo + '" alt="' + HOTEL.name + '"><div><h1>' + T + '</h1><div class="sub">' + (B ? (B.no ? 'With tax invoice ' + esc(B.no) : 'Goes with your room bill') : 'Clothes collected · ' + dayTime(d.at)) + '</div></div></div>' +
+      '<div class="code"><div class="g"><small>Laundry code</small>' + esc(d.tag) + '</div><div class="i"><b>' + esc(fullName(d.guest || {})) + '</b><br>' + (d.room ? 'Room ' + esc(d.room) + ' · ' : '') + n + (n === 1 ? ' piece' : ' pieces') + (B ? '<br>' + (d.all && d.backAt ? 'Returned ' + dayTime(d.backAt) : 'Collected ' + dayTime(d.at)) : '') + '</div>' + (qr || '<span></span>') + '</div>' +
+      '<div class="tbl-wrap"><table class="lt"><thead><tr><th>Clothes</th><th>Service</th><th class="c">Pieces</th>' + (B ? (rates ? '<th class="r">Rate (₹)</th>' : '') + '<th class="r">' + (rates ? 'Amount (₹)' : '') + '</th>' : '<th class="r">Returned</th>') + '</tr></thead><tbody>' +
+      d.lines.map(function (l) { return '<tr><td><b>' + esc(l.item) + '</b></td><td><span class="pill' + (l.dry ? ' dry' : '') + '">' + (l.dry ? 'Dry wash' : 'Wash') + '</span></td><td class="c">' + l.qty + '</td>' + (B ? (rates ? '<td class="r">' + num(l.rate) + '</td><td class="r">' + num(l.rate * l.qty) + '</td>' : '<td></td>') : '<td class="r">' + (l.back ? l.back : '—') + '</td>') + '</tr>'; }).join('') + '</tbody><tfoot>' +
+      (B ? row(n + ' pieces · before GST', num(B.net)) + (B.gst ? row('CGST ' + B.gst / 2 + '% + SGST ' + B.gst / 2 + '%', num(B.tax)) : '') + (B.round ? row('Round off', num(B.round)) : '') + row('Total', '₹' + num(B.total), 't') : '<tr class="t"><td colspan="2">Total</td><td class="c">' + n + '</td><td class="r">' + (d.lines.reduce(function (a, l) { return a + l.back; }, 0) || '—') + '</td></tr>') + '</tfoot></table></div>' +
+      (B ? '<div class="n"><b>Already included in your room bill</b> as “Laundry · code ' + esc(d.tag) + '”. Please do not pay it twice.</div>'
+        : '<div class="steps"><div class="on">✓ Collected<small>' + dayTime(d.at) + '</small></div><div' + (d.taken ? ' class="on"' : '') + '>' + (d.taken ? '✓ ' : '') + 'At the laundry<small>&nbsp;</small></div><div' + (d.all ? ' class="on"' : '') + '>' + (d.all ? '✓ ' : '') + 'Back with us<small>' + (d.all && d.backAt ? dayTime(d.backAt) : '&nbsp;') + '</small></div></div><div class="n">Please check the count. If anything is different, tell reception today. Scan the code any time to see where your clothes are. The charge is added to your room bill.</div>') +
+      '<footer class="foot"><div>' + HOTEL.name + ' · ' + HOTEL.address.join(', ') + '</div><div>' + HOTEL.phone + ' · ' + HOTEL.web + '</div><div class="thanks">Thank you. Hare Krishna.</div></footer></div></body></html>';
+  }
 
   function billHTML(d, opt) {
     opt = opt || {};
@@ -163,12 +195,12 @@
       '</section>' +
 
       '<div class="tbl-wrap"><table class="lines"><thead><tr><th class="c">Sl.</th><th>HSN / SAC</th><th>Description</th><th class="c">Qty / UOM</th><th class="r">Rate (₹)</th><th class="c">GST</th><th class="r">Amount (₹)</th></tr></thead>' +
-      '<tbody>' + rows + '</tbody><tfoot><tr><td colspan="6" class="r">Total (inclusive of GST)</td><td class="r">' + num(c.total) + '</td></tr></tfoot></table></div>' +
+      '<tbody>' + rows + '</tbody><tfoot><tr><td colspan="6" class="r">Total (inclusive of GST)</td><td class="r">' + num(r2(c.total - c.roundOff)) + '</td></tr></tfoot></table></div>' +
       '<p class="incl">All rates are inclusive of GST. Tax is not charged in addition to the amounts above.</p>' +
 
       '<section class="split">' +
         '<div class="taxbox"><div class="lbl">GST summary (included in the total)</div><div class="tbl-wrap"><table class="tax"><thead><tr><th>HSN / SAC</th><th class="r">Taxable value</th><th class="c">CGST</th><th class="r">CGST amt</th><th class="c">SGST</th><th class="r">SGST amt</th><th class="r">Total tax</th><th class="r">Amount</th></tr></thead>' +
-          '<tbody>' + taxRows + '</tbody><tfoot><tr><td>Total</td><td class="r">' + num(c.taxable) + '</td><td></td><td class="r">' + num(c.cgst) + '</td><td></td><td class="r">' + num(c.sgst) + '</td><td class="r">' + num(c.gstTotal) + '</td><td class="r">' + num(c.total) + '</td></tr></tfoot></table></div>' +
+          '<tbody>' + taxRows + '</tbody><tfoot><tr><td>Total</td><td class="r">' + num(c.taxable) + '</td><td></td><td class="r">' + num(c.cgst) + '</td><td></td><td class="r">' + num(c.sgst) + '</td><td class="r">' + num(c.gstTotal) + '</td><td class="r">' + num(r2(c.total - c.roundOff)) + '</td></tr></tfoot></table></div>' +
           '<div class="small">IGST ₹0.00 · Cess ₹0.00 · Tax payable on reverse charge: No</div>' +
           /* the PAID stamp: only on a settled bill that has money on it, never on a free stay */
           (settled && c.total > 0.5 ? '<img class="paidimg" alt="Paid" src="' + esc(opt.paid || HOTEL.paid) + '">' : '') + '</div>' +
@@ -176,6 +208,7 @@
           '<div class="srow"><span>Room charges</span><span>' + num(c.roomGross) + '</span></div>' +
           (c.disc ? '<div class="srow"><span>Less: discount</span><span>' + num(-c.disc) + '</span></div>' : '') +
           (c.extras ? '<div class="srow"><span>Other charges</span><span>' + num(c.extras) + '</span></div>' : '') +
+          (c.roundOff ? '<div class="srow"><span>Round off</span><span>' + num(c.roundOff) + '</span></div>' : '') +
           '<div class="srow tot"><span>Invoice total</span><span>₹' + num(c.total) + '</span></div>' +
           '<div class="srow"><span>Amount received</span><span>' + num(-c.paid) + '</span></div>' +
           (c.refunded ? '<div class="srow"><span>Refunded</span><span>' + num(c.refunded) + '</span></div>' : '') +
@@ -186,6 +219,7 @@
 
       (pays ? '<section class="pays"><div class="lbl">Payments received</div><div class="tbl-wrap"><table class="ptab"><thead><tr><th>Date</th><th>Particulars</th><th>Mode</th><th>Transaction / Ref. No.</th><th class="r">Amount (₹)</th></tr></thead><tbody>' + pays + '</tbody></table></div></section>' : '') +
 
+      boughtBox(d) +
       (m ? '<section class="member"><b>Nikadi Membership · ' + esc(m.level) + '</b>' +
         (m.saved ? '<span>Saved on this stay: <b>' + inr(m.saved) + '</b></span>' : '') +
         (m.earned != null ? '<span>Points earned: <b>' + m.earned + '</b></span>' : '') +
@@ -249,6 +283,7 @@
     '.pays{margin-top:18px}.ptab th{text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.03em;color:#3d474b;background:#f2f5f6;padding:6px;border-bottom:1px solid #cfd6d9}',
     '.ptab th.r{text-align:right}.ptab td{padding:6px;border-bottom:1px solid #eef1f2}',
     '.member{margin-top:16px;display:flex;flex-wrap:wrap;gap:6px 22px;padding:9px 14px;border-left:3px solid #156b82;background:#f0f6f8;color:#3d474b}.member>b{color:#156b82}',
+    '.bought{border:1px dashed #a9823c;background:#fbf7ef;padding:11px 14px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.bought .lbl{color:#9a6a1a}.bought .ptab th{background:transparent}',
     '.decl{margin-top:16px}.decl p{margin:0;font-size:10.5px;color:#52606a;line-height:1.5}',
     '.sign{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:22px;font-size:11px;color:#3d474b}',
     '.sign{align-items:end}.sign .line{border-top:1px solid #1d2326;margin:4px 0 5px;height:0}.sign .r{text-align:right}.sign .sig{display:block;width:230px;max-width:100%;height:auto;margin:0 0 0 auto}.sign small{display:block;color:#8a9499;margin-top:2px}',
@@ -561,12 +596,13 @@
       '*Tax Invoice ' + d.no + '*' + (d.rooms && d.rooms.length > 1 ? ' · Rooms ' + d.room.no : '') + '\n' +
       'Total ' + inr(c.total) + ' (incl. GST) · ' + (paid ? 'Paid in full ✅' : c.due > 0 ? 'Balance due ' + inr(c.due) : 'To be refunded ' + inr(-c.due)) + '\n' +
       (opt.link && d.url ? d.url + '\n' : '') +
+      (opt.link ? (d.laundry || []).map(function (l) { return 'Laundry bill ' + l.tag + ' (already in the total): ' + l.url + '\n'; }).join('') : '') +
       (m && m.earned ? '\n⭐ As our ' + m.level + ' member, you earned ' + m.earned + ' points on this stay' + (m.balance != null ? '. Your balance is now ' + grp(String(m.balance)) + ' points' : '') + '.\n' : '') +
       '\n⭐ If you enjoyed your stay, a short Google review helps other devotees find us: ' + HOTEL.review + '\n' +
       '\nWhenever the Dham calls you back, we will be happy to welcome you again.\n\n' +
       'With warm regards,\nTeam Nikadi Guest House\n' + HOTEL.phone;
   }
 
-  root.NikadiBill = { noShowHTML: noShowHTML, confirmHTML: confirmHTML, receiptHTML: receiptHTML, receiptCompute: receiptCompute, receiptWhatsApp: receiptWhatsApp, billHTML: billHTML, billEmail: billEmail, billEmailSubject: billEmailSubject, greetName: greetName, TITLES: TITLES, billWhatsApp: billWhatsApp, compute: compute, words: words, inr: inr, HOTEL: HOTEL, ROOM_HSN: ROOM_HSN, ROOM_GST: ROOM_GST };
+  root.NikadiBill = { laundryHTML: laundryHTML, noShowHTML: noShowHTML, confirmHTML: confirmHTML, receiptHTML: receiptHTML, receiptCompute: receiptCompute, receiptWhatsApp: receiptWhatsApp, billHTML: billHTML, billEmail: billEmail, billEmailSubject: billEmailSubject, greetName: greetName, TITLES: TITLES, billWhatsApp: billWhatsApp, compute: compute, words: words, inr: inr, HOTEL: HOTEL, ROOM_HSN: ROOM_HSN, ROOM_GST: ROOM_GST };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.NikadiBill;
 })(typeof window !== 'undefined' ? window : typeof globalThis !== 'undefined' ? globalThis : this);

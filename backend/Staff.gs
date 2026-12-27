@@ -139,7 +139,9 @@ var DESK_SCHEMA = {
     ['created', 'Created', 't'], ['createdBy', 'Created by'], ['confirmedBy', 'Confirmed by'], ['confirmedAt', 'Confirmed at', 't'],
     ['closedBy', 'Closed by'], ['closedAt', 'Closed at', 't'], ['closeNote', 'Cancellation / closing note'], ['advanceSet', 'Advance agreed (₹, blank = 50%)', 'n'], ['comp', 'Free stay (whose guest)'], ['compRef', 'Free stay reference'], ['waOk', 'WhatsApp messages OK (guest agreed)'], ['rateNote', 'Rate note'], ['billSolo', 'Separate bill for this room'], ['closeKind', 'Why it was closed'], ['closeWhy', 'Closing reason'], ['closeEdited', 'Closing last changed', 't'], ['closeLog', 'Cancellation history'], ['payRef', 'Payment reported by the guest: reference', 's'], ['payAmt', 'Payment reported (₹)', 'n'], ['payHow', 'Payment reported: method'], ['payAt', 'Payment reported at', 't'], ['payFull', 'Guest chose to pay in full'], ['cancelAsk', 'Guest asked to cancel at', 't'], ['cancelWhy', 'Guest cancel reason'], ['discKind', 'Discount type'], ['discVal', 'Discount value', 'n'], ['discount', 'Discount (₹)', 'n'], ['merged', 'Same booking as (old numbers)'], ['notSame', 'Checked: not the same as']] },
   charges: { sheet: 'Room charges', cols: [['id', 'ID'], ['at', 'Date', 't'], ['stay', 'Stay ID'], ['room', 'Room', 'n'], ['item', 'Item'], ['qty', 'Qty', 'n'],
-    ['price', 'Unit price (₹)', 'n'], ['total', 'Total (₹)', 'n'], ['free', 'Free'], ['note', 'Note'], ['by', 'Added by'], ['removed', 'Removed'], ['from', 'Bedding taken from (clean store / reuse)']] },
+    ['price', 'Unit price (₹)', 'n'], ['total', 'Total (₹)', 'n'], ['free', 'Free'], ['note', 'Note'], ['by', 'Added by'], ['removed', 'Removed'], ['from', 'Bedding taken from (clean store / reuse)'], ['net', 'Before GST (₹)', 'n'], ['gst', 'GST %', 'n']] },
+  purchases: { sheet: 'Purchased for guests', lazy: true, cols: [['id', 'ID'], ['at', 'Date', 't'], ['stay', 'Stay ID'], ['room', 'Room', 'n'], ['guest', 'Guest'], ['what', 'What we bought'], ['amount', 'Shop price (₹, no GST)', 'n'],
+    ['photo', 'Shop bill photo (file ID)', 's'], ['by', 'Added by'], ['method', 'Guest paid by'], ['ref', 'Reference no.', 's'], ['paidAt', 'Guest paid at', 't'], ['paidTo', 'Taken by'], ['removed', 'Removed']] },
   payments: { sheet: 'Payments', cols: [['id', 'ID'], ['at', 'Date', 't'], ['stay', 'Stay ID'], ['room', 'Room', 'n'], ['amount', 'Amount (₹)', 'n'],
     ['method', 'Method'], ['note', 'Note'], ['by', 'Taken by'], ['booking', 'Booking ID'], ['ref', 'Reference no.', 's'], ['voided', 'Voided']] },
   requests: { sheet: 'Approval requests', cols: [['id', 'Request ID'], ['at', 'Date', 't'], ['by', 'Requested by'], ['type', 'Type'], ['summary', 'What'],
@@ -173,7 +175,7 @@ var DESK_SCHEMA = {
     ['laundry', 'At the laundry', 'n'], ['low', 'Warn when clean below', 'n'], ['active', 'Active'], ['group', 'Group'], ['wash', 'Goes to the laundry'], ['reuse', 'Kept for reuse (not washed yet)', 'n']] },
   clothes: { sheet: 'Guest and personal laundry', lazy: true, cols: [['id', 'ID'], ['tag', 'Tag'], ['kind', 'Folder (guest / personal)'], ['room', 'Room', 'n'], ['stay', 'Stay ID'], ['whose', 'Whose clothes'], ['at', 'Listed at', 't'], ['by', 'Listed by'],
     ['status', 'Status'], ['items', 'Clothes', 's'], ['asked', 'Listed before the laundry counted', 's'], ['outAt', 'Taken at', 't'], ['outBy', 'Taken by'], ['returns', 'Returns (system)', 's'], ['back', 'Received back', 's'], ['short', 'Not back yet', 's'],
-    ['prices', 'Prices used (system)', 's'], ['total', 'Laundry charge (₹)', 'n'], ['cleared', 'Differences explained by a manager', 's'], ['billed', 'On the guest bill', 's'], ['paid', 'Paid to the laundry'], ['note', 'Note'], ['edited', 'Changes']] },
+    ['prices', 'Prices used (system)', 's'], ['total', 'Laundry charge (₹)', 'n'], ['cleared', 'Differences explained by a manager', 's'], ['billed', 'On the guest bill', 's'], ['paid', 'Paid to the laundry'], ['note', 'Note'], ['edited', 'Changes'], ['gprices', 'Guest prices before GST (system)', 's'], ['key', 'Guest link key', 's'], ['slip', 'Slip / bill sent', 's']] },
   laundry: { sheet: 'Laundry', cols: [['id', 'Laundry ID'], ['at', 'Listed at', 't'], ['by', 'Listed by'], ['status', 'Status'], ['items', 'Given to laundry', 's'], ['outBy', 'Given out (approved) by'],
     ['outAt', 'Given out at', 't'], ['returns', 'Returns (system)', 's'], ['back', 'Received back', 's'], ['short', 'Still at laundry / missing', 's'], ['total', 'Bill (₹)', 'n'],
     ['prices', 'Prices used (system)', 's'], ['paid', 'Paid'], ['note', 'Note'], ['edited', 'Changes after approval'], ['drive', 'Drive record (file ID)', 's'], ['dkey', 'Drive record version (system)', 's'], ['asked', 'Listed before the count at hand-over', 's'], ['cleared', 'Differences explained by a manager', 's']] },
@@ -578,6 +580,7 @@ function deskCore(db, hooks) {
     var kc = kitCharges(s.id)[0]; v.kit = kc ? { kind: /dental/i.test(kc.item) ? 'Dental kit' : 'Morning kit', qty: Number(kc.qty), by: kc.by } : null;
     if (s.comp) { v.comp = s.comp; v.compRef = s.compRef || ''; }
     v.service = serviceView(s);
+    if (mgr) v.bought = boughtOf(s.id).map(boughtView);
     v.clothes = db.all('clothes').filter(function (x) { return x.stay === s.id && x.status !== 'Cancelled'; }).map(function (x) { return { id: x.id, tag: x.tag, status: x.status, clear: laundryClear(x), pieces: linenSum(jget(x.items, {})), total: mgr ? Number(x.total || 0) : 0, billed: !!clothBilled(x) }; });
     var mem = s.status === 'In house' ? memberOf(s.phone) : null;
     if (mem) v.member = { name: mem.name, tier: mem.tier, tierKey: mem.tierKey, discount: mem.discount, onsite: mem.onsite, email: mgr ? mem.email || '' : '' };
@@ -660,9 +663,14 @@ function deskCore(db, hooks) {
       discounts.push({ label: label, note: 'On room tariff of ₹' + (usual * nights).toLocaleString('en-IN'), amount: (usual - rate) * nights });
     }
     if (Number(s.discount) > 0) discounts.push({ label: discText(s), note: 'On the room price of ₹' + (rate * nights).toLocaleString('en-IN'), amount: Number(s.discount) });
-    var items = [], byKey = {};
+    var items = [], byKey = {}, round = 0;
     chargesOf(s.id).forEach(function (c) {
       if (c.free === 'Yes' || !(Number(c.total) > 0)) return; // free things (like the 2 waters) are not printed
+      if (Number(c.net) > 0) { // guest laundry: our price is before GST, GST is added, the bill is rounded to the rupee
+        var lm = itemMeta('Laundry'), lg = Number(c.gst) || 0, lr = Math.round(Number(c.net) * (100 + lg)) / 100;
+        items.push({ label: 'Laundry · code ' + String(c.note || '').split(':')[0], hsn: lm.hsn, gst: lg, unit: 'Job', qty: 1, rate: lr, net: Number(c.net), note: '₹' + Number(c.net).toLocaleString('en-IN') + ' + GST ' + lg + '%, see the laundry bill' });
+        round = Math.round((round + Number(c.total) - lr) * 100) / 100; return;
+      }
       var k = c.item + '|' + c.price;
       if (c.item === DESK_FINE_ITEM) k += '|' + c.id; // every fine on its own line, with its reason
       if (!byKey[k]) { var m = itemMeta(c.item); byKey[k] = { label: m.label, hsn: m.hsn, gst: m.gst, unit: m.unit, qty: 0, rate: Number(c.price) }; items.push(byKey[k]);
@@ -685,7 +693,7 @@ function deskCore(db, hooks) {
     return { stay: s.id, no: old ? old.no : '', id: old ? old.id : '', date: old ? old.date : today(), booking: s.booking || '',
       guest: { name: s.guest, title: s.title || '', address: s.address || '', phone: prettyPhone(s.phone), email: s.email || '', gstin: s.gstin || '', company: s.company || '' },
       room: { no: s.room, type: (r.type || '') + (r.beds ? ' (' + r.beds + ')' : '') }, checkin: s.checkin, checkout: s.checkout, inAt: s.inAt, outAt: s.outAt,
-      nights: nights, guests: Number(s.guests || 1), tariff: tariff, discounts: discounts, items: items, payments: payments, refunds: refunds,
+      nights: nights, guests: Number(s.guests || 1), tariff: tariff, discounts: discounts, items: items, payments: payments, refunds: refunds, roundOff: round, bought: boughtOf(s.id).map(boughtLine), laundry: clothLinks(s.id),
       member: old ? old.member : null, staff: s.outBy || (me && me.name) || '' };
   }
   /* Several rooms on one invoice: every room on its own line, extras marked with their room, payments together. */
@@ -702,12 +710,13 @@ function deskCore(db, hooks) {
     d.guests = d.rooms.reduce(function (a, x) { return a + Number(x.guests || 0); }, 0);
     var nts = d.rooms.reduce(function (a, x) { return a + Number(x.nights || 0); }, 0), gross = d.rooms.reduce(function (a, x) { return a + x.tariff * x.nights; }, 0);
     d.nights = Math.max.apply(null, d.rooms.map(function (x) { return Number(x.nights || 0); })); d.tariff = nts ? Math.round(gross / nts) : 0; // per-room figures are in d.rooms
-    d.discounts = []; d.items = []; d.payments = []; d.refunds = [];
+    d.discounts = []; d.items = []; d.payments = []; d.refunds = []; d.roundOff = 0; d.bought = []; d.laundry = [];
     var adv = {}, advOrder = [];
     list.forEach(function (x, i) {
       var p = parts[i], where = 'Room ' + x.room;
       p.discounts.forEach(function (y) { y.note = where + (y.note ? ' · ' + y.note : ''); d.discounts.push(y); });
       p.items.forEach(function (y) { y.where = 'In ' + where; d.items.push(y); });
+      d.roundOff = Math.round((d.roundOff + p.roundOff) * 100) / 100; d.bought = d.bought.concat(p.bought); d.laundry = d.laundry.concat(p.laundry);
       p.refunds.forEach(function (y) { d.refunds.push(y); });
       paymentsOf(x.id).forEach(function (pm) {
         var amt = Number(pm.amount || 0); if (amt < 0) return;
@@ -727,7 +736,7 @@ function deskCore(db, hooks) {
   function billTotal(d) {
     var t = d.rooms && d.rooms.length ? d.rooms.reduce(function (a, x) { return a + x.tariff * x.nights; }, 0) : d.tariff * d.nights;
     d.discounts.forEach(function (x) { t -= x.amount; });
-    d.items.forEach(function (x) { t += x.qty * x.rate; });
+    d.items.forEach(function (x) { t += x.qty * x.rate; }); t = Math.round((t + Number(d.roundOff || 0)) * 100) / 100;
     return t;
   }
   function plusHours(st, h) { // 'yyyy-MM-dd HH:mm' + hours (plain clock arithmetic, India time)
@@ -1565,6 +1574,7 @@ function deskCore(db, hooks) {
       var inHouse = Object.keys(stays).map(function (k) { return stays[k]; });
       out.summary = {
         collected: pays.reduce(function (a, p) { return a + Number(p.amount || 0); }, 0), byMethod: byMethod,
+        bought: db.all('purchases').filter(function (p) { return !p.removed && String(p.paidAt || '').slice(0, 10) === t; }).reduce(function (a, p) { return a + Number(p.amount || 0); }, 0),
         outstanding: inHouse.reduce(function (a, s) { return a + Math.max(0, Number(s.balance || 0)); }, 0),
         guests: inHouse.reduce(function (a, s) { return a + Number(s.guests || 0); }, 0)
       };
@@ -1736,7 +1746,7 @@ function deskCore(db, hooks) {
       var price = free ? 0 : money(req.price); if (isNaN(price)) fail('invalid_amount');
       if (!free && req.total != null && req.total !== '') { tot2 = money(req.total); if (isNaN(tot2)) fail('invalid_amount'); price = Math.round(tot2 / qty * 100) / 100; }
       if (it && qty !== Number(c.qty)) moveStock(it, Number(c.qty) - qty, 'Charge corrected', c.room, me.name);
-      db.set('charges', c, { qty: qty, price: price, total: free ? 0 : tot2 != null ? tot2 : price * qty, free: free ? 'Yes' : 'No',
+      db.set('charges', c, { net: '', gst: '', qty: qty, price: price, total: free ? 0 : tot2 != null ? tot2 : price * qty, free: free ? 'Yes' : 'No',
         note: text((c.note ? c.note + ' · ' : '') + 'Edited by ' + who(me, req) + (req.reason ? ': ' + text(req.reason, 80) : ''), 200) });
     }
     recompute(s);
@@ -2377,7 +2387,7 @@ function deskCore(db, hooks) {
     if (u.b && u.b.status !== 'Checked in') return 'not_checked_in';
     if (u.b && db.all('stays').some(function (x) { return x.booking === u.b.id && x.status === 'Checked out'; })) return 'undo_some_left';
     if (u.list.some(function (x) { return paymentsOf(x.id).some(function (p) { return p.method !== FROM_ADV; }); })) return 'undo_has_money';
-    if (u.list.some(function (x) { return chargesOf(x.id).some(function (c) { return c.free !== 'Yes'; }); })) return 'undo_has_items';
+    if (u.list.some(function (x) { return chargesOf(x.id).some(function (c) { return c.free !== 'Yes'; }) || boughtOf(x.id).length; })) return 'undo_has_items';
     return '';
   }
   api.undoCheckin = function (req) {
@@ -3179,7 +3189,9 @@ function deskCore(db, hooks) {
      Guest: anybody on the team lists the clothes of a room. Personal: only the owner and managers list them (the laundry sees them to do the work).
      1. listed (ready to take) → 2. the laundry takes them → 3. brings them back → 4. somebody here counts (personal: owner / manager).
      Same rules as the linen lists: green only when every count is right or a manager explained it. Clothes are never in the linen count. */
-  function clothRates() { var a = jget(cfgGet('clothRates'), null); return Array.isArray(a) ? a : DESK_CLOTHES.map(function (n) { return { item: n, wash: 0, dry: 0, active: true }; }); }
+  function clothRates() { var a = jget(cfgGet('clothRates'), null); return Array.isArray(a) ? a : DESK_CLOTHES.map(function (n) { return { item: n, wash: 0, dry: 0, gwash: 0, gdry: 0, active: true }; }); }
+  function clothGst() { var g = cfgGet('clothGst'); return g === '' || g == null || isNaN(Number(g)) ? itemMeta('Laundry').gst : Number(g); }
+  function clothGuestPrices(n) { var p = {}, R = {}; clothRates().forEach(function (r) { R[r.item] = Number(r.gwash) || 0; R[r.item + DESK_DRY] = Number(r.gdry) || 0; }); Object.keys(n).forEach(function (k) { p[k] = R[k] || 0; }); return p; }
   function clothCounts(o) {
     var ok = {}, out = {}; clothRates().forEach(function (r) { ok[r.item] = 1; ok[r.item + DESK_DRY] = 1; }); o = o && typeof o === 'object' ? o : {};
     Object.keys(o).forEach(function (k) { var q = Math.round(Number(o[k]) || 0); if (q > 0 && q <= 200 && ok[k]) out[k] = q; });
@@ -3192,6 +3204,31 @@ function deskCore(db, hooks) {
   function clothStore(x, extra) {
     var c = laundryCalc(Object.assign({}, x, extra || {}));
     db.set('clothes', x, Object.assign({}, extra || {}, { back: JSON.stringify(c.back), short: JSON.stringify(c.short), total: c.total, status: c.status }));
+    clothCharge(x);
+  }
+  /* what the guest pays (owner, 28 Dec 2026): our guest price for every piece, GST added on top, rounded to the rupee. While pieces are out all given pieces count; once clear, only the ones that came back. */
+  function clothPieces(x) { var g = jget(x.items, {}), b = jget(x.back, {}), o = {}, done = laundryClear(x); Object.keys(g).forEach(function (k) { var n = done ? Math.min(Number(g[k]), Number(b[k] || 0)) : Number(g[k]); if (n) o[k] = n; }); return o; }
+  function clothNet(x) { var gp = jget(x.gprices, null) || clothGuestPrices(jget(x.items, {})), n = clothPieces(x), t = 0, ok = true; Object.keys(n).forEach(function (k) { if (!(gp[k] > 0)) ok = false; t += n[k] * (gp[k] || 0); }); return { net: t, ok: ok, prices: gp, pieces: n }; }
+  function clothChargeRow(x, s, net, by) {
+    var g = clothGst(), tot = Math.round(net * (100 + g) / 100);
+    if (!find('items', 'item', 'Laundry')) db.add('items', { item: 'Laundry', price: 0, track: 'No', stock: 0, low: 0, active: 'Yes', sell: 'No' });
+    return db.add('charges', { id: id('C'), at: stamp(), stay: s.id, room: s.room, item: 'Laundry', qty: 1, price: tot, total: tot, free: 'No', note: text(x.tag + ': ' + linenText(jget(x.items, {})), 120), by: by, removed: '', net: net, gst: g });
+  }
+  /* the laundry line comes on the room bill by itself and follows the count, until somebody changes or removes it by hand */
+  function clothCharge(x) {
+    if (x.kind !== 'guest' || !x.stay || !x.outAt) return;
+    var s = find('stays', 'id', x.stay); if (!s || s.status !== 'In house' || s.comp) return;
+    var b = jget(x.billed, null), c = b && find('charges', 'id', b.charge);
+    if (b && (!c || c.removed || b.manual || Number(c.total) !== Number(b.auto))) return;
+    if (x.status === 'Cancelled') { if (c) { db.set('charges', c, { removed: 'Laundry list deleted ' + stamp() }); db.set('clothes', x, { billed: '' }); recompute(s); } return; }
+    var n = clothNet(x); if (!n.ok || (!(n.net > 0) && !c)) return;
+    if (!x.gprices) db.set('clothes', x, { gprices: JSON.stringify(n.prices) });
+    var g = c ? Number(c.gst) || 0 : clothGst(), tot = Math.round(n.net * (100 + g) / 100);
+    if (!c) { c = clothChargeRow(x, s, n.net, 'Laundry list'); }
+    else if (Number(c.net) !== n.net) db.set('charges', c, { net: n.net, price: tot, total: tot, note: text(x.tag + ': ' + linenText(n.pieces), 120) });
+    else return;
+    db.set('clothes', x, { billed: JSON.stringify({ charge: c.id, auto: tot, by: 'the app', at: stamp() }) });
+    recompute(s);
   }
   function clothBilled(x) { var b = jget(x.billed, null), c = b && find('charges', 'id', b.charge); return !b ? null : c && c.removed ? null : c ? Object.assign({}, b, { amount: Number(c.total || 0) }) : b; } // removed from the bill = can be added again
   function clothView(x, me) {
@@ -3199,6 +3236,7 @@ function deskCore(db, hooks) {
     v.kind = x.kind; v.tag = x.tag; v.room = x.room || ''; v.whose = x.kind === 'personal' || can(me, 'guest') ? x.whose || '' : ''; v.stay = me.role === 'Laundry' ? '' : x.stay || '';
     if (!money) { delete v.total; delete v.prices; v.paid = ''; }
     v.billed = isMgr(me) ? clothBilled(x) : null;
+    if (isMgr(me) && x.kind === 'guest') { var gn = clothNet(x), gg = clothGst(); v.guest = { net: gn.net, ok: gn.ok, gst: gg, total: Math.round(gn.net * (100 + gg) / 100), prices: gn.prices }; v.sent = jget(x.slip, {}); v.comp = !!(x.stay && (find('stays', 'id', x.stay) || {}).comp); v.free = v.comp; }
     return v;
   }
   function clothTodo(me) { // red number on the Laundry page
@@ -3223,7 +3261,7 @@ function deskCore(db, hooks) {
   api.clothes = function (req) {
     var me = auth(req); if (!clothSees(me, 'guest')) fail('not_allowed');
     var m = /^\d{4}-\d\d$/.test(String(req.month || '')) ? req.month : today().slice(0, 7), money = isMgr(me) || me.role === 'Laundry';
-    var out = { month: m, dry: DESK_DRY, rates: clothRates().filter(function (r) { return r.active !== false; }).map(function (r) { return money ? { item: r.item, wash: Number(r.wash) || 0, dry: Number(r.dry) || 0 } : { item: r.item }; }), folders: {},
+    var out = { month: m, dry: DESK_DRY, rates: clothRates().filter(function (r) { return r.active !== false; }).map(function (r) { var o = { item: r.item }; if (money) { o.wash = Number(r.wash) || 0; o.dry = Number(r.dry) || 0; } if (isMgr(me)) { o.gwash = Number(r.gwash) || 0; o.gdry = Number(r.gdry) || 0; } return o; }), folders: {}, gst: isMgr(me) ? clothGst() : undefined, // the laundry never gets the guest prices
       rooms: db.all('rooms').filter(function (r) { return r.status === 'Occupied' && r.stay; }).map(function (r) { var s = find('stays', 'id', r.stay); return { room: Number(r.room), guest: s && can(me, 'guest') ? (isMgr(me) ? s.guest : String(s.guest || '').split(/\s+/)[0]) : '' }; }).sort(function (a, b) { return a.room - b.room; }),
       can: { rates: canApprove(me), explain: canApprove(me), pay: canApprove(me), bill: isMgr(me), laundry: me.role === 'Laundry' } };
     ['guest', 'personal'].forEach(function (k) {
@@ -3246,7 +3284,7 @@ function deskCore(db, hooks) {
     if (x && x.outAt) {
       if (x.paid) fail('laundry_paid');
       var old = jget(x.items, {});
-      clothStore(x, { items: JSON.stringify(n), prices: JSON.stringify(Object.assign(clothPrices(n), jget(x.prices, {}))), edited: text((x.edited ? x.edited + ' | ' : '') + stamp() + ' · ' + me.name + ': ' + linenText(old) + ' → ' + linenText(n), 2000) });
+      clothStore(x, { items: JSON.stringify(n), prices: JSON.stringify(Object.assign(clothPrices(n), jget(x.prices, {}))), gprices: JSON.stringify(Object.assign(clothGuestPrices(n), jget(x.gprices, {}))), edited: text((x.edited ? x.edited + ' | ' : '') + stamp() + ' · ' + me.name + ': ' + linenText(old) + ' → ' + linenText(n), 2000) });
       return { item: clothView(x, me) };
     }
     var p = { items: JSON.stringify(n), note: text(req.note, 200) };
@@ -3268,7 +3306,7 @@ function deskCore(db, hooks) {
   api.clothTake = function (req) {
     var me = auth(req), x = clothRow(me, req.id); if (x.outAt) fail('laundry_approved');
     var was = jget(x.items, {}), n = req.items ? clothCounts(req.items) : was; if (!linenSum(n)) fail('cloth_empty');
-    clothStore(x, { items: JSON.stringify(n), asked: linenSum(linenMinus(was, n)) || linenSum(linenMinus(n, was)) ? JSON.stringify(was) : '', prices: JSON.stringify(clothPrices(n)), outAt: stamp(), outBy: me.name });
+    clothStore(x, { items: JSON.stringify(n), asked: linenSum(linenMinus(was, n)) || linenSum(linenMinus(n, was)) ? JSON.stringify(was) : '', prices: JSON.stringify(clothPrices(n)), gprices: JSON.stringify(clothGuestPrices(n)), outAt: stamp(), outBy: me.name });
     return { item: clothView(x, me) };
   };
   /* brought back: the laundry writes it and somebody here counts next; written by somebody here = counted */
@@ -3298,8 +3336,9 @@ function deskCore(db, hooks) {
     }
     if (!boss && (x.outAt || (x.by !== me.name && !isMgr(me)))) fail('not_allowed'); // the whole list
     if (x.kind === 'personal' && !boss) fail('not_allowed');
-    if (x.paid) fail('laundry_paid'); if (clothBilled(x)) fail('cloth_billed');
+    var cs = x.stay && find('stays', 'id', x.stay), cb = jget(x.billed, null); if (x.paid) fail('laundry_paid'); if (clothBilled(x) && (cb.manual || !cs || cs.status !== 'In house')) fail('cloth_billed');
     db.set('clothes', x, { status: 'Cancelled', total: 0, edited: text((x.edited ? x.edited + ' | ' : '') + stamp() + ' · ' + me.name + ': deleted', 2000) });
+    clothCharge(x);
     return {};
   };
   api.clothExplain = function (req) {
@@ -3321,21 +3360,93 @@ function deskCore(db, hooks) {
     var x = clothRow(me, req.id); if (x.kind !== 'guest' || !x.stay) fail('cloth_no_room'); if (clothBilled(x)) fail('cloth_billed');
     var s = stay(x.stay), amt = money(req.amount); if (isNaN(amt) || !(amt > 0)) fail('invalid_amount');
     if (s.status !== 'In house') needApprover(me);
-    if (!find('items', 'item', 'Laundry')) db.add('items', { item: 'Laundry', price: 0, track: 'No', stock: 0, low: 0, active: 'Yes', sell: 'No' });
-    var free = !!s.comp, c = db.add('charges', { id: id('C'), at: stamp(), stay: s.id, room: s.room, item: 'Laundry', qty: 1, price: free ? 0 : amt, total: free ? 0 : amt, free: free ? 'Yes' : 'No', note: text(x.tag + ': ' + linenText(jget(x.items, {})), 120), by: me.name, removed: '' });
+    if (s.comp) fail('comp_no_money');
+    var c = clothChargeRow(x, s, amt, me.name); // the amount is before GST; GST is added
     recompute(s); afterChange(s, me, s.roomTotal);
-    db.set('clothes', x, { billed: JSON.stringify({ charge: c.id, amount: free ? 0 : amt, by: me.name, at: stamp() }) });
+    db.set('clothes', x, { billed: JSON.stringify({ charge: c.id, manual: true, amount: Number(c.total), by: me.name, at: stamp() }) });
     return { item: clothView(x, me) };
+  };
+  /* The guest's two papers: the slip (what we collected, no prices) and the laundry bill (guest prices). Opened by a secret link, no login. */
+  function clothKey(x) { if (!x.key) { var k = ''; while (k.length < 24) k += Math.random().toString(36).slice(2); db.set('clothes', x, { key: k.slice(0, 24).toUpperCase() }); } return x.key; }
+  var CLOTH_URL = DESK_BILL_URL.replace('/bill/?id=', '/laundry/?s=');
+  function clothLinks(sid) { return db.all('clothes').filter(function (x) { return x.stay === sid && x.kind === 'guest' && x.status !== 'Cancelled' && clothBilled(x); }).map(function (x) { return { tag: x.tag, url: CLOTH_URL + clothKey(x) + '&b=1' }; }); }
+  function clothDoc(x, bill) {
+    var s = x.stay ? find('stays', 'id', x.stay) : null, b = clothBilled(x), c = b && find('charges', 'id', b.charge), it = jget(x.items, {}), back = jget(x.back, {}), rets = jget(x.returns, []), last = rets.filter(function (r) { return r.okAt; }).pop();
+    var d = { tag: x.tag, guest: { name: x.whose, title: s ? s.title || '' : '' }, room: x.room || '', at: x.outAt || x.at, taken: !!x.outAt, backAt: last ? last.okAt : '', all: laundryClear(x), id: x.key };
+    d.lines = Object.keys(it).map(function (k) { var dry = k.slice(-DESK_DRY.length) === DESK_DRY; return { item: dry ? k.slice(0, -DESK_DRY.length) : k, dry: dry, qty: Number(it[k]), back: Number(back[k] || 0) }; });
+    d.canBill = !!(c && Number(c.net) > 0);
+    if (bill) {
+      if (!d.canBill) fail('no_bill');
+      var n = clothNet(x), g = Number(c.gst) || 0, net = Number(c.net), row = s ? billOfStay(s.id) : null;
+      d.lines = Object.keys(n.pieces).map(function (k) { var dry = k.slice(-DESK_DRY.length) === DESK_DRY; return { item: dry ? k.slice(0, -DESK_DRY.length) : k, dry: dry, qty: n.pieces[k], rate: net === n.net ? n.prices[k] : null }; });
+      d.bill = { net: net, gst: g, tax: Math.round(net * g) / 100, total: Number(c.total), no: row ? row.no : '' }; d.bill.round = Math.round((d.bill.total - net - d.bill.tax) * 100) / 100;
+    }
+    return d;
+  }
+  api.laundrySlip = function (req) { // public: only the secret key opens it
+    var key = String(req.id || ''); if (!/^[A-Z0-9]{24}$/.test(key)) fail('no_bill');
+    var x = db.all('clothes').filter(function (z) { return z.key === key && z.kind === 'guest' && z.status !== 'Cancelled'; })[0] || fail('no_bill');
+    return { slip: clothDoc(x, !!req.bill) };
+  };
+  api.clothSend = function (req) { // the link and the phone for the ready WhatsApp message; remembers when it went out
+    var me = auth(req); if (!isMgr(me)) fail('not_allowed');
+    var x = clothRow(me, req.id), bill = req.what === 'bill'; if (x.kind !== 'guest') fail('not_found');
+    var key = clothKey(x), d = clothDoc(x, bill), s = x.stay ? find('stays', 'id', x.stay) : null;
+    if (req.mark) { var m = jget(x.slip, {}); m[bill ? 'bill' : 'slip'] = stamp(); db.set('clothes', x, { slip: JSON.stringify(m) }); }
+    return { url: CLOTH_URL + key + (bill ? '&b=1' : ''), phone: s && can(me, 'guestphone') ? s.phone || '' : '', first: s ? salute(s.guest) : x.whose, doc: d };
+  };
+  /* ================= Bought for the guest (owner, 28 Dec 2026) =================
+     We buy something at the guest's request and the guest pays back the shop price. Not our sale: no GST, never in the invoice total, the sales or the expenses. */
+  function boughtOf(sid) { return db.all('purchases').filter(function (p) { return p.stay === sid && !p.removed; }); }
+  function boughtLine(p) { return { date: String(p.at).slice(0, 10), what: p.what, amount: Number(p.amount || 0), method: p.paidAt ? p.method : '', photo: !!p.photo }; }
+  function boughtView(p) { return { id: p.id, at: p.at, what: p.what, amount: Number(p.amount || 0), photo: !!p.photo, by: p.by, method: p.method || '', ref: p.ref || '', paidAt: p.paidAt || '', paidTo: p.paidTo || '' }; }
+  function boughtPayFields(req, me) {
+    if (METHODS.indexOf(req.method) < 0) fail('method_required');
+    var ref = text(req.ref, 40); if ((req.method === 'UPI' || req.method === 'Bank transfer') && !ref) fail('ref_required');
+    return { method: req.method, ref: ref, paidAt: stamp(), paidTo: me.name };
+  }
+  api.boughtSave = function (req) {
+    var me = auth(req); if (!isMgr(me)) fail('not_allowed');
+    var s = stay(req.stay); if (s.status !== 'In house') needApprover(me);
+    var what = text(req.what, 120), amt = money(req.amount); if (!what) fail('bought_what'); if (!(amt > 0)) fail('invalid_amount');
+    var p = { id: id('U'), at: stamp(), stay: s.id, room: s.room, guest: s.guest, what: what, amount: amt, photo: '', by: me.name, method: '', ref: '', paidAt: '', paidTo: '', removed: '' };
+    if (req.pay === 'now') Object.assign(p, boughtPayFields(req, me));
+    if (req.photo) {
+      if (!hooks.savePhoto) fail('photos_unavailable'); if (!/^[A-Za-z0-9+\/=]+$/.test(String(req.photo)) || String(req.photo).length > 4000000) fail('bad_photo');
+      p.photo = hooks.savePhoto(req.photo, today() + ' Bought for room ' + s.room + '.jpg', today().slice(0, 7));
+    }
+    db.add('purchases', p); archiveMark(s.id); afterChange(s, me, s.roomTotal);
+    return { stay: stayView(s, me) };
+  };
+  api.boughtPay = function (req) {
+    var me = auth(req); if (!isMgr(me)) fail('not_allowed');
+    var s = stay(req.stay), L = boughtOf(s.id).filter(function (p) { return !p.paidAt && (!req.id || p.id === req.id); }); if (!L.length) fail('nothing_to_pay');
+    var f = boughtPayFields(req, me); L.forEach(function (p) { db.set('purchases', p, f); }); afterChange(s, me, s.roomTotal);
+    return { stay: stayView(s, me) };
+  };
+  api.boughtRemove = function (req) {
+    var me = auth(req); if (!isMgr(me)) fail('not_allowed');
+    var p = find('purchases', 'id', req.id) || fail('not_found'); if (p.removed) fail('not_found');
+    if (p.paidAt || p.by !== me.name) needApprover(me); // money already taken, or somebody else's entry: a manager
+    var s = stay(p.stay); db.set('purchases', p, { removed: 'Removed by ' + me.name + ' ' + stamp() }); afterChange(s, me, s.roomTotal);
+    return { stay: stayView(s, me) };
+  };
+  api.boughtPhoto = function (req) {
+    var me = auth(req); if (!isMgr(me)) fail('not_allowed'); var p = find('purchases', 'id', req.id) || fail('not_found');
+    if (!hooks.getPhoto || !p.photo) fail('photos_unavailable'); return { data: hooks.getPhoto(p.photo) };
   };
   api.clothRates = function (req) {
     var me = auth(req); needApprover(me); var seen = {}, out = [];
     (Array.isArray(req.list) ? req.list : []).slice(0, 80).forEach(function (r) {
       var n = text(r.item, 40).replace(DESK_DRY, ''); if (!n) return; if (seen[n.toLowerCase()]) fail('name_taken'); seen[n.toLowerCase()] = 1;
-      var w = money(r.wash || 0), d = money(r.dry || 0); if (isNaN(w) || isNaN(d)) fail('invalid_amount'); out.push({ item: n, wash: w, dry: d, active: r.active !== false });
+      var w = money(r.wash || 0), d = money(r.dry || 0); if (isNaN(w) || isNaN(d)) fail('invalid_amount'); var gw = money(r.gwash || 0), gd = money(r.gdry || 0); if (isNaN(gw) || isNaN(gd)) fail('invalid_amount'); out.push({ item: n, wash: w, dry: d, gwash: gw, gdry: gd, active: r.active !== false });
     });
     if (!out.length) fail('name_required');
     clothRates().forEach(function (r) { if (!seen[r.item.toLowerCase()]) out.push(Object.assign({}, r, { active: false })); }); // removed ones stay known, so old lists still count
-    cfgSet('clothRates', JSON.stringify(out)); return {};
+    cfgSet('clothRates', JSON.stringify(out));
+    if (req.gst != null && req.gst !== '') { var g = Number(req.gst); if (!(g >= 0 && g <= 28)) fail('invalid_amount'); cfgSet('clothGst', String(g)); }
+    db.all('clothes').forEach(function (x) { if (x.kind === 'guest' && x.outAt && x.status !== 'Cancelled' && !x.billed) { db.set('clothes', x, { gprices: '' }); clothCharge(x); } }); // lists that waited for a price
+    return {};
   };
   /* paid to the laundry: guest laundry goes into Expenses; personal laundry never does (it is not the guest house's cost) */
   api.clothPaid = function (req) {
@@ -5059,16 +5170,48 @@ function deskCore(db, hooks) {
       var g = by[k], taxable = r2(g.total / (1 + g.gst / 100)), t = r2(g.total - taxable), c = r2(t / 2);
       return { hsn: g.hsn, gst: g.gst, taxable: taxable, cgst: c, sgst: r2(t - c), tax: t, total: g.total };
     });
-    var total = r2(lines.reduce(function (s, l) { return s + l.net; }, 0));
-    var extras = r2(total - roomGross + disc);
+    var roundOff = r2(d.roundOff || 0); // rupee rounding of the laundry GST
+    var total = r2(lines.reduce(function (s, l) { return s + l.net; }, 0) + roundOff);
+    var extras = r2(total - roundOff - roomGross + disc);
     var sum = function (k) { return r2(tax.reduce(function (s, x) { return s + x[k]; }, 0)); };
     var paid = r2((d.payments || []).reduce(function (s, x) { return s + Number(x.amount || 0); }, 0));
     var refunded = r2((d.refunds || []).reduce(function (s, x) { return s + Number(x.amount || 0); }, 0));
-    return { roomGross: roomGross, disc: disc, extras: extras, total: total, tax: tax, taxable: sum('taxable'), cgst: sum('cgst'), sgst: sum('sgst'), gstTotal: sum('tax'),
+    return { roundOff: roundOff, roomGross: roomGross, disc: disc, extras: extras, total: total, tax: tax, taxable: sum('taxable'), cgst: sum('cgst'), sgst: sum('sgst'), gstTotal: sum('tax'),
       paid: paid, refunded: refunded, due: r2(total - paid + refunded) };
   }
 
   function kv(k, v) { return v === '' || v == null ? '' : '<tr><th>' + k + '</th><td class="colon">:</td><td>' + v + '</td></tr>'; }
+
+  /* things we bought for the guest: shop price only, outside the invoice */
+  function boughtBox(d) {
+    var L = d.bought || []; if (!L.length) return '';
+    var due = L.reduce(function (a, x) { return a + (x.method ? 0 : x.amount); }, 0), all = L.reduce(function (a, x) { return a + x.amount; }, 0);
+    return '<section class="pays bought"><div class="lbl">Purchased on your behalf, at your request</div><div class="tbl-wrap"><table class="ptab"><thead><tr><th>Date</th><th>Item purchased</th><th>Paid by guest</th><th class="r">Amount (₹)</th></tr></thead><tbody>' +
+      L.map(function (x) { return '<tr><td>' + day(x.date) + '</td><td>' + esc(x.what) + '</td><td>' + (x.method ? esc(x.method) : '<b>Not paid yet</b>') + '</td><td class="r">' + num(x.amount) + '</td></tr>'; }).join('') +
+      '</tbody><tfoot><tr><td colspan="3" class="r"><b>' + (due ? 'To pay for these' : 'Paid separately') + '</b></td><td class="r"><b>' + num(due || all) + '</b></td></tr></tfoot></table></div>' +
+      '<div class="small">A courtesy service for our guests. You pay only the actual shop price, with no service charge and no GST added. It is not part of the invoice total above.</div></section>';
+  }
+  /* guest laundry: the slip (count, no prices) and the laundry bill (guest price + GST; already in the room bill) */
+  function laundryHTML(d, opt) {
+    opt = opt || {}; var B = d.bill, n = d.lines.reduce(function (a, l) { return a + l.qty; }, 0), rates = B && d.lines.every(function (l) { return l.rate != null; });
+    var logo = esc(opt.logo || HOTEL.logo), qr = d.url && root.NikadiQR ? root.NikadiQR.svg(d.url, { cls: 'qr-svg' }) : '', T = B ? 'LAUNDRY BILL' : 'LAUNDRY SLIP';
+    var X = '.sheet{max-width:640px;' + (opt.pdf ? '' : 'margin-left:auto;margin-right:auto;') + 'padding:28px 30px 24px}.wm{top:230px}.lh{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;border-bottom:2px solid #1d2326;padding-bottom:16px}.lh .logo{width:128px}.lh h1{margin:0;font-size:21px;letter-spacing:.04em;font-weight:800;text-align:right}.lh .sub{text-align:right;color:#3d474b;font-size:12.5px;margin-top:3px}' +
+      '.code{display:grid;grid-template-columns:auto 1fr auto;gap:18px;align-items:center;margin:18px 0;padding:14px 18px;background:#eef6f8;border-left:5px solid #156b82}.code .g{font-size:40px;font-weight:800;color:#156b82;line-height:1}.code .g small{display:block;font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;margin-bottom:6px;white-space:nowrap}.code .i{font-size:13.5px;line-height:1.6;min-width:0}.code .i b{font-size:15px}.code .qr-svg{width:84px;height:84px}' +
+      '.lt{border:1px solid #1d2326}.lt th{background:#1d2326;color:#fff;font-size:11px;letter-spacing:.04em;text-transform:uppercase;padding:9px 12px;text-align:left}.lt th.c{text-align:center}.lt th.r{text-align:right}.lt td{padding:10px 12px;border-bottom:1px solid #dde3e5;font-size:14px}.lt tfoot td{background:#f2f5f6;border-bottom:0}.lt tfoot tr:first-child td{border-top:1px solid #1d2326}.lt tfoot .t td{font-weight:800;font-size:16px;border-top:1px solid #1d2326}' +
+      '.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:11.5px;font-weight:700;background:#e8f1f4;color:#156b82;white-space:nowrap}.pill.dry{background:#fbf1de;color:#9a6a1a}.steps{display:grid;grid-template-columns:repeat(3,1fr);margin:18px 0 4px;gap:10px}.steps div{border-top:3px solid #cfd6d9;padding-top:7px;font-size:11.5px;color:#66737a}.steps .on{border-color:#1e6b46;color:#1e6b46;font-weight:700}.steps small{display:block;font-weight:400}.n{margin-top:14px;font-size:12px;color:#52606a;line-height:1.55}.foot{margin-top:18px}.lt th,.lt tfoot td,.code,.pill{-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+      (opt.pdf ? 'body{font-size:12px}' : '@media(max-width:560px){.sheet{padding:20px 14px}.code{gap:12px;padding:12px}.code .g{font-size:32px}.code .qr-svg{width:66px;height:66px}.lt td,.lt th{padding-left:8px;padding-right:8px}}');
+    var bar = opt.toolbar ? '<div class="toolbar"><span>' + (B ? 'Laundry bill ' : 'Laundry slip ') + esc(d.tag) + '</span><span class="tb-btns"><button type="button" onclick="if(window.nikadiPdf){window.nikadiPdf(this)}else{window.print()}">Download PDF</button></span></div>' : '';
+    var span = rates ? 4 : 3, row = function (l, v, c) { return '<tr' + (c ? ' class="' + c + '"' : '') + '><td colspan="' + span + '" class="r">' + l + '</td><td class="r">' + v + '</td></tr>'; };
+    return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>' + (B ? 'Laundry bill ' : 'Laundry slip ') + esc(d.tag) + ' · ' + HOTEL.name + '</title><style>' + CSS + (opt.pdf ? PRINT : '') + X + '</style></head><body' + (opt.pdf ? ' class="pdf"' : '') + '>' + bar +
+      '<div class="sheet"><img class="wm" src="' + logo + '" alt="" aria-hidden="true"><div class="lh"><img class="logo" src="' + logo + '" alt="' + HOTEL.name + '"><div><h1>' + T + '</h1><div class="sub">' + (B ? (B.no ? 'With tax invoice ' + esc(B.no) : 'Goes with your room bill') : 'Clothes collected · ' + dayTime(d.at)) + '</div></div></div>' +
+      '<div class="code"><div class="g"><small>Laundry code</small>' + esc(d.tag) + '</div><div class="i"><b>' + esc(fullName(d.guest || {})) + '</b><br>' + (d.room ? 'Room ' + esc(d.room) + ' · ' : '') + n + (n === 1 ? ' piece' : ' pieces') + (B ? '<br>' + (d.all && d.backAt ? 'Returned ' + dayTime(d.backAt) : 'Collected ' + dayTime(d.at)) : '') + '</div>' + (qr || '<span></span>') + '</div>' +
+      '<div class="tbl-wrap"><table class="lt"><thead><tr><th>Clothes</th><th>Service</th><th class="c">Pieces</th>' + (B ? (rates ? '<th class="r">Rate (₹)</th>' : '') + '<th class="r">' + (rates ? 'Amount (₹)' : '') + '</th>' : '<th class="r">Returned</th>') + '</tr></thead><tbody>' +
+      d.lines.map(function (l) { return '<tr><td><b>' + esc(l.item) + '</b></td><td><span class="pill' + (l.dry ? ' dry' : '') + '">' + (l.dry ? 'Dry wash' : 'Wash') + '</span></td><td class="c">' + l.qty + '</td>' + (B ? (rates ? '<td class="r">' + num(l.rate) + '</td><td class="r">' + num(l.rate * l.qty) + '</td>' : '<td></td>') : '<td class="r">' + (l.back ? l.back : '—') + '</td>') + '</tr>'; }).join('') + '</tbody><tfoot>' +
+      (B ? row(n + ' pieces · before GST', num(B.net)) + (B.gst ? row('CGST ' + B.gst / 2 + '% + SGST ' + B.gst / 2 + '%', num(B.tax)) : '') + (B.round ? row('Round off', num(B.round)) : '') + row('Total', '₹' + num(B.total), 't') : '<tr class="t"><td colspan="2">Total</td><td class="c">' + n + '</td><td class="r">' + (d.lines.reduce(function (a, l) { return a + l.back; }, 0) || '—') + '</td></tr>') + '</tfoot></table></div>' +
+      (B ? '<div class="n"><b>Already included in your room bill</b> as “Laundry · code ' + esc(d.tag) + '”. Please do not pay it twice.</div>'
+        : '<div class="steps"><div class="on">✓ Collected<small>' + dayTime(d.at) + '</small></div><div' + (d.taken ? ' class="on"' : '') + '>' + (d.taken ? '✓ ' : '') + 'At the laundry<small>&nbsp;</small></div><div' + (d.all ? ' class="on"' : '') + '>' + (d.all ? '✓ ' : '') + 'Back with us<small>' + (d.all && d.backAt ? dayTime(d.backAt) : '&nbsp;') + '</small></div></div><div class="n">Please check the count. If anything is different, tell reception today. Scan the code any time to see where your clothes are. The charge is added to your room bill.</div>') +
+      '<footer class="foot"><div>' + HOTEL.name + ' · ' + HOTEL.address.join(', ') + '</div><div>' + HOTEL.phone + ' · ' + HOTEL.web + '</div><div class="thanks">Thank you. Hare Krishna.</div></footer></div></body></html>';
+  }
 
   function billHTML(d, opt) {
     opt = opt || {};
@@ -5135,12 +5278,12 @@ function deskCore(db, hooks) {
       '</section>' +
 
       '<div class="tbl-wrap"><table class="lines"><thead><tr><th class="c">Sl.</th><th>HSN / SAC</th><th>Description</th><th class="c">Qty / UOM</th><th class="r">Rate (₹)</th><th class="c">GST</th><th class="r">Amount (₹)</th></tr></thead>' +
-      '<tbody>' + rows + '</tbody><tfoot><tr><td colspan="6" class="r">Total (inclusive of GST)</td><td class="r">' + num(c.total) + '</td></tr></tfoot></table></div>' +
+      '<tbody>' + rows + '</tbody><tfoot><tr><td colspan="6" class="r">Total (inclusive of GST)</td><td class="r">' + num(r2(c.total - c.roundOff)) + '</td></tr></tfoot></table></div>' +
       '<p class="incl">All rates are inclusive of GST. Tax is not charged in addition to the amounts above.</p>' +
 
       '<section class="split">' +
         '<div class="taxbox"><div class="lbl">GST summary (included in the total)</div><div class="tbl-wrap"><table class="tax"><thead><tr><th>HSN / SAC</th><th class="r">Taxable value</th><th class="c">CGST</th><th class="r">CGST amt</th><th class="c">SGST</th><th class="r">SGST amt</th><th class="r">Total tax</th><th class="r">Amount</th></tr></thead>' +
-          '<tbody>' + taxRows + '</tbody><tfoot><tr><td>Total</td><td class="r">' + num(c.taxable) + '</td><td></td><td class="r">' + num(c.cgst) + '</td><td></td><td class="r">' + num(c.sgst) + '</td><td class="r">' + num(c.gstTotal) + '</td><td class="r">' + num(c.total) + '</td></tr></tfoot></table></div>' +
+          '<tbody>' + taxRows + '</tbody><tfoot><tr><td>Total</td><td class="r">' + num(c.taxable) + '</td><td></td><td class="r">' + num(c.cgst) + '</td><td></td><td class="r">' + num(c.sgst) + '</td><td class="r">' + num(c.gstTotal) + '</td><td class="r">' + num(r2(c.total - c.roundOff)) + '</td></tr></tfoot></table></div>' +
           '<div class="small">IGST ₹0.00 · Cess ₹0.00 · Tax payable on reverse charge: No</div>' +
           /* the PAID stamp: only on a settled bill that has money on it, never on a free stay */
           (settled && c.total > 0.5 ? '<img class="paidimg" alt="Paid" src="' + esc(opt.paid || HOTEL.paid) + '">' : '') + '</div>' +
@@ -5148,6 +5291,7 @@ function deskCore(db, hooks) {
           '<div class="srow"><span>Room charges</span><span>' + num(c.roomGross) + '</span></div>' +
           (c.disc ? '<div class="srow"><span>Less: discount</span><span>' + num(-c.disc) + '</span></div>' : '') +
           (c.extras ? '<div class="srow"><span>Other charges</span><span>' + num(c.extras) + '</span></div>' : '') +
+          (c.roundOff ? '<div class="srow"><span>Round off</span><span>' + num(c.roundOff) + '</span></div>' : '') +
           '<div class="srow tot"><span>Invoice total</span><span>₹' + num(c.total) + '</span></div>' +
           '<div class="srow"><span>Amount received</span><span>' + num(-c.paid) + '</span></div>' +
           (c.refunded ? '<div class="srow"><span>Refunded</span><span>' + num(c.refunded) + '</span></div>' : '') +
@@ -5158,6 +5302,7 @@ function deskCore(db, hooks) {
 
       (pays ? '<section class="pays"><div class="lbl">Payments received</div><div class="tbl-wrap"><table class="ptab"><thead><tr><th>Date</th><th>Particulars</th><th>Mode</th><th>Transaction / Ref. No.</th><th class="r">Amount (₹)</th></tr></thead><tbody>' + pays + '</tbody></table></div></section>' : '') +
 
+      boughtBox(d) +
       (m ? '<section class="member"><b>Nikadi Membership · ' + esc(m.level) + '</b>' +
         (m.saved ? '<span>Saved on this stay: <b>' + inr(m.saved) + '</b></span>' : '') +
         (m.earned != null ? '<span>Points earned: <b>' + m.earned + '</b></span>' : '') +
@@ -5221,6 +5366,7 @@ function deskCore(db, hooks) {
     '.pays{margin-top:18px}.ptab th{text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.03em;color:#3d474b;background:#f2f5f6;padding:6px;border-bottom:1px solid #cfd6d9}',
     '.ptab th.r{text-align:right}.ptab td{padding:6px;border-bottom:1px solid #eef1f2}',
     '.member{margin-top:16px;display:flex;flex-wrap:wrap;gap:6px 22px;padding:9px 14px;border-left:3px solid #156b82;background:#f0f6f8;color:#3d474b}.member>b{color:#156b82}',
+    '.bought{border:1px dashed #a9823c;background:#fbf7ef;padding:11px 14px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.bought .lbl{color:#9a6a1a}.bought .ptab th{background:transparent}',
     '.decl{margin-top:16px}.decl p{margin:0;font-size:10.5px;color:#52606a;line-height:1.5}',
     '.sign{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:22px;font-size:11px;color:#3d474b}',
     '.sign{align-items:end}.sign .line{border-top:1px solid #1d2326;margin:4px 0 5px;height:0}.sign .r{text-align:right}.sign .sig{display:block;width:230px;max-width:100%;height:auto;margin:0 0 0 auto}.sign small{display:block;color:#8a9499;margin-top:2px}',
@@ -5533,13 +5679,14 @@ function deskCore(db, hooks) {
       '*Tax Invoice ' + d.no + '*' + (d.rooms && d.rooms.length > 1 ? ' · Rooms ' + d.room.no : '') + '\n' +
       'Total ' + inr(c.total) + ' (incl. GST) · ' + (paid ? 'Paid in full ✅' : c.due > 0 ? 'Balance due ' + inr(c.due) : 'To be refunded ' + inr(-c.due)) + '\n' +
       (opt.link && d.url ? d.url + '\n' : '') +
+      (opt.link ? (d.laundry || []).map(function (l) { return 'Laundry bill ' + l.tag + ' (already in the total): ' + l.url + '\n'; }).join('') : '') +
       (m && m.earned ? '\n⭐ As our ' + m.level + ' member, you earned ' + m.earned + ' points on this stay' + (m.balance != null ? '. Your balance is now ' + grp(String(m.balance)) + ' points' : '') + '.\n' : '') +
       '\n⭐ If you enjoyed your stay, a short Google review helps other devotees find us: ' + HOTEL.review + '\n' +
       '\nWhenever the Dham calls you back, we will be happy to welcome you again.\n\n' +
       'With warm regards,\nTeam Nikadi Guest House\n' + HOTEL.phone;
   }
 
-  root.NikadiBill = { noShowHTML: noShowHTML, confirmHTML: confirmHTML, receiptHTML: receiptHTML, receiptCompute: receiptCompute, receiptWhatsApp: receiptWhatsApp, billHTML: billHTML, billEmail: billEmail, billEmailSubject: billEmailSubject, greetName: greetName, TITLES: TITLES, billWhatsApp: billWhatsApp, compute: compute, words: words, inr: inr, HOTEL: HOTEL, ROOM_HSN: ROOM_HSN, ROOM_GST: ROOM_GST };
+  root.NikadiBill = { laundryHTML: laundryHTML, noShowHTML: noShowHTML, confirmHTML: confirmHTML, receiptHTML: receiptHTML, receiptCompute: receiptCompute, receiptWhatsApp: receiptWhatsApp, billHTML: billHTML, billEmail: billEmail, billEmailSubject: billEmailSubject, greetName: greetName, TITLES: TITLES, billWhatsApp: billWhatsApp, compute: compute, words: words, inr: inr, HOTEL: HOTEL, ROOM_HSN: ROOM_HSN, ROOM_GST: ROOM_GST };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.NikadiBill;
 })(typeof window !== 'undefined' ? window : typeof globalThis !== 'undefined' ? globalThis : this);
 
