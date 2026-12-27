@@ -1042,5 +1042,32 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
   for (const q of ['tulsi', 'findme gita', 'searchman', '9800077099', '98000 77099']) { const r = await call('deskBills', { token: ow, q }); ok(r.bills.length === 1 && /SEARCHMAN/i.test(r.bills[0].guest), 'found by ' + q + ' ' + r.bills.length); }
   ok((await call('deskBills', { token: ow, q: 'nobodyhere' })).bills.length === 0, 'nothing');
   console.log('laundry differences, bill search: true');
+  /* guest and personal laundry */
+  await call('deskTeamSave', { token: ow, name: 'Lau Man', role: 'Laundry', pin: '4479', active: true, phone: '98001 23458' }); await call('deskTeamSave', { token: ow, name: 'Hk Boy', role: 'Staff', pin: '4480', active: true, phone: '98001 23459' });
+  const lt = (await call('deskLogin', { pin: '4479' })).token, st = (await call('deskLogin', { pin: '4480' })).token; ok(lt && st, 'logins');
+  const DR = ' (dry wash)', c0 = await call('deskClothes', { token: ow }); ok(c0.rates.length === 14 && c0.folders.guest && c0.folders.personal, 'lists ' + JSON.stringify(c0).slice(0, 200));
+  await call('deskClothRates', { token: ow, list: c0.rates.map(r => ({ item: r.item, wash: 20, dry: 100 })) }); ok((await call('deskClothRates', { token: rcT, list: [] })).error === 'not_allowed', 'prices: managers');
+  const gr = (await call('deskState', { token: ow })).rooms.filter(x => x.status === 'Ready' && !x.arriving)[0], gs = await call('deskCheckIn', { token: ow, room: gr.room, guest: 'Cloth Guest', phone: '9800077111', guests: 1, checkin: td, checkout: D(1), rate: 3000, waOk: true });
+  const w1 = (await call('deskClothSave', { token: st, kind: 'guest', room: gr.room, items: { Shirt: 3, ['Suit' + DR]: 1, Nonsense: 4 } })).item; ok(w1.tag === 'G1' && w1.status === 'Waiting for approval' && !w1.items.Nonsense && w1.total === undefined, 'staff lists guest laundry ' + JSON.stringify(w1).slice(0, 200));
+  ok((await call('deskClothSave', { token: st, kind: 'personal', whose: 'X', items: { Shirt: 1 } })).error === 'not_allowed' && (await call('deskClothSave', { token: rcT, kind: 'personal', whose: 'X', items: { Shirt: 1 } })).error === 'not_allowed' && (await call('deskClothSave', { token: lt, kind: 'personal', whose: 'X', items: { Shirt: 1 } })).error === 'not_allowed', 'personal: managers only');
+  const p1 = (await call('deskClothSave', { token: ow, kind: 'personal', whose: 'Owner Ji', items: { Kurta: 2 } })).item; ok(p1.tag === 'P1', 'personal');
+  const lv = await call('deskClothes', { token: lt }), rv = await call('deskClothes', { token: rcT }), sv = await call('deskClothes', { token: st });
+  ok(lv.folders.personal.list.length === 1 && !rv.folders.personal && !sv.folders.personal && !lv.folders.guest.list[0].whose && lv.folders.guest.list[0].room === gr.room && sv.rates[0].wash === undefined, 'who sees what');
+  ok((await call('deskState', { token: lt })).laundryNew >= 2, 'laundry badge');
+  await call('deskClothTake', { token: lt, id: w1.id, items: w1.items }); const b1 = (await call('deskClothBack', { token: lt, id: w1.id, items: { Shirt: 2, ['Suit' + DR]: 1 } })).item; ok(b1.status === 'Return to check', 'to count');
+  ok((await call('deskClothCheck', { token: lt, id: w1.id })).error === 'not_allowed', 'the laundry cannot count for us');
+  const k1 = (await call('deskClothCheck', { token: st, id: w1.id, items: { Shirt: 2, ['Suit' + DR]: 1 } })).item; ok(k1.status === 'Part returned' && k1.short.Shirt === 1, 'one shirt missing');
+  const op = (await call('deskState', { token: ow })).laundryOpen; ok(op.some(x => x.tag === 'G1' && x.less.Shirt === 1) && op.some(x => x.tag === 'P1') && !(await call('deskState', { token: rcT })).laundryOpen.length, 'today list for managers');
+  ok((await call('deskClothExplain', { token: rcT, id: w1.id, kind: 'less', note: 'x' })).error === 'not_allowed', 'manager explains');
+  const k2 = (await call('deskClothExplain', { token: ow, id: w1.id, kind: 'less', note: 'guest took it' })).item; ok(k2.clear && k2.total === 140, 'green, 2 x 20 + 100 = ' + k2.total);
+  const bl = await call('deskClothBill', { token: rcT, id: w1.id, amount: 200 }); ok(bl.item.billed.amount === 200, 'billed ' + JSON.stringify(bl).slice(0, 200));
+  const sy = (await call('deskStay', { token: ow, id: gs.stay.id })).stay; ok(sy.extras >= 200 && sy.charges.some(c => c.item === 'Laundry' && c.total === 200) && sy.clothes[0].billed, 'on the bill');
+  ok((await call('deskClothBill', { token: ow, id: w1.id, amount: 200 })).error === 'cloth_billed', 'once');
+  await call('deskEditCharge', { token: ow, id: sy.charges.find(c => c.item === 'Laundry').id, remove: true, reason: 't' }); ok(!(await call('deskStay', { token: ow, id: gs.stay.id })).stay.clothes[0].billed, 'removed: free to bill again');
+  await call('deskClothTake', { token: lt, id: p1.id }); ok((await call('deskClothBack', { token: rcT, id: p1.id, items: { Kurta: 2 } })).error === 'not_found', 'reception does not touch personal');
+  const p2 = (await call('deskClothBack', { token: ow, id: p1.id, items: { Kurta: 2 } })).item; ok(p2.clear && p2.total === 40, 'personal done');
+  const e0 = (await call('deskExpenses', { token: ow })), pd = await call('deskClothPaid', { token: ow, kind: 'personal', method: 'Cash' }); ok(pd.paid === 40 && JSON.stringify(await call('deskExpenses', { token: ow })) === JSON.stringify(e0), 'personal is not a guest house expense');
+  ok((await call('deskClothPaid', { token: ow, kind: 'guest', method: 'Cash' })).paid === 140, 'guest laundry paid');
+  console.log('guest and personal laundry: true');
   }
 }

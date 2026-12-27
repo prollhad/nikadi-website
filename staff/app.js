@@ -14,7 +14,7 @@
     busy_retry: 'The Sheet was just changed. Please try again.',
     hk_checklist: 'Tick every line of the checklist first.',
     changelog_unavailable: 'The change log starts when the app moves to the new fast server.',
-    comp_host: 'Pick whose guest this is.', nothing_to_explain: 'There is no difference left to explain.', laundry_where: 'Choose what happened to the missing pieces.', hold_name: 'Write who the room is held for.', hold_details: 'This room is on hold. Fill in the guest\'s details first.',
+    comp_host: 'Pick whose guest this is.', cloth_empty: 'Add at least one piece.', cloth_room: 'Tap the room, or write the guest\'s name.', cloth_whose: 'Write whose clothes these are.', cloth_no_room: 'This list has no room, so it cannot go on a bill.', cloth_billed: 'This is already on the guest\'s bill.', nothing_to_explain: 'There is no difference left to explain.', laundry_where: 'Choose what happened to the missing pieces.', hold_name: 'Write who the room is held for.', hold_details: 'This room is on hold. Fill in the guest\'s details first.',
     no_charge: 'This was already taken back or removed.', comp_no_money: 'This is a free stay. No money is taken.', wa_no_consent: 'The guest has not agreed to WhatsApp messages. Ask them first.', wa_paused: 'Automatic WhatsApp is off. Use “WhatsApp to send” (owner / manager) to send it by hand.', wa_opted_out: 'This guest replied STOP, so we cannot send WhatsApp messages to them.', linen_not_empty: 'This item still has pieces counted (in store, rooms or laundry). Set its counts to 0 first, or untick “In use” to hide it.', laundry_paid: 'This list is already paid, so it cannot be deleted. Change the counts instead.', laundry_empty: 'Write how many of at least one item.', laundry_approved: 'This was already approved. A manager can change it.', laundry_return_open: 'There is already a return waiting to be checked.', laundry_not_out: 'This list has not been given to the laundry yet.', laundry_no_return: 'Nothing to check.', nothing_to_pay: 'Nothing to pay.', comp_has_advance: 'Money was already received for this booking. Refund it first, then make it a free stay.',
     bill_no_required: 'Write the invoice number.',
     old_record: 'This record is more than a few months old and is kept in the archive Sheet. It can be viewed but not changed.',
@@ -348,7 +348,7 @@
   }
   function go(tab) {
     closeAllSheetsQuiet();
-    S.tab = tab; if (tab === 'approvals') REQ = null; if (tab === 'reports') REP.data = null; if (tab === 'bills') { BILLS.list = null; RCPT.list = null; } if (tab === 'attendance') ATT.data = null; if (tab === 'housekeeping') HK.data = null; if (tab === 'expenses') EXP.data = null; if (tab === 'commission') COM.data = null; if (tab === 'idcopy') { IDC.stay = null; IDC.list = null; } if (tab === 'whatsapp') WA.list = null; if (tab === 'regs') REGS.list = null; if (tab === 'changelog') CL.rows = null; if (tab === 'laundry') LAU.data = null; nav(); render(); window.scrollTo(0, 0);
+    S.tab = tab; if (tab === 'approvals') REQ = null; if (tab === 'reports') REP.data = null; if (tab === 'bills') { BILLS.list = null; RCPT.list = null; } if (tab === 'attendance') ATT.data = null; if (tab === 'housekeeping') HK.data = null; if (tab === 'expenses') EXP.data = null; if (tab === 'commission') COM.data = null; if (tab === 'idcopy') { IDC.stay = null; IDC.list = null; } if (tab === 'whatsapp') WA.list = null; if (tab === 'regs') REGS.list = null; if (tab === 'changelog') CL.rows = null; if (tab === 'laundry') { LAU.data = null; LAU.cl = null; } nav(); render(); window.scrollTo(0, 0);
     if (tab === 'calendar' || tab === 'bookings') loadExtra();
   }
 
@@ -947,6 +947,12 @@
     return api('deskStay', { id: id }).then(function (r) { drawStay(body, r.stay); }, function (e) { body.innerHTML = '<div class="note"><b>Could not load</b>' + esc(errText(e)) + '</div>'; });
   }
 
+  /* the guest's own laundry on the room and check-out screens */
+  function clStay(s, out) {
+    var L = (s.clothes || []).filter(function (x) { return !out || x.clear === false || (mgr() && !x.billed && !s.comp); }); if (!L.length) return '';
+    return '<div class="note' + (out ? ' gold' : '') + '"><b>' + (out ? 'Guest laundry: check before the guest leaves' : 'Guest laundry') + '</b>' + L.map(function (x) {
+      return esc(x.tag) + ' · ' + x.pieces + (x.pieces === 1 ? ' piece' : ' pieces') + ' · ' + (x.clear ? 'all received' : { 'Waiting for approval': 'not taken by the laundry yet', 'At laundry': 'at the laundry', 'Return to check': 'back, not counted yet', 'Part returned': 'some not back yet' }[x.status] || 'difference to check') + (mgr() && !s.comp ? (x.billed ? ' · on the bill' : ' · <b class="warn-t" style="display:inline">not on the bill</b>') : ''); }).join('<br>') + (out ? '' : '<br><button class="linkbtn" type="button" id="cl-go">Open guest laundry →</button>') + '</div>';
+  }
   function drawStay(body, s) {
     var m = mgr(), inHouse = s.status === 'In house';
     var h = '<div class="hrow"><div><p class="kicker">' + (inHouse ? (s.leavesToday ? 'Leaves today' : 'Staying') : 'Checked out') + '</p><h2 style="font-size:1.9rem">' + esc(s.guest) + '</h2></div></div>' +
@@ -961,6 +967,7 @@
     if (inHouse) h += kitBox(s);
     if (inHouse) h += '<button class="btn btn-line" type="button" id="b-extra">Extra bedding &amp; towels (not on the bill)</button>';
     h += '<button class="btn btn-quiet" type="button" id="b-rl">Bedding &amp; towels in this room</button>';
+    if (can('laundry')) h += (inHouse ? '<button class="btn btn-line" type="button" id="b-cl">Guest laundry</button>' : '') + clStay(s, false);
     if (m && s.notes) h += '<div class="note"><b>Notes</b>' + esc(s.notes) + '</div>';
     if (m && s.booking) h += '<button class="linkbtn" type="button" id="b-bk">From booking ' + esc(s.booking) + ' →</button>';
     if (m) h += '<button class="idc-room ' + (s.ids ? 'has' : 'none') + '" type="button" id="b-ids">' + ICON.idcopy + '<span><b>ID copies' + (s.ids ? ' · ' + s.ids + (s.ids === 1 ? ' ID' : ' IDs') + ' taken' : '') + '</b><small>' + (s.ids ? 'Open, add more or print on A4' : 'No ID saved yet for this stay · add Aadhaar, licence or passport') + '</small></span><i aria-hidden="true">›</i></button>';
@@ -1014,6 +1021,8 @@
     if ((b = $('#hk-undo', body))) b.onclick = function () { var x = this; busy(x, true); api('deskServiceUndo', { room: s.room }).then(function () { toast('Undone'); loadStay(body, s.id); refresh(); }, function (e) { busy(x, false); toast(errText(e)); }); };
     if ((b = $('#b-add', body))) b.onclick = function () { openAdd(s.room); };
     if ((b = $('#b-extra', body))) b.onclick = function () { openExtra(s.room, function () { refresh(); }); };
+    if ((b = $('#b-cl', body))) b.onclick = function () { LAU.cl = null; openClothNew('guest', null, s.room); };
+    if ((b = $('#cl-go', body))) b.onclick = function () { LAU.tab = 'guest'; go('laundry'); };
     if ((b = $('#b-rl', body))) b.onclick = function () { openRoomLinen(s.room); };
     if ((b = $('#b-bk', body))) b.onclick = function () { openBooking(s.booking); };
     if ((b = $('#b-ids', body))) b.onclick = function () { openIds(s); };
@@ -1909,7 +1918,7 @@
     if (!can('checkin')) { toast('Your role cannot check guests out. Ask the owner.'); return; }
     var body = openSheet('Check out · Room ' + s.room, 'out'), n = Math.max(1, nights(s.checkin, S.st.today));
     body.innerHTML = '<div class="note comp-note"><b>' + esc(s.guest) + ' · free stay</b>' + esc(s.comp) + (s.compRef ? ' · ' + esc(s.compRef) : '') + '</div>' +
-      '<div class="field"><span>Nights stayed</span>' + stepper('f-n', n, 1, 365) + '</div>' +
+      clStay(s, true) + '<div class="field"><span>Nights stayed</span>' + stepper('f-n', n, 1, 365) + '</div>' +
       '<p class="small">No bill is made and nothing is sent to the guest. The items given stay on the record.</p>' +
       '<p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" id="go" type="button">Check out</button>';
     wireSteppers(body);
@@ -1925,7 +1934,7 @@
     var n = Math.max(1, nights(s.checkin, S.st.today));
     body.innerHTML = '<div class="note"><b>' + esc(s.guest) + '</b>In since ' + esc(dShort(s.checkin)) + ' · planned check-out ' + esc(dShort(s.checkout)) + '</div>' +
       (!s.billSolo && s.billWith && s.billWith.length ? '<div class="note gold"><b>One bill for rooms ' + s.billWith.concat([Number(s.room)]).sort(function (a, c) { return a - c; }).join(', ') + '</b>The same guest is paying. Check out each room; they all go on one bill with one invoice number, each room and its extras shown separately.</div>' : '') +
-      '<div class="field"><span>Nights to charge</span>' + stepper('f-n', n, 1, 365) + '</div>' +
+      clStay(s, true) + '<div class="field"><span>Nights to charge</span>' + stepper('f-n', n, 1, 365) + '</div>' +
       '<div class="bill" id="sum"></div>' +
       '<div class="field"><span>Greet the guest as</span>' + titleSeg('b-title', s.title || '') + '</div>' +
       '<details class="billx"' + (s.gstin || s.company ? ' open' : '') + '><summary>Bill details · email, company, GSTIN</summary>' +
@@ -2091,7 +2100,7 @@
 
   /* ---------- Stock ---------- */
   /* ---------- Linen & laundry ---------- */
-  var LAU = { data: null, month: null };
+  var LAU = { data: null, month: null, tab: '', cl: null, open: null };
   /* green only when every count is right, or a manager explained the difference (owner, 27 Dec 2026).
      amber = less, pink = extra received, red = extra given */
   var LSTAT = { 'Waiting for approval': 'lwait', 'At laundry': 'lout', 'Return to check': 'lwait', 'Part returned': 'lpart', 'Cancelled': 'canc' };
@@ -2112,11 +2121,194 @@
   function loadLaundry() {
     return api('deskLaundry', { month: LAU.month || '' }).then(function (r) { LAU.data = r; LAU.month = r.month; if (S.tab === 'laundry') render(); }, function (e) { var v = $('#view'); if (v) v.innerHTML = '<div class="note"><b>Could not load</b>' + esc(errText(e)) + '</div>'; });
   }
+  /* three folders: the house's own linen, guests' clothes, personal clothes (owner and managers only; the laundry sees them to do the work) */
+  function lFolders() {
+    var f = LAU.cl && LAU.cl.folders, n = function (k) { return f && f[k] ? f[k].list.filter(function (x) { return clothNeed(x) ; }).length : 0; };
+    var L = [['linen', 'House linen', 'Bedding and towels'], ['guest', 'Guest laundry', 'Clothes of the guests']]; if (approver() || lLaundryRole()) L.push(['personal', 'Personal laundry', 'Owner and managers']);
+    return '<div class="lfold" role="tablist">' + L.map(function (t) { return '<button type="button" role="tab" data-lf="' + t[0] + '" aria-selected="' + (LAU.tab === t[0]) + '">' + CLOTH_IC[t[0]] + '<span><b>' + t[1] + (n(t[0]) ? ' <em class="badge">' + n(t[0]) + '</em>' : '') + '</b><small>' + t[2] + '</small></span></button>'; }).join('') + '</div>';
+  }
+  function wireFolders(v) { $$('[data-lf]', v).forEach(function (b) { b.onclick = function () { LAU.tab = b.dataset.lf; render(); }; }); }
+  var CLOTH_IC = { linen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 18V7M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="1.8"/></svg>',
+    guest: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M8 3.5 3 6.5l1.8 4L7 9.6V20h10V9.6l2.2.9 1.8-4-5-3a4 4 0 0 1-8 0z"/></svg>',
+    personal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7.5a2 2 0 1 1 1.8-2.9M12 7.5v1.6M12 9.1 3.5 15.5c-1 .8-.5 2.5.8 2.5h15.4c1.3 0 1.8-1.7.8-2.5z"/></svg>' };
+  function loadClothes() { return api('deskClothes', { month: LAU.month || '' }).then(function (r) { LAU.cl = r; LAU.month = r.month; if (S.tab === 'laundry') render(); }, function (e) { toast(errText(e)); }); }
+  /* what happens next with a list, and who does it */
+  function clothAct(x) {
+    var c = LAU.cl, f = c.folders[x.kind] || {}, lr = c.can.laundry;
+    if (x.status === 'Waiting for approval') return ['take', lr ? 'I am taking these' : 'Laundry takes these'];
+    if (x.status === 'Return to check') return f.check ? ['check', 'Count what came back'] : null;
+    if (x.status === 'At laundry' || x.status === 'Part returned') return lr || f.check ? ['back', lr ? 'I brought these back' : 'They came back'] : null;
+    if (x.clear === false) return c.can.explain ? ['explain', 'Explain'] : null;
+    if (x.kind === 'guest' && c.can.bill && x.stay && !x.billed) return ['bill', 'Add to the bill'];
+    return null;
+  }
+  function clothNeed(x) { var a = clothAct(x), lr = LAU.cl.can.laundry; return !!a && (lr ? a[0] === 'take' || a[0] === 'back' : a[0] === 'check' || a[0] === 'explain'); }
+  function clothStat(x) { return { 'Waiting for approval': 'Ready to take', 'Return to check': 'Back, to count', 'Part returned': 'Some not back yet' }[x.status] || (x.status === 'Returned' ? (x.clear === false ? 'Check the difference' : 'All received') : x.status); }
+  function clothWho(x) { return (x.room ? 'Room ' + x.room + (x.whose ? ' · ' : '') : '') + (x.whose || ''); }
+  function clothDone(msg) { toast(msg); LAU.cl = null; LAU.data = null; closeAllSheetsQuiet(); if (S.tab === 'laundry') render(); refresh(); }
+  function clothRun(x, a) { if (a === 'explain') openClothes(x); else if (a === 'bill') openClothBill(x); else openClothCount(x, a); }
+  function viewClothes(v) {
+    var c = LAU.cl, k = LAU.tab, title = k === 'guest' ? 'Guest laundry' : 'Personal laundry';
+    if (!c) { v.innerHTML = '<div class="hrow"><div><h1>Laundry</h1></div></div>' + lFolders() + '<div class="loading">Loading…</div>'; wireFolders(v); loadClothes(); return; }
+    if (!c.folders[k]) { LAU.tab = 'linen'; return render(); }
+    var f = c.folders[k], lr = c.can.laundry, todo = f.list.filter(clothNeed), rest = f.list.filter(function (x) { return todo.indexOf(x) < 0; }), out = rest.filter(function (x) { return x.clear === false; }), done = rest.filter(function (x) { return x.clear !== false; });
+    function card(x) {
+      var a = clothAct(x), n = lSum(x.items);
+      return '<div class="clc c-' + lCls(x) + '"><button type="button" class="clc-m" data-cl="' + esc(x.id) + '"><span class="clc-t">' + esc(x.tag) + '</span><span class="t"><b>' + esc(clothWho(x) || title) + '</b><span class="st-pill s-' + lCls(x) + '">' + esc(clothStat(x)) + '</span>' +
+        '<small>' + n + (n === 1 ? ' piece' : ' pieces') + (x.total ? ' · ' + inr(x.total) : '') + ' · ' + esc(tShort(x.outAt || x.at)) + (x.billed ? ' · on the bill ' + inr(x.billed.amount) : '') + (x.paid ? ' · paid' : '') + '</small><small class="clc-i">' + esc(lText(x.items)) + '</small>' + lMarks(x) + '</span></button>' +
+        (a ? '<button type="button" class="btn ' + (clothNeed(x) ? 'btn-gold' : 'btn-line') + '" data-act="' + a[0] + '" data-id="' + esc(x.id) + '">' + a[1] + '</button>' : '') + '</div>';
+    }
+    function sec(t, L) { return L.length ? '<div class="sec-h"><h2>' + t + '</h2></div><div class="clcs">' + L.map(card).join('') + '</div>' : ''; }
+    v.innerHTML = '<div class="hrow"><div><p class="kicker">' + (k === 'guest' ? 'Clothes of the guests' : 'Owner and managers') + '</p><h1>Laundry</h1></div><div class="upd"><button class="refresh" type="button" id="rf">Refresh</button></div></div>' + lFolders() +
+      (f['new'] ? '<button class="btn btn-gold big-cta" type="button" id="cl-new">+ New ' + title.toLowerCase() + '</button>' : '') +
+      sec(lr ? 'To do now' : 'Needs you', todo) + sec(lr ? 'Waiting to be counted' : 'With the laundry', out) +
+      '<div class="sec-h"><h2>Finished</h2><input class="input sm" type="month" id="lm" value="' + esc(c.month) + '" style="max-width:11rem"></div>' + (done.length ? '<div class="clcs">' + done.map(card).join('') + '</div>' : '<p class="small">Nothing finished this month yet.</p>') +
+      (f.bill ? '<div class="kpis"><div class="kpi"><span>' + title + ' · ' + esc(monthName(c.month)) + '</span><b>' + inr(f.bill.total) + '</b><small>' + f.bill.lists + (f.bill.lists === 1 ? ' list' : ' lists') + '</small></div><div class="kpi cash"><span>Not paid to the laundry yet</span><b>' + inr(f.bill.unpaid) + '</b><small>' + (c.can.pay && f.bill.unpaid ? '<button class="linkbtn" type="button" id="cl-pay">Mark paid →</button>' : 'all lists so far') + '</small></div></div>' : '') +
+      (c.can.rates || lr ? '<button class="btn btn-quiet" type="button" id="cl-rates">' + (c.can.rates ? 'Clothes and prices' : 'See the prices') + '</button>' : '');
+    wireFolders(v);
+    var by = function (i) { return f.list.filter(function (x) { return x.id === i; })[0]; };
+    $('#rf', v).onclick = function () { var b = this; busy(b, true); loadClothes().then(function () { busy(b, false); }); };
+    if ($('#cl-new', v)) $('#cl-new', v).onclick = function () { openClothNew(k); };
+    if ($('#cl-pay', v)) $('#cl-pay', v).onclick = function () { openClothPay(k, f); };
+    if ($('#cl-rates', v)) $('#cl-rates', v).onclick = openClothRates;
+    $('#lm', v).onchange = function () { LAU.month = this.value; LAU.cl = null; LAU.data = null; render(); };
+    $$('[data-cl]', v).forEach(function (b) { b.onclick = function () { openClothes(by(b.dataset.cl)); }; });
+    $$('[data-act]', v).forEach(function (b) { b.onclick = function () { clothRun(by(b.dataset.id), b.dataset.act); }; });
+    if (LAU.open) { var o = by(LAU.open); LAU.open = null; if (o) openClothes(o); }
+  }
+  /* one step counter */
+  function clothQ(k, n) { return '<span class="lc-q"><button type="button" data-d="-1" aria-label="Less">−</button><input class="input" type="number" inputmode="numeric" min="0" max="200" data-k="' + esc(k) + '" value="' + (n || '') + '" placeholder="0" aria-label="' + esc(k) + '"><button type="button" data-d="1" aria-label="More">+</button></span>'; }
+  function clothWire(body, fn) {
+    $$('.lc-q', body).forEach(function (w) { w.onclick = function (e) { var b = e.target.closest('button'); if (!b) return; e.preventDefault(); var i = $('input', w); i.value = Math.max(0, Math.min(200, (Number(i.value) || 0) + Number(b.dataset.d))) || ''; fn(); }; });
+    $$('input[data-k]', body).forEach(function (i) { i.addEventListener('input', fn); });
+  }
+  function clothVals(body) { var o = {}; $$('input[data-k]', body).forEach(function (i) { var n = Math.max(0, Math.round(Number(i.value) || 0)); if (n) o[i.dataset.k] = n; }); return o; }
+  function clothCost(o) { var t = 0; (LAU.cl.rates || []).forEach(function (r) { t += (o[r.item] || 0) * (r.wash || 0) + (o[r.item + LAU.cl.dry] || 0) * (r.dry || 0); }); return t; }
+  /* new list, or change one: whose clothes, then Wash and Dry wash side by side for every kind of clothing */
+  function openClothNew(kind, x, room) {
+    if (!LAU.cl) { api('deskClothes', { month: LAU.month || '' }).then(function (r) { LAU.cl = r; openClothNew(kind, x, room); }, function (e) { toast(errText(e)); }); return; }
+    var c = LAU.cl, lr = c.can.laundry, f = c.folders[kind] || {}, body = openSheet(x ? 'Change ' + x.tag : kind === 'guest' ? 'Guest laundry' : 'Personal laundry'), pick = room || (x && x.room) || null, it = x ? x.items : {}, rates = c.rates.slice(), fixed = x && x.outAt;
+    Object.keys(it).forEach(function (k) { var n = k.replace(c.dry, ''); if (!rates.some(function (r) { return r.item === n; })) rates.push({ item: n }); });
+    var money = c.rates[0] && c.rates[0].wash != null;
+    body.innerHTML = (fixed ? '<p class="small"><b>' + esc(clothWho(x)) + '</b></p>' : kind === 'guest' ?
+        '<div class="field"><span>Which room <em>*</em></span><div class="pick" id="cl-room">' + c.rooms.map(function (r) { return '<button type="button" data-room="' + r.room + '" aria-pressed="' + (Number(pick) === r.room) + '"><b>' + r.room + '</b><small>' + esc(String(r.guest || '').split(' ')[0]) + '</small></button>'; }).join('') + '<button type="button" data-room="" aria-pressed="' + !!(x && !x.room) + '"><b>?</b><small>Other</small></button></div></div><div id="cl-oth"' + (x && !x.room ? '' : ' hidden') + '>' + field('Guest name', '<input class="input" id="cl-who" maxlength="60" value="' + esc(x && !x.room ? x.whose : '') + '">', true) + '</div>' :
+        field('Whose clothes', '<input class="input" id="cl-who" maxlength="60" autocomplete="off" value="' + esc(x ? x.whose : '') + '">', true) + (f.names && f.names.length ? '<div class="chips" id="cl-nm">' + f.names.map(function (n) { return '<button type="button" class="chip">' + esc(n) + '</button>'; }).join('') + '</div>' : '')) +
+      '<div class="clg"><div class="clg-h"><span>Clothes</span><span>Wash</span><span>Dry wash</span></div>' + rates.map(function (r) {
+        return '<div class="clg-r"><span class="clg-n">' + esc(r.item) + (money && (r.wash || r.dry) ? '<small>' + (r.wash ? inr(r.wash) : '–') + ' / dry ' + (r.dry ? inr(r.dry) : '–') + '</small>' : '') + '</span>' + clothQ(r.item, it[r.item]) + clothQ(r.item + c.dry, it[r.item + c.dry]) + '</div>'; }).join('') + '</div>' +
+      (fixed ? '' : field('Note (optional)', '<input class="input" id="cl-note" maxlength="200" value="' + esc(x ? x.note : '') + '" placeholder="e.g. Stain on the collar, needed by tomorrow">')) +
+      '<div class="clsum"><div class="calc" id="cl-sum"></div><p class="err" id="err" role="alert"></p>' + (x ? '<button class="btn btn-gold big-cta" type="button" id="go">Save the change</button>' : '<button class="btn btn-gold big-cta" type="button" id="go">' + (lr ? 'Save, I am taking them now' : 'Save: ready for the laundry') + '</button><button class="linkbtn" type="button" id="go2">' + (lr ? 'Save only, I take them later' : 'Laundry is here: taking them now') + '</button>') + '</div>';
+    function sum() { var o = clothVals(body), n = lSum(o), t = clothCost(o); $('#cl-sum', body).innerHTML = '<b>' + n + (n === 1 ? ' piece' : ' pieces') + '</b>' + (money && t ? ' · ' + inr(t) : '') + (n ? '<br><small>' + esc(lText(o)) + '</small>' : ''); $$('.clg-r', body).forEach(function (r) { r.classList.toggle('on', $$('input', r).some(function (i) { return Number(i.value) > 0; })); }); }
+    clothWire(body, sum); sum();
+    if ($('#cl-room', body)) $('#cl-room', body).onclick = function (e) { var b = e.target.closest('button'); if (!b) return; $$('button', this).forEach(function (z) { z.setAttribute('aria-pressed', z === b); }); $('#cl-oth', body).hidden = !!b.dataset.room; };
+    if ($('#cl-nm', body)) $('#cl-nm', body).onclick = function (e) { var b = e.target.closest('button'); if (b) $('#cl-who', body).value = b.textContent; };
+    function send(btn, take) {
+      var d = { id: x ? x.id : '', kind: kind, items: clothVals(body), take: take }, E = $('#err', body);
+      if (!fixed) {
+        d.note = $('#cl-note', body).value;
+        if (kind === 'guest') { var b = $('#cl-room [aria-pressed="true"]', body); if (!b) { E.textContent = 'Tap the room.'; $('#cl-room', body).scrollIntoView({ block: 'center' }); return; } d.room = b.dataset.room; if (!d.room) d.whose = $('#cl-who', body).value; } else d.whose = $('#cl-who', body).value;
+      }
+      if (!lSum(d.items)) { E.textContent = 'Add at least one piece.'; return; }
+      submit(btn, E, 'deskClothSave', d, function (r) { vibrate(); LAU.tab = S.tab === 'laundry' ? kind : LAU.tab; clothDone(x ? 'Changed' : r.item.tag + (take ? ' is with the laundry' : ' is ready for the laundry')); });
+    }
+    $('#go', body).onclick = function () { send(this, !x && lr); }; if ($('#go2', body)) $('#go2', body).onclick = function () { send(this, !lr); };
+  }
+  /* take · back · check: everything is filled in; if it is right, one tap */
+  function openClothCount(x, mode) {
+    var c = LAU.cl, lr = c.can.laundry, open = x.returns.filter(function (r) { return !r.okAt; })[0], ref = mode === 'take' ? x.items : mode === 'check' ? open.items : x.short, still = mode === 'take' ? x.items : x.short;
+    var body = openSheet(x.tag + (clothWho(x) ? ' · ' + clothWho(x) : '')), n = lSum(ref), keys = Object.keys(x.items);
+    Object.keys(ref).forEach(function (k) { if (keys.indexOf(k) < 0) keys.push(k); }); keys = keys.filter(function (k) { return ref[k] || still[k]; });
+    body.innerHTML = '<p class="small">' + (mode === 'take' ? 'Count the clothes. If the numbers are right, tap the button.' : mode === 'back' ? 'What came back? Everything is filled in. Change a number only if something is missing or extra.' : 'Count what the laundry brought. If the numbers are right, tap the button.') + '</p>' +
+      (x.note ? '<div class="note"><b>Note</b>' + esc(x.note) + '</div>' : '') +
+      '<div class="lcount">' + keys.map(function (k) { return '<div class="lc-row" data-row="' + esc(k) + '"><span>' + esc(k) + '<em class="lx" hidden></em></span>' + clothQ(k, ref[k]) + '</div>'; }).join('') + '</div>' +
+      '<div class="clsum"><p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" type="button" id="go"></button></div>';
+    function sum() {
+      var o = clothVals(body), t = lSum(o), off = false;
+      $$('.lc-row', body).forEach(function (w) { var k = w.dataset.row, now = o[k] || 0, was = still[k] || 0, m = now - was, g = mode === 'take', em = $('em', w), mc = g ? 'gave' : 'more'; if (m) off = true;
+        w.classList.toggle('lr-' + mc, m > 0); w.classList.toggle('lr-less', m < 0); em.hidden = !m; em.className = 'lx ' + (m > 0 ? mc : 'less'); em.textContent = m > 0 ? m + ' extra' : -m + (g ? ' less than listed' : ' not back'); });
+      $('#go', body).textContent = off || !t ? (mode === 'take' ? 'Take ' : mode === 'back' && lr ? 'I brought back ' : 'Received ') + t + (t === 1 ? ' piece' : ' pieces') : 'All ' + t + ' correct';
+    }
+    clothWire(body, sum); sum();
+    $('#go', body).onclick = function () {
+      submit(this, $('#err', body), { take: 'deskClothTake', back: 'deskClothBack', check: 'deskClothCheck' }[mode], { id: x.id, items: clothVals(body) }, function (r) { vibrate(); clothDone(mode === 'take' ? x.tag + ' is with the laundry' : r.item.status === 'Return to check' ? 'Sent to be counted' : r.item.clear ? x.tag + ': all received' : 'Saved. Something is different.'); });
+    };
+  }
+  /* one list, with everything that can be done with it */
+  function openClothes(x) {
+    var c = LAU.cl, a = clothAct(x), boss = c.can.explain, left = lLeft(x), body = openSheet(x.tag + (clothWho(x) ? ' · ' + clothWho(x) : '')), D = x.diff || {}, C = x.cleared || {}, money = x.prices != null, keys = {};
+    [x.items, x.back, D.gless].forEach(function (o) { Object.keys(o || {}).forEach(function (k) { keys[k] = 1; }); });
+    function t(o, cls, w) { return function (k) { var n = o && o[k]; return n ? '<span class="lx ' + cls + '">' + n + ' ' + w + '</span>' : ''; }; }
+    var M = [t(D.less, 'less', 'not back yet'), t(D.more, 'more', 'extra received'), t(D.gless, 'less', 'less than listed'), t(D.gmore, 'gave', 'given extra')], last = x.returns[x.returns.length - 1], canChange = !x.paid && (boss || (!x.outAt && (x.by === S.me.name || c.can.bill)));
+    var h = '<p class="kicker"><span class="st-pill s-' + lCls(x) + '">' + esc(clothStat(x)) + '</span></p>' +
+      '<div class="tbl-wrap"><table class="tbl ltbl"><thead><tr><th>Clothes</th><th class="r">Given</th><th class="r">Back</th>' + (money ? '<th class="r">₹</th>' : '') + '</tr></thead><tbody>' + Object.keys(keys).map(function (k) {
+        var m = M.map(function (z) { return z(k); }).join(''), dn = ['less', 'more', 'gless', 'gmore'].reduce(function (s, z) { return s + Number((C[z] || {})[k] || 0); }, 0), pr = money ? Number(x.prices[k] || 0) : 0;
+        return '<tr class="' + (D.gmore && D.gmore[k] ? 'lr-gave' : D.more && D.more[k] ? 'lr-more' : m ? 'lr-less' : '') + '"><td>' + esc(k) + (m || dn ? '<span class="lxs">' + m + (dn ? '<span class="lx ok">✓ ' + dn + ' explained</span>' : '') + '</span>' : '') + '</td><td class="r">' + (x.items[k] || 0) + '</td><td class="r">' + (x.back[k] || 0) + '</td>' + (money ? '<td class="r">' + (x.outAt ? inr((x.back[k] || 0) * pr) : '') + '</td>' : '') + '</tr>'; }).join('') +
+        (money ? '<tr><td colspan="3"><b>Laundry charge</b></td><td class="r"><b>' + inr(x.total || 0) + '</b></td></tr>' : '') + '</tbody></table></div>' +
+      '<p class="small">Listed ' + esc(tShort(x.at)) + ' by ' + esc(x.by) + (x.outAt ? '<br>Taken ' + esc(tShort(x.outAt)) + ' · ' + esc(x.outBy) : '') + x.returns.map(function (r) { return '<br>Back ' + esc(tShort(r.at)) + ' · ' + esc(r.by) + ': ' + esc(lText(r.items)) + (r.okAt ? (r.exact ? '' : '<br>Counted by ' + esc(r.okBy) + ': ' + esc(lText(r.got))) : ' · not counted yet'); }).join('') + '</p>' +
+      (C.log && C.log.length ? '<div class="note ok"><b>Explained</b>' + C.log.map(function (l) { return (l.kind === 'less' ? 'Less' : 'Extra') + ' · “' + esc(l.note) + '” · ' + esc(l.by) + ', ' + esc(tShort(l.at)); }).join('<br>') + (boss ? '<br><button class="linkbtn" type="button" id="cl-un">Take back the last one</button>' : '') + '</div>' : '') +
+      (!boss && !c.can.laundry && x.status === 'Returned' && x.clear === false ? '<div class="note gold"><b>Waiting for a manager</b>The list turns green when a manager explains the difference.</div>' : '') +
+      (x.note ? '<div class="note"><b>Note</b>' + esc(x.note) + '</div>' : '') + (x.billed ? '<div class="note ok"><b>On the guest’s bill</b>' + inr(x.billed.amount) + ' · ' + esc(x.billed.by) + '</div>' : '') + (x.paid ? '<div class="note ok"><b>Paid to the laundry</b>' + esc(x.paid) + '</div>' : '') + (x.edited ? '<div class="note"><b>Changes</b>' + x.edited.split(' | ').map(esc).join('<br>') + '</div>' : '');
+    var B = (a && a[0] !== 'explain' ? '<button class="btn btn-gold big-cta wide" type="button" id="cl-a">' + a[1] + '</button>' : '') +
+      (boss && left.more ? '<button class="btn btn-line b-more" type="button" data-ex="more">Extra laundry is explained</button>' : '') + (boss && left.less ? '<button class="btn btn-line b-less" type="button" data-ex="less">Less laundry is explained</button>' : '') +
+      (canChange ? '<button class="btn btn-quiet" type="button" id="cl-e">Change the list</button>' : '') + (last && !x.paid && (boss || (!last.okAt && last.by === S.me.name)) ? '<button class="btn btn-quiet" type="button" id="cl-r">Undo the last return</button>' : '') + (canChange ? '<button class="btn btn-danger" type="button" id="cl-d">Delete</button>' : '');
+    body.innerHTML = h + (B ? '<div class="btns">' + B + '</div>' : '') + '<p class="err" id="err" role="alert"></p>';
+    function q(z) { return $(z, body); }
+    function sure(sel, label, act, data, msg) { var b = q(sel); if (b) b.onclick = function () { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = label; return; } busy(b, true); api(act, data).then(function () { clothDone(msg); }, function (e) { busy(b, false); q('#err').textContent = errText(e); }); }; }
+    if (q('#cl-a')) q('#cl-a').onclick = function () { clothRun(x, a[0]); };
+    if (q('#cl-e')) q('#cl-e').onclick = function () { openClothNew(x.kind, x); };
+    sure('#cl-r', 'Tap again to undo it', 'deskClothCancel', { id: x.id, what: 'return' }, 'Return undone'); sure('#cl-d', 'Tap again to delete', 'deskClothCancel', { id: x.id }, x.tag + ' deleted'); sure('#cl-un', 'Tap again to take it back', 'deskClothExplain', { id: x.id, undo: true }, 'Explanation taken back');
+    $$('[data-ex]', body).forEach(function (b) { b.onclick = function () {
+      var less = b.dataset.ex === 'less', b2 = openSheet(less ? 'Less laundry: explain' : 'Extra laundry: explain');
+      b2.innerHTML = '<div class="lxs">' + (less ? lChip('less', 'Not back', D.less) + lChip('less', 'Given less than listed', D.gless) : lChip('more', 'Extra received', D.more) + lChip('gave', 'Given extra', D.gmore)) + '</div>' + (less && lSum(D.less) ? '<p class="small">They are no longer waited for. If the laundry will still bring them, close this and wait.</p>' : '') +
+        field('Explanation', '<input class="input" id="lwhy" maxlength="200">', true) + '<p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" type="button" id="go">' + (less ? 'Less' : 'Extra') + ' laundry is explained</button>';
+      $('#go', b2).onclick = function () { submit(this, $('#err', b2), 'deskClothExplain', { id: x.id, kind: b.dataset.ex, note: $('#lwhy', b2).value }, function (r) { clothDone(r.item.clear ? 'All clear' : 'Explained'); }); };
+    }; });
+  }
+  function openClothBill(x) {
+    var body = openSheet(x.tag + ': add to the bill');
+    body.innerHTML = '<p class="small"><b>' + esc(clothWho(x)) + '</b><br>' + esc(lText(x.items)) + '</p>' + field('What the guest pays (₹)', '<input class="input" id="cb-a" inputmode="numeric" value="' + (x.total || '') + '">', true) + (x.total ? '<p class="small">The laundry charges us ' + inr(x.total) + '. Change the amount if the guest pays a different price.</p>' : '') +
+      '<p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" type="button" id="go">Add to the bill</button>';
+    $('#go', body).onclick = function () { submit(this, $('#err', body), 'deskClothBill', { id: x.id, amount: $('#cb-a', body).value }, function (r) { clothDone('Added to the bill of room ' + x.room); }); };
+  }
+  function openClothPay(kind, f) {
+    var body = openSheet('Pay the laundry: ' + (kind === 'guest' ? 'guest laundry' : 'personal laundry'));
+    body.innerHTML = '<div class="calc">Not paid yet: <b>' + inr(f.bill.unpaid) + '</b></div><p class="small">Finished lists are marked paid. ' + (kind === 'guest' ? 'The payment goes into Expenses as “Laundry service”.' : 'Personal laundry does not go into the guest house Expenses.') + '</p><div class="field"><span>Paid by</span>' + seg('method', S.st.methods, 'Cash') + '</div>' + refField('lp-ref') +
+      '<p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" type="button" id="go">Mark paid</button>';
+    wireSegs(body);
+    $('#go', body).onclick = function () { submit(this, $('#err', body), 'deskClothPaid', { kind: kind, method: segVal(body, 'method'), ref: $('#lp-ref', body).value }, function (r) { clothDone(inr(r.paid) + ' marked paid'); }); };
+  }
+  /* one price list for guest and personal laundry */
+  function openClothRates() {
+    var c = LAU.cl, ed = c.can.rates, body = openSheet('Clothes and prices');
+    function row(r) { return '<div class="clr" data-r><input class="input" data-f="item" maxlength="40" value="' + esc(r.item || '') + '" placeholder="Name"' + (ed ? '' : ' disabled') + '><input class="input" data-f="wash" inputmode="numeric" value="' + (r.wash || '') + '" placeholder="₹"' + (ed ? '' : ' disabled') + '><input class="input" data-f="dry" inputmode="numeric" value="' + (r.dry || '') + '" placeholder="₹"' + (ed ? '' : ' disabled') + '>' + (ed ? '<button type="button" class="own-x" aria-label="Remove">✕</button>' : '') + '</div>'; }
+    body.innerHTML = '<p class="small">Same list for guest and personal laundry. The price is what the laundry charges for one piece.' + (ed ? ' A new price counts from the next list taken.' : '') + '</p><div class="clr clr-h"><span>Clothes</span><span>Wash ₹</span><span>Dry wash ₹</span></div><div id="cr">' + c.rates.map(row).join('') + '</div>' +
+      (ed ? '<button class="btn btn-quiet" type="button" id="cr-add">+ Add clothes</button><p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" type="button" id="go">Save</button>' : '');
+    if (!ed) return;
+    $('#cr', body).onclick = function (e) { var b = e.target.closest('.own-x'); if (b) b.parentNode.remove(); };
+    $('#cr-add', body).onclick = function () { $('#cr', body).insertAdjacentHTML('beforeend', row({})); var L = $$('[data-f=item]', body); L[L.length - 1].focus(); };
+    $('#go', body).onclick = function () { submit(this, $('#err', body), 'deskClothRates', { list: $$('[data-r]', body).map(function (r) { return { item: $('[data-f=item]', r).value.trim(), wash: $('[data-f=wash]', r).value || 0, dry: $('[data-f=dry]', r).value || 0 }; }) }, function () { clothDone('Saved'); }); };
+  }
+  /* Today page, managers: laundry that is not finished. It can be minimised for the day; the next day it is open again. */
+  function lauPanel() {
+    var L = S.st.laundryOpen || []; if (!L.length || !approver()) return '';
+    var min = ''; try { min = localStorage.getItem('nk-lau-min') || ''; } catch (e) {}
+    var shut = min === S.st.today, need = L.filter(function (x) { return x.need; }).length, F = { linen: 'House linen', guest: 'Guest', personal: 'Personal' };
+    return '<div class="panel attn lau-p" id="lau-p"><div class="sec-h"><h2>Laundry needs attention <em class="badge">' + L.length + '</em></h2><button class="linkbtn" type="button" id="lau-min">' + (shut ? 'Show' : 'Minimise for today') + '</button></div>' + (shut ? '' : '<p class="small">' + (need ? need + ' to act on now. ' : '') + 'They stay here until everything is received and clear.</p><div class="list">' + L.map(function (x) {
+      var st = x.status === 'Returned' ? 'Check the difference' : x.kind !== 'linen' && x.status === 'Waiting for approval' ? 'Ready to take' : x.status, cls = x.status === 'Returned' ? (lSum(x.more) ? 'lover' : 'lwait') : LSTAT[x.status] || 'lwait';
+      return '<button type="button" class="bl bl-btn lcard c-' + cls + '" data-lo="' + esc(x.kind) + '|' + esc(x.id) + '"><span class="t"><b>' + F[x.kind] + ' · ' + esc(x.tag) + (x.who ? ' · ' + esc(x.who) : '') + '</b><small>' + esc(tShort(x.at)) + ' · ' + x.pieces + (x.pieces === 1 ? ' piece' : ' pieces') + '</small><span class="st-pill s-' + cls + '">' + esc(st) + '</span>' +
+        (lSum(x.less) || lSum(x.more) ? '<span class="lxs">' + lChip('less', 'Less', x.less) + lChip('more', 'Extra', x.more) + '</span>' : '') + '</span><span class="a">›</span></button>'; }).join('') + '</div>') + '</div>';
+  }
+  function wireLauPanel(v) {
+    if ($('#lau-min', v)) $('#lau-min', v).onclick = function () { try { if (localStorage.getItem('nk-lau-min') === S.st.today) localStorage.removeItem('nk-lau-min'); else localStorage.setItem('nk-lau-min', S.st.today); } catch (e) {} var p = $('#lau-p', v); p.outerHTML = lauPanel(); wireLauPanel(v); };
+    $$('[data-lo]', v).forEach(function (b) { b.onclick = function () { var z = b.dataset.lo.split('|'); LAU.tab = z[0]; LAU.open = z[1]; go('laundry'); }; });
+  }
   function viewLaundry(v) {
+    if (!LAU.tab) LAU.tab = mgr() || lLaundryRole() ? 'linen' : 'guest';
+    if (LAU.tab !== 'linen') return viewClothes(v);
+    if (!LAU.cl) { LAU.cl = null; api('deskClothes', { month: LAU.month || '' }).then(function (r) { LAU.cl = r; var F = $('.lfold', v); if (F && S.tab === 'laundry' && LAU.tab === 'linen') { F.outerHTML = lFolders(); wireFolders(v); } }, function () {}); }
     var d = LAU.data;
     var head = '<div class="hrow"><div><p class="kicker">Bedding and towels</p><h1>Laundry</h1></div><div class="upd"><button class="refresh" type="button" id="rf">Refresh</button>' +
-      (d && d.can.list ? '<button class="refresh gold" type="button" id="nl">+ Laundry list</button>' : '') + '</div></div>';
-    if (!d) { v.innerHTML = head + '<div class="loading">Loading…</div>'; $('#rf', v).onclick = function () { loadLaundry(); }; loadLaundry(); return; }
+      (d && d.can.list ? '<button class="refresh gold" type="button" id="nl">+ Laundry list</button>' : '') + '</div></div>' + lFolders();
+    if (!d) { v.innerHTML = head + '<div class="loading">Loading…</div>'; $('#rf', v).onclick = function () { loadLaundry(); }; wireFolders(v); loadLaundry(); return; }
     var me = S.me.name, fd = d.can.approve, lr = lLaundryRole();
     var todo = d.list.filter(function (x) {
       if (fd) return x.status === 'Waiting for approval' || x.status === 'Return to check' || (d.can.edit && x.status === 'Returned' && x.clear === false);
@@ -2150,10 +2342,12 @@
       (d.log.length ? '<div class="sec-h"><h2>Recent linen movements</h2></div><div class="list">' + d.log.map(function (l) {
         return '<div class="bl"><span class="t">' + l.qty + ' × ' + esc(l.item) + '</span><span class="d">' + esc(l.from) + ' → ' + esc(l.to) + ' · ' + esc(l.reason) + (l.room ? ' · Room ' + esc(l.room) : '') + ' · ' + esc(l.by) + ' · ' + esc(tShort(l.at)) + '</span></div>'; }).join('') + '</div>' : '');
     $('#rf', v).onclick = function () { var b = this; busy(b, true); loadLaundry().then(function () { busy(b, false); }); };
+    wireFolders(v);
+    if (LAU.open) { var lo = d.list.filter(function (y) { return y.id === LAU.open; })[0]; LAU.open = null; if (lo) setTimeout(function () { openLaundry(lo); }, 0); }
     if ($('#nl', v)) $('#nl', v).onclick = function () { openLaundryCount(null, 'list'); };
     if ($('#lnew', v)) $('#lnew', v).onclick = function () { openLinenList(); };
     if ($('#lpay', v)) $('#lpay', v).onclick = function () { openLaundryPay(); };
-    $('#lm', v).onchange = function () { LAU.month = this.value; LAU.data = null; render(); };
+    $('#lm', v).onchange = function () { LAU.month = this.value; LAU.data = null; LAU.cl = null; render(); };
     $$('[data-l]', v).forEach(function (b) { b.onclick = function () { var x = d.list.filter(function (y) { return y.id === b.dataset.l; })[0]; if (x) openLaundry(x); }; });
     $$('[data-li]', v).forEach(function (b) { b.onclick = function () { openLinenItem(d.linen.filter(function (i) { return i.item === b.dataset.li; })[0]); }; });
     $$('[data-lr]', v).forEach(function (b) { b.onclick = function () { openLinenItem(d.removed.filter(function (i) { return i.item === b.dataset.lr; })[0]); }; });
@@ -2201,7 +2395,7 @@
   }
   function waConsentVal(body, phone) { var v = segVal(body, 'waok'); return !String(phone || '').replace(/\D/g, '') ? null : v === 'Guest agreed' ? true : v === 'No' ? false : undefined; }
   function linenDone(msg) { toast(msg); LAU.data = null; closeAllSheetsQuiet(); refresh(); if (S.tab === 'laundry') render(); }
-  function laundryDone(msg) { toast(msg); LAU.data = null; closeAllSheetsQuiet(); go('laundry'); refresh(); }
+  function laundryDone(msg) { toast(msg); LAU.data = null; LAU.tab = 'linen'; closeAllSheetsQuiet(); go('laundry'); refresh(); }
   /* one laundry list */
   function openLaundry(x) {
     var d = LAU.data, fd = d.can.approve, lr = lLaundryRole(), me = S.me.name, body = openSheet('Laundry ' + x.id);
@@ -2484,7 +2678,7 @@
       }).join('') : '<div class="bl"><span class="d">None yet</span></div>') + '</div></div>';
     v.innerHTML = '<div class="hrow"><div><p class="kicker">' + esc(dLong(st.today)) + '</p><h1>Today</h1></div><div class="upd"><button class="refresh" id="rf" type="button">Refresh</button>' +
       '<button class="refresh gold" id="nb" type="button">+ New booking</button></div></div>' +
-      '<div id="hereBox"></div>' +
+      '<div id="hereBox"></div>' + lauPanel() +
       holBox(hols(st.today), 'Today') + holBox(holsIn(addDays(st.today, 1), addDays(st.today, 15)).filter(function (x) { return x.d > st.today; }), 'Coming up in the next two weeks') +
       '<div class="kpis">' +
       '<div class="kpi c-occ"><span>Occupied</span><b>' + inHouse.length + '<small>/' + st.rooms.length + '</small></b><small>' + sm.guests + ' guests in house</small></div>' +
@@ -2497,6 +2691,7 @@
       '<p class="small">Every entry is saved in the Google Sheet with the name of the person who made it.</p>';
     $('#rf', v).onclick = function () { refresh(this); };
     $('#nb', v).onclick = function () { openBookingForm(null); };
+    wireLauPanel(v);
     if ($('#hereBox', v)) { loadHere(); if (!hereTimer) hereTimer = setInterval(loadHere, 60000); }
     $$('[data-room]', v).forEach(function (b) { b.onclick = function () { openRoom(Number(b.dataset.room)); }; });
     $$('[data-booking]', v).forEach(function (b) { b.onclick = function () { openBooking(b.dataset.booking); }; });
@@ -4168,6 +4363,7 @@
     ['Laundry', [
       ['Taking things', '+ Laundry list: write how many of each item you take. Reception counts and approves; then you can take them.'],
       ['Bringing back', 'Open the list → Bring back: write what you brought. Reception counts and approves. Anything not brought yet shows as "still out".'],
+      ['Guest and personal laundry', 'Three folders at the top of the page. Open Guest laundry or Personal laundry: every list has a tag (G1, P1) and one button for the next step. “I am taking these” when you collect, “I brought these back” when you return. The numbers are filled in; change one only if it is different. You can also write a guest list yourself: tap the room, then + for each piece under Wash or Dry wash.'],
       ['Your bill', 'Pieces brought back × the price per piece. You see the month total and what is not paid yet.']]]
   ];
   function viewHelp(v) {

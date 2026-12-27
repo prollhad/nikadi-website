@@ -2071,6 +2071,8 @@ var DESK_LINEN = [['Mattress (king size)', 0, 'Mattresses', 0], ['Mattress (sing
 var DESK_LINEN_RENAME = { 'Bedsheet (double)': 'Bedsheet (king size)', 'Duvet': 'Blanket (king size)', 'Single duvet': 'Blanket (single)', 'Duvet cover': 'Blanket cover (king size)', 'Mattress': 'Mattress (king size)', 'Extra mattress': 'Extra mattress (single)',
   'Duvet (king size)': 'Blanket (king size)', 'Duvet (single)': 'Blanket (single)', 'Duvet cover (king size)': 'Blanket cover (king size)', 'Duvet cover (single)': 'Blanket cover (single)' };
 var DESK_LINEN_GROUP_RENAME = { 'Duvets & bed covers': 'Blankets & bed covers' };
+/* Guest and personal laundry: one list of clothes for both (owner, 28 Dec 2026). Prices (wash, dry wash) are set in the app. */
+var DESK_CLOTHES = ['Shirt', 'T-shirt', 'Top', 'Pant', 'Jeans', 'Kurta', 'Dhoti', 'Saree', 'Silk saree', 'Silk item (any)', 'Skirt', 'Underskirt', 'Blazer', 'Suit'], DESK_DRY = ' (dry wash)';
 var DESK_LINEN_VERSION = '2'; // bump to run linenAll's one-time update again (renames, new default items, laundry flags)
 var DESK_LINEN_PLACES = { store: 'Clean in store', rooms: 'In rooms', dirty: 'Used, waiting for laundry', laundry: 'At the laundry', reuse: 'Kept for reuse (not washed yet)' };
 /* Things that are never washed (pillows, blankets, mattresses) always go back to the clean store; only washable ones can be kept for reuse. */
@@ -2199,6 +2201,9 @@ var DESK_SCHEMA = {
   billpdfs: { sheet: 'Bill PDFs (system)', hidden: true, cols: [['bill', 'Bill link ID', 's'], ['part', 'Part', 'n'], ['data', 'PDF (system)', 's']] },
   linen: { sheet: 'Linen', cols: [['item', 'Item'], ['price', 'Laundry price per piece (₹)', 'n'], ['store', 'Clean in store', 'n'], ['rooms', 'In rooms', 'n'], ['dirty', 'Used, waiting for laundry', 'n'],
     ['laundry', 'At the laundry', 'n'], ['low', 'Warn when clean below', 'n'], ['active', 'Active'], ['group', 'Group'], ['wash', 'Goes to the laundry'], ['reuse', 'Kept for reuse (not washed yet)', 'n']] },
+  clothes: { sheet: 'Guest and personal laundry', lazy: true, cols: [['id', 'ID'], ['tag', 'Tag'], ['kind', 'Folder (guest / personal)'], ['room', 'Room', 'n'], ['stay', 'Stay ID'], ['whose', 'Whose clothes'], ['at', 'Listed at', 't'], ['by', 'Listed by'],
+    ['status', 'Status'], ['items', 'Clothes', 's'], ['asked', 'Listed before the laundry counted', 's'], ['outAt', 'Taken at', 't'], ['outBy', 'Taken by'], ['returns', 'Returns (system)', 's'], ['back', 'Received back', 's'], ['short', 'Not back yet', 's'],
+    ['prices', 'Prices used (system)', 's'], ['total', 'Laundry charge (₹)', 'n'], ['cleared', 'Differences explained by a manager', 's'], ['billed', 'On the guest bill', 's'], ['paid', 'Paid to the laundry'], ['note', 'Note'], ['edited', 'Changes']] },
   laundry: { sheet: 'Laundry', cols: [['id', 'Laundry ID'], ['at', 'Listed at', 't'], ['by', 'Listed by'], ['status', 'Status'], ['items', 'Given to laundry', 's'], ['outBy', 'Given out (approved) by'],
     ['outAt', 'Given out at', 't'], ['returns', 'Returns (system)', 's'], ['back', 'Received back', 's'], ['short', 'Still at laundry / missing', 's'], ['total', 'Bill (₹)', 'n'],
     ['prices', 'Prices used (system)', 's'], ['paid', 'Paid'], ['note', 'Note'], ['edited', 'Changes after approval'], ['drive', 'Drive record (file ID)', 's'], ['dkey', 'Drive record version (system)', 's'], ['asked', 'Listed before the count at hand-over', 's'], ['cleared', 'Differences explained by a manager', 's']] },
@@ -2284,7 +2289,7 @@ function deskCore(db, hooks) {
   var METHODS = ['Cash', 'UPI', 'Bank transfer', 'Card'];
   var FROM_ADV = 'From advance'; // internal: moves a booking advance onto a room bill at check-in (not new money)
   var ROLES = ['Owner', 'Director', 'Manager', 'Receptionist', 'Staff', 'Laundry']; // highest first: with two roles, the higher one leads
-  var LAUNDRY_OK = ['login', 'logout', 'state', 'roleSwitch', 'presence', 'beat', 'laundry', 'laundryList', 'laundryReturn', 'laundryCancel']; // all the laundry team can use
+  var LAUNDRY_OK = ['login', 'logout', 'state', 'roleSwitch', 'presence', 'beat', 'laundry', 'laundryList', 'laundryReturn', 'laundryCancel', 'clothes', 'clothSave', 'clothTake', 'clothBack', 'clothCancel']; // all the laundry team can use
   var curAction = '';
 
   function fail(code) { throw new Error(code); }
@@ -2603,6 +2608,7 @@ function deskCore(db, hooks) {
     var kc = kitCharges(s.id)[0]; v.kit = kc ? { kind: /dental/i.test(kc.item) ? 'Dental kit' : 'Morning kit', qty: Number(kc.qty), by: kc.by } : null;
     if (s.comp) { v.comp = s.comp; v.compRef = s.compRef || ''; }
     v.service = serviceView(s);
+    v.clothes = db.all('clothes').filter(function (x) { return x.stay === s.id && x.status !== 'Cancelled'; }).map(function (x) { return { id: x.id, tag: x.tag, status: x.status, clear: laundryClear(x), pieces: linenSum(jget(x.items, {})), total: mgr ? Number(x.total || 0) : 0, billed: !!clothBilled(x) }; });
     var mem = s.status === 'In house' ? memberOf(s.phone) : null;
     if (mem) v.member = { name: mem.name, tier: mem.tier, tierKey: mem.tierKey, discount: mem.discount, onsite: mem.onsite, email: mgr ? mem.email || '' : '' };
     if (mgr) {
@@ -3532,7 +3538,7 @@ function deskCore(db, hooks) {
     me.perm = me.role === 'Owner' ? PERM_AREAS.slice() : perms(me).slice(); delete me._perm; // the app shows only these pages
     ensureToiletPaper(); priceFix(); holdsTidy();
     if (me.role === 'Laundry') return { me: me, today: t, now: stamp(), rooms: [], items: [], toBuy: [], stocklog: [], arrivals: [], hk: { stay: [], out: [] }, methods: METHODS, pending: 0, approvals: 0, myRequests: 0, waNew: 0,
-      laundryNew: db.all('laundry').filter(function (x) { return x.status === 'At laundry' || x.status === 'Part returned'; }).length };
+      laundryNew: db.all('laundry').filter(function (x) { return x.status === 'At laundry' || x.status === 'Part returned'; }).length + clothTodo(me) };
     var stays = {};
     db.all('stays').forEach(function (s) { if (s.status === 'In house') stays[s.id] = s; });
     var arriving = {};
@@ -3569,7 +3575,8 @@ function deskCore(db, hooks) {
       pinWarn: pinWarnings(me),
       approvals: canApprove(me) ? reqs.filter(function (r) { return r.status === 'Pending'; }).length : 0,
       backToReady: true, waAuto: waAutoOn(), waConsent: true, waToSend: mgr ? waKitCount() : 0,
-      laundryNew: mgr ? db.all('laundry').filter(function (x) { return x.status === 'Waiting for approval' || x.status === 'Return to check'; }).length : 0,
+      laundryOpen: laundryPending(me),
+      laundryNew: (mgr ? db.all('laundry').filter(function (x) { return x.status === 'Waiting for approval' || x.status === 'Return to check'; }).length : 0) + clothTodo(me),
       myRequests: me.role === 'Receptionist' ? reqs.filter(function (r) { return r.status === 'Pending' && r.by === me.name; }).length : 0,
       stocklog: db.all('stocklog').slice(-15).reverse(),
       linen: linenAll().filter(function (i) { return yes(i.active); }).map(function (i) { return linenView(i, me); }), linenGroups: DESK_LINEN_GROUPS,
@@ -5197,6 +5204,180 @@ function deskCore(db, hooks) {
     Object.keys(given).forEach(function (k) { var it = linenItem(k); if (it) linenMove(it, given[k], 'laundry', 'dirty', 'Laundry ' + x.id + ' deleted', '', who(me, req)); });
     db.set('laundry', x, { status: 'Cancelled', total: 0, edited: text((x.edited ? x.edited + ' | ' : '') + stamp() + ' · ' + who(me, req) + ': list deleted (' + text(req.reason, 120) + ')', 2000) });
     return {};
+  };
+  /* ================= Guest laundry and personal laundry (owner, 28 Dec 2026) =================
+     Guest: anybody on the team lists the clothes of a room. Personal: only the owner and managers list them (the laundry sees them to do the work).
+     1. listed (ready to take) → 2. the laundry takes them → 3. brings them back → 4. somebody here counts (personal: owner / manager).
+     Same rules as the linen lists: green only when every count is right or a manager explained it. Clothes are never in the linen count. */
+  function clothRates() { var a = jget(cfgGet('clothRates'), null); return Array.isArray(a) ? a : DESK_CLOTHES.map(function (n) { return { item: n, wash: 0, dry: 0, active: true }; }); }
+  function clothCounts(o) {
+    var ok = {}, out = {}; clothRates().forEach(function (r) { ok[r.item] = 1; ok[r.item + DESK_DRY] = 1; }); o = o && typeof o === 'object' ? o : {};
+    Object.keys(o).forEach(function (k) { var q = Math.round(Number(o[k]) || 0); if (q > 0 && q <= 200 && ok[k]) out[k] = q; });
+    return out;
+  }
+  function clothPrices(n) { var p = {}, R = {}; clothRates().forEach(function (r) { R[r.item] = Number(r.wash) || 0; R[r.item + DESK_DRY] = Number(r.dry) || 0; }); Object.keys(n).forEach(function (k) { p[k] = R[k] || 0; }); return p; }
+  function clothSees(me, kind) { return kind === 'personal' ? me.role === 'Laundry' || canApprove(me) : canLaundry(me) || can(me, 'laundry'); }
+  function clothHome(me, kind) { return kind === 'personal' ? canApprove(me) : me.role !== 'Laundry' && clothSees(me, kind); } // may list it and count what comes back
+  function clothRow(me, id0) { var x = find('clothes', 'id', id0) || fail('not_found'); if (x.status === 'Cancelled' || !clothSees(me, x.kind)) fail('not_found'); return x; }
+  function clothStore(x, extra) {
+    var c = laundryCalc(Object.assign({}, x, extra || {}));
+    db.set('clothes', x, Object.assign({}, extra || {}, { back: JSON.stringify(c.back), short: JSON.stringify(c.short), total: c.total, status: c.status }));
+  }
+  function clothBilled(x) { var b = jget(x.billed, null), c = b && find('charges', 'id', b.charge); return !b ? null : c && c.removed ? null : c ? Object.assign({}, b, { amount: Number(c.total || 0) }) : b; } // removed from the bill = can be added again
+  function clothView(x, me) {
+    var v = laundryView(x, me), money = isMgr(me) || me.role === 'Laundry';
+    v.kind = x.kind; v.tag = x.tag; v.room = x.room || ''; v.whose = x.kind === 'personal' || can(me, 'guest') ? x.whose || '' : ''; v.stay = me.role === 'Laundry' ? '' : x.stay || '';
+    if (!money) { delete v.total; delete v.prices; v.paid = ''; }
+    v.billed = isMgr(me) ? clothBilled(x) : null;
+    return v;
+  }
+  function clothTodo(me) { // red number on the Laundry page
+    return db.all('clothes').filter(function (x) {
+      if (x.status === 'Cancelled' || !clothSees(me, x.kind)) return false;
+      if (me.role === 'Laundry') return x.status === 'Waiting for approval' || x.status === 'At laundry' || x.status === 'Part returned';
+      return clothHome(me, x.kind) && (x.status === 'Return to check' || (canApprove(me) && x.status === 'Returned' && !laundryClear(x)));
+    }).length;
+  }
+  /* Today page, for managers: every laundry order that is not finished (linen, guest, personal) */
+  function laundryPending(me) {
+    if (!canApprove(me)) return [];
+    function row(x, kind) {
+      var d = laundryDiff(x), diff = x.status === 'Returned', need = diff || x.status === 'Return to check' || (kind === 'linen' && x.status === 'Waiting for approval');
+      return { id: x.id, kind: kind, tag: kind === 'linen' ? x.id : x.tag, who: kind === 'guest' ? (x.room ? 'Room ' + x.room + ' · ' : '') + (x.whose || '') : kind === 'personal' ? x.whose || '' : '', status: x.status, at: x.outAt || x.at, pieces: linenSum(jget(x.items, {})),
+        less: linenPlus(d.less, d.gless), more: linenPlus(d.more, d.gmore), need: need };
+    }
+    return db.all('laundry').filter(function (x) { return x.status !== 'Cancelled' && !laundryClear(x); }).map(function (x) { return row(x, 'linen'); })
+      .concat(db.all('clothes').filter(function (x) { return x.status !== 'Cancelled' && !laundryClear(x); }).map(function (x) { return row(x, x.kind); }))
+      .sort(function (a, b) { return (b.need ? 1 : 0) - (a.need ? 1 : 0) || (a.at < b.at ? -1 : 1); }).slice(0, 40);
+  }
+  api.clothes = function (req) {
+    var me = auth(req); if (!clothSees(me, 'guest')) fail('not_allowed');
+    var m = /^\d{4}-\d\d$/.test(String(req.month || '')) ? req.month : today().slice(0, 7), money = isMgr(me) || me.role === 'Laundry';
+    var out = { month: m, dry: DESK_DRY, rates: clothRates().filter(function (r) { return r.active !== false; }).map(function (r) { return money ? { item: r.item, wash: Number(r.wash) || 0, dry: Number(r.dry) || 0 } : { item: r.item }; }), folders: {},
+      rooms: db.all('rooms').filter(function (r) { return r.status === 'Occupied' && r.stay; }).map(function (r) { var s = find('stays', 'id', r.stay); return { room: Number(r.room), guest: s && can(me, 'guest') ? (isMgr(me) ? s.guest : String(s.guest || '').split(/\s+/)[0]) : '' }; }).sort(function (a, b) { return a.room - b.room; }),
+      can: { rates: canApprove(me), explain: canApprove(me), pay: canApprove(me), bill: isMgr(me), laundry: me.role === 'Laundry' } };
+    ['guest', 'personal'].forEach(function (k) {
+      if (!clothSees(me, k)) return;
+      var all = db.all('clothes').filter(function (x) { return x.kind === k && x.status !== 'Cancelled'; }), mon = all.filter(function (x) { return String(x.outAt || x.at).slice(0, 7) === m; });
+      var f = { list: all.filter(function (x) { return !laundryClear(x) || String(x.outAt || x.at).slice(0, 7) === m; }).map(function (x) { return clothView(x, me); }).reverse(), 'new': k === 'personal' ? canApprove(me) : true, check: clothHome(me, k) };
+      if (money) f.bill = { total: mon.reduce(function (a, x) { return a + Number(x.total || 0); }, 0), unpaid: all.filter(function (x) { return !x.paid; }).reduce(function (a, x) { return a + Number(x.total || 0); }, 0), lists: mon.length };
+      if (k === 'personal' && canApprove(me)) { f.names = []; all.slice().reverse().forEach(function (x) { if (x.whose && f.names.indexOf(x.whose) < 0 && f.names.length < 8) f.names.push(x.whose); }); }
+      out.folders[k] = f;
+    });
+    return out;
+  };
+  /* a new list, or a change to one (before it is taken: whoever wrote it or a manager; after: a manager / the owner only) */
+  api.clothSave = function (req) {
+    var me = auth(req), n = clothCounts(req.items); if (!linenSum(n)) fail('cloth_empty');
+    var x = req.id ? clothRow(me, req.id) : null, kind = x ? x.kind : req.kind === 'personal' ? 'personal' : 'guest';
+    if (kind === 'personal' ? !canApprove(me) : !clothSees(me, 'guest')) fail('not_allowed');
+    if (x && x.outAt && !canApprove(me)) fail('laundry_approved');
+    if (x && !x.outAt && x.by !== me.name && !isMgr(me)) fail('not_allowed');
+    if (x && x.outAt) {
+      if (x.paid) fail('laundry_paid');
+      var old = jget(x.items, {});
+      clothStore(x, { items: JSON.stringify(n), prices: JSON.stringify(Object.assign(clothPrices(n), jget(x.prices, {}))), edited: text((x.edited ? x.edited + ' | ' : '') + stamp() + ' · ' + me.name + ': ' + linenText(old) + ' → ' + linenText(n), 2000) });
+      return { item: clothView(x, me) };
+    }
+    var p = { items: JSON.stringify(n), note: text(req.note, 200) };
+    if (!x || req.room != null || req.whose != null) {
+      if (kind === 'guest') {
+        if (req.room) { var r = room(req.room); if (r.status !== 'Occupied' || !r.stay) fail('room_not_occupied'); p.room = Number(r.room); p.stay = r.stay; p.whose = stay(r.stay).guest; }
+        else { p.whose = personName(req.whose, 60); p.room = ''; p.stay = ''; if (!p.whose) fail('cloth_room'); }
+      } else { p.whose = personName(req.whose, 60); if (!p.whose) fail('cloth_whose'); }
+    }
+    if (!x) {
+      var L = kind === 'guest' ? 'G' : 'P', no = 0; db.all('clothes').forEach(function (z) { if (z.kind === kind) no = Math.max(no, Number(String(z.tag).slice(1)) || 0); });
+      x = db.add('clothes', Object.assign({ id: id('W'), tag: L + (no + 1), kind: kind, room: '', stay: '', whose: '', at: stamp(), by: me.name, status: 'Waiting for approval', asked: '', outAt: '', outBy: '', returns: '[]', back: '{}', short: '{}', prices: '{}', total: 0, cleared: '', billed: '', paid: '', edited: '' }, p));
+    } else db.set('clothes', x, p);
+    clothStore(x);
+    if (req.take) return api.clothTake({ token: req.token, id: x.id, items: n });
+    return { item: clothView(x, me) };
+  };
+  /* the laundry takes them (tapped by the laundry, or by anyone here who hands them over) */
+  api.clothTake = function (req) {
+    var me = auth(req), x = clothRow(me, req.id); if (x.outAt) fail('laundry_approved');
+    var was = jget(x.items, {}), n = req.items ? clothCounts(req.items) : was; if (!linenSum(n)) fail('cloth_empty');
+    clothStore(x, { items: JSON.stringify(n), asked: linenSum(linenMinus(was, n)) || linenSum(linenMinus(n, was)) ? JSON.stringify(was) : '', prices: JSON.stringify(clothPrices(n)), outAt: stamp(), outBy: me.name });
+    return { item: clothView(x, me) };
+  };
+  /* brought back: the laundry writes it and somebody here counts next; written by somebody here = counted */
+  api.clothBack = function (req) {
+    var me = auth(req), x = clothRow(me, req.id), n = clothCounts(req.items), rets = jget(x.returns, []); if (!x.outAt) fail('laundry_not_out'); if (!linenSum(n)) fail('cloth_empty');
+    if (rets.some(function (r) { return !r.okAt; })) fail('laundry_return_open');
+    var r = { at: stamp(), by: me.name, items: n, note: '' };
+    if (clothHome(me, x.kind)) { r.got = n; r.okBy = me.name; r.okAt = stamp(); r.exact = true; } else if (me.role !== 'Laundry') fail('not_allowed');
+    rets.push(r); clothStore(x, { returns: JSON.stringify(rets) });
+    return { item: clothView(x, me) };
+  };
+  api.clothCheck = function (req) {
+    var me = auth(req), x = clothRow(me, req.id), rets = jget(x.returns, []), r = rets.filter(function (z) { return !z.okAt; })[0] || fail('laundry_no_return');
+    if (!clothHome(me, x.kind)) fail('not_allowed');
+    var n = clothCounts(req.items || r.items); if (!linenSum(n)) fail('cloth_empty');
+    r.got = n; r.okBy = me.name; r.okAt = stamp(); r.exact = !linenSum(linenMinus(n, r.items)) && !linenSum(linenMinus(r.items, n));
+    clothStore(x, { returns: JSON.stringify(rets) });
+    return { item: clothView(x, me) };
+  };
+  /* take the last return back (a wrong count): the laundry its own unchecked one, a manager any */
+  api.clothCancel = function (req) {
+    var me = auth(req), x = clothRow(me, req.id), rets = jget(x.returns, []), last = rets[rets.length - 1], boss = canApprove(me);
+    if (req.what === 'return') {
+      if (!last) fail('laundry_no_return'); if (x.paid) fail('laundry_paid');
+      if (!boss && (last.okAt || last.by !== me.name)) fail('not_allowed');
+      rets.pop(); clothStore(x, { returns: JSON.stringify(rets) }); return { item: clothView(x, me) };
+    }
+    if (!boss && (x.outAt || (x.by !== me.name && !isMgr(me)))) fail('not_allowed'); // the whole list
+    if (x.kind === 'personal' && !boss) fail('not_allowed');
+    if (x.paid) fail('laundry_paid'); if (clothBilled(x)) fail('cloth_billed');
+    db.set('clothes', x, { status: 'Cancelled', total: 0, edited: text((x.edited ? x.edited + ' | ' : '') + stamp() + ' · ' + me.name + ': deleted', 2000) });
+    return {};
+  };
+  api.clothExplain = function (req) {
+    var me = auth(req); needApprover(me); var x = clothRow(me, req.id), c = laundryCleared(x);
+    if (req.undo) {
+      var l = c.log.pop() || fail('not_found'); if (l.kind === 'less') { c.less = linenMinus(c.less, l.back); c.gless = linenMinus(c.gless, l.given); } else { c.more = linenMinus(c.more, l.back); c.gmore = linenMinus(c.gmore, l.given); }
+    } else {
+      var why = text(req.note, 200); if (!why) fail('reason_required');
+      var less = req.kind === 'less', d = laundryDiff(x), a = less ? d.less : d.more, g = less ? d.gless : d.gmore; if (!linenSum(a) && !linenSum(g)) fail('nothing_to_explain');
+      if (less) { c.less = linenPlus(c.less, a); c.gless = linenPlus(c.gless, g); } else { c.more = linenPlus(c.more, a); c.gmore = linenPlus(c.gmore, g); }
+      c.log.push({ kind: less ? 'less' : 'more', back: a, given: g, where: '', note: why, by: me.name, at: stamp() });
+    }
+    clothStore(x, { cleared: JSON.stringify(c) });
+    return { item: clothView(x, me) };
+  };
+  /* put it on the guest's room bill (one line "Laundry") */
+  api.clothBill = function (req) {
+    var me = auth(req); if (!isMgr(me)) fail('not_allowed');
+    var x = clothRow(me, req.id); if (x.kind !== 'guest' || !x.stay) fail('cloth_no_room'); if (clothBilled(x)) fail('cloth_billed');
+    var s = stay(x.stay), amt = money(req.amount); if (isNaN(amt) || !(amt > 0)) fail('invalid_amount');
+    if (s.status !== 'In house') needApprover(me);
+    if (!find('items', 'item', 'Laundry')) db.add('items', { item: 'Laundry', price: 0, track: 'No', stock: 0, low: 0, active: 'Yes', sell: 'No' });
+    var free = !!s.comp, c = db.add('charges', { id: id('C'), at: stamp(), stay: s.id, room: s.room, item: 'Laundry', qty: 1, price: free ? 0 : amt, total: free ? 0 : amt, free: free ? 'Yes' : 'No', note: text(x.tag + ': ' + linenText(jget(x.items, {})), 120), by: me.name, removed: '' });
+    recompute(s); afterChange(s, me, s.roomTotal);
+    db.set('clothes', x, { billed: JSON.stringify({ charge: c.id, amount: free ? 0 : amt, by: me.name, at: stamp() }) });
+    return { item: clothView(x, me) };
+  };
+  api.clothRates = function (req) {
+    var me = auth(req); needApprover(me); var seen = {}, out = [];
+    (Array.isArray(req.list) ? req.list : []).slice(0, 80).forEach(function (r) {
+      var n = text(r.item, 40).replace(DESK_DRY, ''); if (!n) return; if (seen[n.toLowerCase()]) fail('name_taken'); seen[n.toLowerCase()] = 1;
+      var w = money(r.wash || 0), d = money(r.dry || 0); if (isNaN(w) || isNaN(d)) fail('invalid_amount'); out.push({ item: n, wash: w, dry: d, active: r.active !== false });
+    });
+    if (!out.length) fail('name_required');
+    clothRates().forEach(function (r) { if (!seen[r.item.toLowerCase()]) out.push(Object.assign({}, r, { active: false })); }); // removed ones stay known, so old lists still count
+    cfgSet('clothRates', JSON.stringify(out)); return {};
+  };
+  /* paid to the laundry: guest laundry goes into Expenses; personal laundry never does (it is not the guest house's cost) */
+  api.clothPaid = function (req) {
+    var me = auth(req); needApprover(me); var kind = req.kind === 'personal' ? 'personal' : 'guest';
+    if (METHODS.indexOf(req.method) < 0) fail('method_required');
+    var ref = text(req.ref, 40); if ((req.method === 'UPI' || req.method === 'Bank transfer') && !ref) fail('ref_required');
+    var list = db.all('clothes').filter(function (x) { return x.kind === kind && x.status !== 'Cancelled' && !x.paid && Number(x.total) > 0 && laundryClear(x); }), amt = list.reduce(function (a, x) { return a + Number(x.total || 0); }, 0);
+    if (!(amt > 0)) fail('nothing_to_pay');
+    var mark = 'Paid ' + stamp() + ' · ' + req.method + (ref ? ' ' + ref : '') + ' · ' + me.name; list.forEach(function (x) { db.set('clothes', x, { paid: mark }); });
+    if (kind === 'guest') db.add('expenses', { id: id('E'), date: today(), group: 'Other', category: 'Laundry service', item: 'Guest laundry · ' + list.map(function (x) { return x.tag; }).join(', '), qty: list.reduce(function (a, x) { return a + linenSum(jget(x.back, {})); }, 0), amount: amt,
+      method: req.method, ref: ref, shop: 'Laundry', note: text(req.note, 300), photos: '', by: me.name, at: stamp(), removed: '', stockItem: '', stockQty: 0, edited: '' });
+    return { paid: amt, lists: list.length };
   };
   /* the laundry bill was paid: every unpaid list up to now is marked paid, and it goes in Expenses (Laundry service) */
   api.laundryPaid = function (req) {
