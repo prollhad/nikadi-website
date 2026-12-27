@@ -3441,7 +3441,7 @@ function deskCore(db, hooks) {
      Prices from ISKCON's own site (srimayapurdhama.com), Dec 2026; 0 = not known, reception tells it. Managers change price and time in the app; the website shows the same list. */
   var COUPONS = [['gada', 'Gada Bhavan', [['lunch', 'Lunch', '1:00 to 2:00 PM', 80], ['dinner', 'Dinner', '8:30 to 9:30 PM', 50]]], ['gita', 'Gita Bhavan', [['lunch', 'Lunch', '1:00 to 1:30 PM', 70], ['dinner', 'Dinner', '8:30 to 9:00 PM', 45]]],
     ['sulabh', 'Sulabh', [['lunch', 'Lunch', '12:00 to 4:00 PM', 50]]], ['ishodyan', 'Ishodyan Bhavan', [['lunch', 'Lunch', '1:00 to 2:00 PM', 150], ['dinner', 'Dinner', '8:30 to 9:00 PM', 100]]],
-    ['prabhupada', 'Prabhupada Kitchen', [['lunch', 'Lunch', '12:45 to 1:30 PM', 0], ['special', 'Special lunch', '12:45 to 1:30 PM', 0], ['dinner', 'Dinner', '7:45 to 8:30 PM', 0]]]];
+    ['prabhupada', 'Prabhupada Kitchen', [['lunch', 'Lunch', '1:00 to 2:00 PM', 150], ['special', 'Special lunch', '1:00 to 2:00 PM', 300], ['dinner', 'Dinner', '7:45 to 9:00 PM', 80]]]];
   function couponList() {
     var c = jget(cfgGet('coupons'), {});
     return COUPONS.map(function (k) { return { id: k[0], name: k[1], rows: k[2].map(function (r) { var o = c[k[0] + '.' + r[0]] || {}; return { key: k[0] + '.' + r[0], name: r[1], time: o.time || r[2], price: o.price != null ? Number(o.price) : r[3] }; }) }; });
