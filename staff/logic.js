@@ -3433,9 +3433,9 @@ function deskCore(db, hooks) {
   }
   /* Prasadam coupons of the ISKCON kitchens (owner, 28 Dec 2026): bhavans only, no shops. Bought for the guest like any purchase, always paid in full first.
      Prices from ISKCON's own site (srimayapurdhama.com), Dec 2026; 0 = not known, reception tells it. Managers change price and time in the app; the website shows the same list. */
-  var COUPONS = [['gada', 'Gada Bhavan', [['lunch', 'Lunch', '1:00 to 2:00 PM', 80], ['dinner', 'Dinner', '8:30 to 9:30 PM', 50]]], ['gita', 'Gita Bhavan', [['lunch', 'Lunch', '1:00 to 1:30 PM', 70], ['dinner', 'Dinner', '8:30 to 9:00 PM', 45]]],
-    ['sulabh', 'Sulabh', [['lunch', 'Lunch', '12:00 to 4:00 PM', 50]]], ['ishodyan', 'Ishodyan Bhavan', [['lunch', 'Lunch', '1:00 to 2:00 PM', 150], ['dinner', 'Dinner', '8:30 to 9:00 PM', 100]]],
-    ['prabhupada', 'Prabhupada Kitchen', [['lunch', 'Lunch', '1:00 to 2:00 PM', 150], ['special', 'Special lunch', '1:00 to 2:00 PM', 300], ['dinner', 'Dinner', '7:45 to 9:00 PM', 80]]]];
+  var COUPONS = [['gada', 'Gada Prasadam Hall', [['lunch', 'Prasadam Lunch', '1:00 to 2:00 PM', 80], ['dinner', 'Prasadam Dinner', '8:30 to 9:30 PM', 50]]], ['gita', 'Gita Prasadam Hall', [['lunch', 'Prasadam Lunch', '1:00 to 1:30 PM', 70], ['dinner', 'Prasadam Dinner', '8:30 to 9:00 PM', 45]]],
+    ['sulabh', 'Sulabh Prasadam Hall', [['lunch', 'Prasadam Lunch', '12:00 to 4:00 PM', 50]]], ['ishodyan', 'Ishodyan Bhavan Thali', [['lunch', 'Prasadam Lunch', '1:00 to 2:00 PM', 150], ['dinner', 'Prasadam Dinner', '8:30 to 9:00 PM', 100]]],
+    ['prabhupada', 'Vamsi Prasadam Hall (Prabhupada Kitchen)', [['lunch', 'Prasadam Lunch', '1:00 to 2:00 PM', 150], ['special', 'Prabhupada Thali (Royal Thali)', '1:00 to 2:00 PM', 300], ['dinner', 'Prasadam Dinner', '7:45 to 9:00 PM', 80]]]];
   function couponList() {
     var c = jget(cfgGet('coupons'), {});
     return COUPONS.map(function (k) { return { id: k[0], name: k[1], rows: k[2].map(function (r) { var o = c[k[0] + '.' + r[0]] || {}; return { key: k[0] + '.' + r[0], name: r[1], time: o.time || r[2], price: o.price != null ? Number(o.price) : r[3] }; }) }; });
@@ -3451,9 +3451,9 @@ function deskCore(db, hooks) {
     var s = stay(req.stay); if (s.status !== 'In house') needApprover(me);
     var day = String(req.day || ''), it = req.items && typeof req.items === 'object' ? req.items : {}, own = req.prices && typeof req.prices === 'object' ? req.prices : {}, L = [], sum = 0, keep = {};
     if (!/^\d{4}-\d\d-\d\d$/.test(day) || day < today() || day > addDays(today(), 60)) fail('coupon_day');
-    couponList().forEach(function (k) { k.rows.forEach(function (r) { var n = Math.round(Number(it[r.key]) || 0); if (n <= 0) return; if (n > 60) fail('invalid_amount'); var p = r.price || Math.round(Number(own[r.key]) || 0); if (!(p > 0) || p > 5000) fail('coupon_price'); sum += n * p; keep[r.key] = { n: n, p: p }; L.push(n + ' × ' + k.name + ' ' + r.name.toLowerCase()); }); });
+    couponList().forEach(function (k) { k.rows.forEach(function (r) { var n = Math.round(Number(it[r.key]) || 0); if (n <= 0) return; if (n > 60) fail('invalid_amount'); var p = r.price || Math.round(Number(own[r.key]) || 0); if (!(p > 0) || p > 5000) fail('coupon_price'); sum += n * p; keep[r.key] = { n: n, p: p }; L.push(n + ' × ' + k.name.replace(/ \(.*/, '') + ', ' + r.name); }); });
     if (!L.length) fail('coupon_none');
-    var p = Object.assign({ id: id('U'), at: stamp(), stay: s.id, room: s.room, guest: s.guest, what: text('Prasadam coupons for ' + Number(day.slice(8)) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(day.slice(5, 7)) - 1] + ': ' + L.join(', '), 400), amount: sum, photo: '', by: me.name, removed: '', day: day, items: JSON.stringify(keep), given: '' }, boughtPayFields(req, me)); // paid in full, always
+    var p = Object.assign({ id: id('U'), at: stamp(), stay: s.id, room: s.room, guest: s.guest, what: text('Prasadam coupons for ' + Number(day.slice(8)) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(day.slice(5, 7)) - 1] + ': ' + L.join('; '), 400), amount: sum, photo: '', by: me.name, removed: '', day: day, items: JSON.stringify(keep), given: '' }, boughtPayFields(req, me)); // paid in full, always
     db.add('purchases', p); archiveMark(s.id); afterChange(s, me, s.roomTotal);
     return { stay: stayView(s, me) };
   };

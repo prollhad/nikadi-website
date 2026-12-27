@@ -4843,11 +4843,53 @@
 "Vamsi Bhavan 空调餐厅",
 "Sala con aire acondicionado, Vamsi Bhavan"
 ],
-"Lunch: rice, dal, chapati, pakora, three sabjis, sweet rice, chutney, papad. Special: the Royal Thali, with lassi, puri, chole, pulao, more sabjis and rasgulla": [
-"দুপুরে: ভাত, ডাল, চাপাটি, পকোড়া, তিন রকম সবজি, পায়েস, চাটনি, পাঁপড়। স্পেশাল: রয়্যাল থালি, সঙ্গে লস্যি, পুরি, ছোলে, পোলাও, আরও সবজি ও রসগোল্লা",
-"दोपहर: चावल, दाल, चपाती, पकौड़ा, तीन सब्ज़ियाँ, खीर, चटनी, पापड़। स्पेशल: रॉयल थाली, साथ में लस्सी, पूरी, छोले, पुलाव, और सब्ज़ियाँ व रसगुल्ला",
-"Обед: рис, дал, чапати, пакора, три сабджи, сладкий рис, чатни, пападам. Особый: Royal Thali с ласси, пури, чоле, пулао, другими сабджи и расгуллой",
-"午餐：米饭、豆汤、薄饼、炸蔬菜、三种蔬菜、甜米粥、酸辣酱、脆饼。特色：皇家套餐，另有拉西、炸面饼、鹰嘴豆、香饭、更多蔬菜和奶球甜点",
-"Almuerzo: arroz, dal, chapati, pakora, tres sabjis, arroz dulce, chutney, papad. Especial: el Royal Thali, con lassi, puri, chole, pulao, más sabjis y rasgulla"
+"Lunch: rice, dal, chapati, pakora, three sabjis, sweet rice, chutney, papad. Prabhupada Thali: the Royal Thali, with lassi, puri, chole, pulao, more sabjis and rasgulla": [
+"দুপুরে: ভাত, ডাল, চাপাটি, পকোড়া, তিন রকম সবজি, পায়েস, চাটনি, পাঁপড়। প্রভুপাদ থালি: রয়্যাল থালি, সঙ্গে লস্যি, পুরি, ছোলে, পোলাও, আরও সবজি ও রসগোল্লা",
+"दोपहर: चावल, दाल, चपाती, पकौड़ा, तीन सब्ज़ियाँ, खीर, चटनी, पापड़। प्रभुपाद थाली: रॉयल थाली, साथ में लस्सी, पूरी, छोले, पुलाव, और सब्ज़ियाँ व रसगुल्ला",
+"Обед: рис, дал, чапати, пакора, три сабджи, сладкий рис, чатни, пападам. Prabhupada Thali: Royal Thali с ласси, пури, чоле, пулао, другими сабджи и расгуллой",
+"午餐：米饭、豆汤、薄饼、炸蔬菜、三种蔬菜、甜米粥、酸辣酱、脆饼。Prabhupada Thali：皇家套餐，另有拉西、炸面饼、鹰嘴豆、香饭、更多蔬菜和奶球甜点",
+"Almuerzo: arroz, dal, chapati, pakora, tres sabjis, arroz dulce, chutney, papad. Prabhupada Thali: el Royal Thali, con lassi, puri, chole, pulao, más sabjis y rasgulla"
+],
+"Prasadam Lunch": [
+"দুপুরের প্রসাদ",
+"दोपहर का प्रसादम",
+"Прасад на обед",
+"午餐帕萨达",
+"Almuerzo de prasadam"
+],
+"Prasadam Dinner": [
+"রাতের প্রসাদ",
+"रात का प्रसादम",
+"Прасад на ужин",
+"晚餐帕萨达",
+"Cena de prasadam"
+],
+"Buffet style, Gada Bhavan": [
+"বুফে, গদা ভবন",
+"बुफे, गदा भवन",
+"Шведский стол, Гада Бхаван",
+"自助式，Gada Bhavan",
+"Estilo bufé, Gada Bhavan"
+],
+"Simple prasadam": [
+"সাধারণ প্রসাদ",
+"साधारण प्रसादम",
+"Простой прасад",
+"简易帕萨达",
+"Prasadam sencillo"
+],
+"AC hall, Ishodyan Bhavan": [
+"এসি হল, ঈশোদ্যান ভবন",
+"AC हॉल, ईशोद्यान भवन",
+"Зал с кондиционером, Ишодьян Бхаван",
+"Ishodyan Bhavan 空调餐厅",
+"Sala con aire acondicionado, Ishodyan Bhavan"
+],
+"Prabhupada Kitchen, AC hall, Vamsi Bhavan": [
+"প্রভুপাদ কিচেন, এসি হল, বংশী ভবন",
+"प्रभुपाद किचन, AC हॉल, वंशी भवन",
+"Prabhupada Kitchen, зал с кондиционером, Вамши Бхаван",
+"Prabhupada Kitchen，Vamsi Bhavan 空调餐厅",
+"Prabhupada Kitchen, sala con aire acondicionado, Vamsi Bhavan"
 ]
 }

@@ -1712,7 +1712,7 @@ try{
   if(cur!=='en')document.addEventListener('click',function(e){var a=e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href');if(/^\/(?:[\w-]+\.html)?(?:#.*)?$/.test(h)){var u=new URL(h,location.href);u.searchParams.set('lang',cur);a.href=u.pathname+u.search+u.hash;}},true);
   if(cur==='en')return;
   var done=function(){document.documentElement.classList.remove('i18n-wait');};
-  fetch('/data/i18n/'+cur+'.json?v=10').then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(D){try{apply(D);}catch(e){console.error(e);}done();try{document.dispatchEvent(new Event('nk:lang'));}catch(e){}}).catch(done);
+  fetch('/data/i18n/'+cur+'.json?v=11').then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(D){try{apply(D);}catch(e){console.error(e);}done();try{document.dispatchEvent(new Event('nk:lang'));}catch(e){}}).catch(done);
 })();
 
 }catch(e){console.error("[nikadi part 26]",e);}
@@ -2030,7 +2030,7 @@ try{
   ns.forEach(function(n){var w=n.parentNode,bs=w.querySelectorAll('button');function add(d){n.textContent=Math.max(0,Math.min(30,+n.textContent+d));sum();}bs[0].onclick=function(){add(-1);};bs[1].onclick=function(){add(1);};});
   function sum(){var shut=D.value===ist().slice(0,10)&&late(),c=0,a=0,ask=false,L=[];$('cpW').hidden=!shut;
     ns.forEach(function(n){var lunch=!/dinner/.test(n.dataset.k),off=shut&&lunch,row=n.parentNode.parentNode;row.classList.toggle('off',off);if(off)n.textContent='0';var q=+n.textContent,p=+n.dataset.p;n.parentNode.classList.toggle('has',q>0);if(!q)return;c+=q;a+=q*p;if(!p)ask=true;L.push(q+' × '+n.dataset.n);});
-    $('cpN').innerHTML=c?'<span data-noi18n style="color:inherit">'+c+'</span> <span style="color:inherit">'+(c===1?'coupon':'coupons')+'</span>'+(a?'<span data-noi18n style="color:inherit"> · ₹'+a.toLocaleString('en-IN')+(ask?' +':'')+'</span>':''):'Choose your coupons';$('cpL').textContent=L.join(', ');
+    $('cpN').innerHTML=c?'<span data-noi18n style="color:inherit">'+c+'</span> <span style="color:inherit">'+(c===1?'coupon':'coupons')+'</span>'+(a?'<span data-noi18n style="color:inherit"> · ₹'+a.toLocaleString('en-IN')+(ask?' +':'')+'</span>':''):'Choose your coupons';$('cpL').textContent=L.join(' · ');
     var d=D.value.split('-'),day=d.length===3?+d[2]+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d[1]-1]+' '+d[0]:'';
     $('cpB').href='https://wa.me/917501101137?text='+encodeURIComponent('Hare Krishna! I would like prasadam coupons for '+day+':\n'+L.map(function(x){return'• '+x;}).join('\n')+(a?'\nTotal: ₹'+a.toLocaleString('en-IN')+(ask?' + the price you tell me':''):'')+'\n\nPlease tell me if they are available. I will then pay in full.\nMy name and room number: ');}
   D.onchange=sum;sum();
