@@ -2201,7 +2201,7 @@ var DESK_SCHEMA = {
     ['laundry', 'At the laundry', 'n'], ['low', 'Warn when clean below', 'n'], ['active', 'Active'], ['group', 'Group'], ['wash', 'Goes to the laundry'], ['reuse', 'Kept for reuse (not washed yet)', 'n']] },
   laundry: { sheet: 'Laundry', cols: [['id', 'Laundry ID'], ['at', 'Listed at', 't'], ['by', 'Listed by'], ['status', 'Status'], ['items', 'Given to laundry', 's'], ['outBy', 'Given out (approved) by'],
     ['outAt', 'Given out at', 't'], ['returns', 'Returns (system)', 's'], ['back', 'Received back', 's'], ['short', 'Still at laundry / missing', 's'], ['total', 'Bill (₹)', 'n'],
-    ['prices', 'Prices used (system)', 's'], ['paid', 'Paid'], ['note', 'Note'], ['edited', 'Changes after approval'], ['drive', 'Drive record (file ID)', 's'], ['dkey', 'Drive record version (system)', 's'], ['asked', 'Listed before the count at hand-over', 's']] },
+    ['prices', 'Prices used (system)', 's'], ['paid', 'Paid'], ['note', 'Note'], ['edited', 'Changes after approval'], ['drive', 'Drive record (file ID)', 's'], ['dkey', 'Drive record version (system)', 's'], ['asked', 'Listed before the count at hand-over', 's'], ['cleared', 'Differences explained by a manager', 's']] },
   linenlog: { sheet: 'Linen log', lazy: true, cols: [['at', 'Time', 't'], ['item', 'Item'], ['qty', 'Qty', 'n'], ['from', 'From'], ['to', 'To'], ['reason', 'Reason'], ['room', 'Room'], ['by', 'By']] },
   stocklog: { sheet: 'Stock log', cols: [['at', 'Date', 't'], ['item', 'Item'], ['change', 'Change', 'n'], ['left', 'Left', 'n'], ['reason', 'Reason'], ['room', 'Room'], ['by', 'By']] },
   staff: { sheet: 'Staff', cols: [['name', 'Name'], ['pin', 'PIN', 's'], ['role', 'Role'], ['active', 'Active'], ['role2', 'Second role'], ['phone', 'Phone', 's']] },
@@ -5002,10 +5002,23 @@ function deskCore(db, hooks) {
     return o;
   }
   function jget(v, d) { try { var x = JSON.parse(v || ''); return x == null ? d : x; } catch (e) { return d; } }
+  function linenMinus(a, b) { var o = {}; Object.keys(a || {}).forEach(function (k) { var d = Number(a[k] || 0) - Number((b || {})[k] || 0); if (d > 0) o[k] = d; }); return o; } // what a has more than b
+  function linenPlus(a, b) { var o = Object.assign({}, a || {}); Object.keys(b || {}).forEach(function (k) { o[k] = Number(o[k] || 0) + Number(b[k] || 0); }); return o; }
+  /* what a manager has explained, in pieces: less / more = came back, gless / gmore = at hand-over; log = who, when, why */
+  function laundryCleared(x) { return Object.assign({ less: {}, more: {}, gless: {}, gmore: {}, log: [] }, jget(x.cleared, {})); }
+  /* counts that do not match and nobody explained yet. Hand-over differences count only for lists that keep the first list (from 27 Dec 2026). */
+  function laundryDiff(x) {
+    var c = laundryCleared(x), a = x.asked ? jget(x.asked, {}) : null, g = jget(x.items, {}), none = { less: {}, more: {}, gless: {}, gmore: {} };
+    if (!x.outAt) return none;
+    var back = jget(x.back, {}), open = jget(x.returns, []).some(function (r) { return !r.okAt; });
+    return { less: linenSum(back) && !open ? linenMinus(jget(x.short, {}), {}) : {}, more: linenMinus(laundryExtra(x), c.more), gless: a ? linenMinus(linenMinus(a, g), c.gless) : {}, gmore: a ? linenMinus(linenMinus(g, a), c.gmore) : {} };
+  }
+  function laundryClear(x) { var d = laundryDiff(x); return x.status === 'Returned' && !linenSum(d.more) && !linenSum(d.gless) && !linenSum(d.gmore); }
   function laundryCalc(x) { // received back, still out, bill
     var given = jget(x.items, {}), rets = jget(x.returns, []), prices = jget(x.prices, {}), back = {}, short = {}, total = 0;
     rets.forEach(function (r) { if (!r.okAt) return; Object.keys(r.got || {}).forEach(function (k) { back[k] = (back[k] || 0) + Number(r.got[k] || 0); }); });
     Object.keys(given).forEach(function (k) { var d = Number(given[k]) - Number(back[k] || 0); if (d > 0) short[k] = d; });
+    short = linenMinus(short, laundryCleared(x).less); // pieces a manager explained are no longer waited for
     Object.keys(back).forEach(function (k) { total += Number(back[k]) * Number(prices[k] != null ? prices[k] : (linenItem(k) || {}).price || 0); });
     var open = rets.some(function (r) { return !r.okAt; });
     var status = !x.outAt ? 'Waiting for approval' : open ? 'Return to check' : !linenSum(back) ? 'At laundry' : linenSum(short) ? 'Part returned' : 'Returned';
@@ -5024,7 +5037,7 @@ function deskCore(db, hooks) {
   /* pieces that came back beyond what was given */
   function laundryExtra(x) { var g = jget(x.items, {}), b = jget(x.back, {}), o = {}; Object.keys(b).forEach(function (k) { var d = Number(b[k] || 0) - Number(g[k] || 0); if (d > 0) o[k] = d; }); return o; }
   function laundryView(x, me) {
-    var v = { id: x.id, at: x.at, by: x.by, status: x.status, items: jget(x.items, {}), outBy: x.outBy, outAt: x.outAt, returns: jget(x.returns, []), back: jget(x.back, {}), short: jget(x.short, {}), extra: laundryExtra(x), asked: x.outAt ? laundryAsked(x) : {},
+    var v = { id: x.id, at: x.at, by: x.by, status: x.status, items: jget(x.items, {}), outBy: x.outBy, outAt: x.outAt, returns: jget(x.returns, []), back: jget(x.back, {}), short: jget(x.short, {}), extra: laundryExtra(x), asked: x.outAt ? laundryAsked(x) : {}, diff: laundryDiff(x), cleared: laundryCleared(x), clear: laundryClear(x),
       note: x.note, edited: x.edited, paid: x.paid, drive: x.drive ? 'https://drive.google.com/file/d/' + x.drive + '/view' : '' };
     if (me.role !== 'Staff') { v.total = Number(x.total || 0); v.prices = jget(x.prices, {}); }
     return v;
@@ -5036,8 +5049,8 @@ function deskCore(db, hooks) {
     var me = auth(req); if (!canLaundry(me)) fail('not_allowed');
     var m = /^\d{4}-\d\d$/.test(String(req.month || '')) ? req.month : today().slice(0, 7);
     var all = db.all('laundry').filter(function (x) { return x.status !== 'Cancelled'; });
-    var open = all.filter(function (x) { return x.status !== 'Returned'; });
-    var month = all.filter(function (x) { return x.status === 'Returned' && String(x.outAt || x.at).slice(0, 7) === m; });
+    var open = all.filter(function (x) { return !laundryClear(x); }); // stays on the list until every count is right or explained
+    var month = all.filter(function (x) { return laundryClear(x) && String(x.outAt || x.at).slice(0, 7) === m; });
     var list = open.concat(month.filter(function (x) { return open.indexOf(x) < 0; })).sort(function (a, b) { return a.at < b.at ? 1 : -1; });
     var inMonth = all.filter(function (x) { return String(x.outAt || x.at).slice(0, 7) === m; });
     var out = { month: m, linen: linenAll().filter(function (i) { return yes(i.active) && (i.wash !== 'No' || Number(i.laundry || 0) > 0 || Number(i.dirty || 0) > 0); }).map(function (i) { return linenView(i, me); }), places: DESK_LINEN_PLACES, groups: DESK_LINEN_GROUPS,
@@ -5118,6 +5131,34 @@ function deskCore(db, hooks) {
     laundrySave(x, { returns: JSON.stringify(rets) });
     return { item: laundryView(x, me) };
   };
+  /* a manager explains a difference: kind 'less' (not received, or given less than listed) or 'more' (extra). The list can then turn green.
+     Pieces that will not come back also leave the count "At the laundry": where = gone (lost / damaged), store (found clean) or dirty (found, to wash). */
+  api.laundryExplain = function (req) {
+    var me = auth(req); needMgr(me); needApprover(me);
+    var x = laundryRow(req.id); if (!x.outAt) fail('laundry_not_out');
+    var why = text(req.note, 200); if (!why) fail('reason_required');
+    var less = req.kind === 'less'; if (!less && req.kind !== 'more') fail('bad_mode');
+    var d = laundryDiff(x), a = less ? d.less : d.more, g = less ? d.gless : d.gmore, c = laundryCleared(x), where = '';
+    if (!linenSum(a) && !linenSum(g)) fail('nothing_to_explain');
+    if (less && linenSum(a)) {
+      where = req.where; if (['gone', 'store', 'dirty'].indexOf(where) < 0) fail('laundry_where');
+      Object.keys(a).forEach(function (k) { var it = linenItem(k); if (it) linenMove(it, a[k], 'laundry', where === 'gone' ? '' : where, 'Laundry ' + x.id + ' explained: ' + why, '', me.name); });
+    }
+    if (less) { c.less = linenPlus(c.less, a); c.gless = linenPlus(c.gless, g); } else { c.more = linenPlus(c.more, a); c.gmore = linenPlus(c.gmore, g); }
+    c.log.push({ kind: req.kind, back: a, given: g, where: where, note: why, by: me.name, at: stamp() });
+    laundrySave(x, { cleared: JSON.stringify(c) });
+    return { item: laundryView(x, me) };
+  };
+  /* take the last explanation back (a mistake): the counts go back too */
+  function laundryUnplace(x, l, why, by) { if (l.where) Object.keys(l.back || {}).forEach(function (k) { var it = linenItem(k); if (it) linenMove(it, l.back[k], l.where === 'gone' ? '' : l.where, 'laundry', why, '', by); }); }
+  api.laundryUnexplain = function (req) {
+    var me = auth(req); needMgr(me); needApprover(me);
+    var x = laundryRow(req.id), c = laundryCleared(x), l = c.log.pop() || fail('not_found'), less = l.kind === 'less';
+    laundryUnplace(x, l, 'Laundry ' + x.id + ': explanation taken back', me.name);
+    if (less) { c.less = linenMinus(c.less, l.back); c.gless = linenMinus(c.gless, l.given); } else { c.more = linenMinus(c.more, l.back); c.gmore = linenMinus(c.gmore, l.given); }
+    laundrySave(x, { cleared: JSON.stringify(c) });
+    return { item: laundryView(x, me) };
+  };
   /* a change after approval: Manager / Owner directly; reception sends it for approval. part: 'out' or the return number. */
   api.laundryEdit = function (req) {
     var me = auth(req); needMgr(me);
@@ -5150,6 +5191,7 @@ function deskCore(db, hooks) {
     if (!text(req.reason, 200)) fail('reason_required');
     var g = gate(me, 'laundryDelete', req, 'Laundry ' + x.id + ': delete the whole list (' + linenText(jget(x.items, {})) + ')');
     if (g) return g;
+    laundryCleared(x).log.forEach(function (l) { laundryUnplace(x, l, 'Laundry ' + x.id + ' deleted', who(me, req)); });
     var given = jget(x.items, {}), back = jget(x.back, {});
     Object.keys(back).forEach(function (k) { var it = linenItem(k); if (it) linenMove(it, back[k], 'store', 'laundry', 'Laundry ' + x.id + ' deleted', '', who(me, req)); });
     Object.keys(given).forEach(function (k) { var it = linenItem(k); if (it) linenMove(it, given[k], 'laundry', 'dirty', 'Laundry ' + x.id + ' deleted', '', who(me, req)); });
@@ -5180,7 +5222,7 @@ function deskCore(db, hooks) {
     if (req.group != null) p.group = DESK_LINEN_GROUPS.indexOf(req.group) >= 0 ? req.group : 'Other'; else if (!old) p.group = 'Other';
     if (req.wash != null) p.wash = req.wash === false ? 'No' : 'Yes'; else if (!old) p.wash = 'Yes';
     if (old && name !== old.item) { // renamed: open laundry lists follow the new name
-      db.all('laundry').forEach(function (x) { if (x.status === 'Returned' || x.status === 'Cancelled') return; ['items', 'prices', 'short', 'back'].forEach(function (f) { var o = jget(x[f], null); if (o && o[old.item] != null) { o[name] = o[old.item]; delete o[old.item]; var q = {}; q[f] = JSON.stringify(o); db.set('laundry', x, q); } }); });
+      db.all('laundry').forEach(function (x) { if (laundryClear(x) || x.status === 'Cancelled') return; ['items', 'prices', 'short', 'back'].concat(x.asked ? ['asked'] : []).forEach(function (f) { var o = jget(x[f], null); if (o && o[old.item] != null) { o[name] = o[old.item]; delete o[old.item]; var q = {}; q[f] = JSON.stringify(o); db.set('laundry', x, q); } }); });
     }
     if (old) db.set('linen', old, p); else db.add('linen', Object.assign(p, { store: 0, rooms: 0, dirty: 0, laundry: 0 }));
     return {};
@@ -5207,7 +5249,7 @@ function deskCore(db, hooks) {
     return { saved: list.length };
   };
   function linenRename(from, to) { // open laundry lists follow the new name
-    db.all('laundry').forEach(function (x) { if (x.status === 'Returned' || x.status === 'Cancelled') return; ['items', 'prices', 'short', 'back'].forEach(function (f) { var o = jget(x[f], null); if (o && o[from] != null) { o[to] = o[from]; delete o[from]; var q = {}; q[f] = JSON.stringify(o); db.set('laundry', x, q); } }); });
+    db.all('laundry').forEach(function (x) { if (laundryClear(x) || x.status === 'Cancelled') return; ['items', 'prices', 'short', 'back'].concat(x.asked ? ['asked'] : []).forEach(function (f) { var o = jget(x[f], null); if (o && o[from] != null) { o[to] = o[from]; delete o[from]; var q = {}; q[f] = JSON.stringify(o); db.set('laundry', x, q); } }); });
   }
   /* linen counts: bought new · thrown away / lost · counted (set the real number in one place) */
   api.linenMove = function (req) {
@@ -5235,14 +5277,14 @@ function deskCore(db, hooks) {
       '<table border="1" cellpadding="5" cellspacing="0" style="border-collapse:collapse"><tr><th>Item</th><th>Given</th><th>Received back</th><th>Missing / still out</th><th>Price</th><th>Amount</th></tr>' + rows +
       '<tr><td colspan="5"><b>Bill</b></td><td><b>₹' + Number(x.total || 0) + '</b></td></tr></table>' +
       v.returns.map(function (r, i) { return '<p><b>Return ' + (i + 1) + ':</b> listed ' + e(r.at) + ' by ' + e(r.by) + ' (' + e(linenText(r.items)) + ')' + (r.okAt ? '<br>Checked ' + e(r.okAt) + ' by ' + e(r.okBy) + ': ' + e(linenText(r.got)) + (r.exact ? ' · exact' : ' · different from the list') : '<br>Not checked yet') + '</p>'; }).join('') +
-      (x.note ? '<p><b>Note:</b> ' + e(x.note) + '</p>' : '') + (x.edited ? '<p><b>Changes after approval:</b><br>' + e(x.edited).split(' | ').join('<br>') + '</p>' : '') + (x.paid ? '<p><b>' + e(x.paid) + '</b></p>' : '') + '</body></html>';
+      (x.note ? '<p><b>Note:</b> ' + e(x.note) + '</p>' : '') + (v.cleared.log.length ? '<p><b>Differences explained:</b><br>' + v.cleared.log.map(function (l) { return e((l.kind === 'less' ? 'Less: ' : 'Extra: ') + linenText(linenPlus(l.back, l.given)) + ' · ' + l.note + ' · ' + l.by + ' ' + l.at); }).join('<br>') + '</p>' : '') + (x.edited ? '<p><b>Changes after approval:</b><br>' + e(x.edited).split(' | ').join('<br>') + '</p>' : '') + (x.paid ? '<p><b>' + e(x.paid) + '</b></p>' : '') + '</body></html>';
   }
   function laundryFileRun(limit) {
     if (!hooks.laundryFile) return [];
     var done = [];
     db.all('laundry').filter(function (x) { return x.outAt && x.status !== 'Cancelled'; }).forEach(function (x) {
       if (done.length >= (limit || 4)) return;
-      var key = [x.status, x.items, x.returns, x.edited, x.paid, x.total].join('|').length + ':' + x.status + ':' + String(x.returns).length + ':' + String(x.edited).length + ':' + (x.paid ? 1 : 0) + ':' + x.total;
+      var key = [x.status, x.items, x.returns, x.edited, x.paid, x.total].join('|').length + ':' + x.status + ':' + String(x.returns).length + ':' + String(x.edited).length + ':' + String(x.cleared || '').length + ':' + (x.paid ? 1 : 0) + ':' + x.total;
       if (x.dkey === key) return;
       var f = hooks.laundryFile(laundryHtml(x), 'Laundry ' + x.id + ' · ' + String(x.outAt).slice(0, 10) + '.pdf', String(x.outAt).slice(0, 7), x.drive || '');
       db.set('laundry', x, { drive: f || '', dkey: key }); done.push(x.id);
