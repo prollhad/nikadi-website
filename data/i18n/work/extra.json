@@ -4976,13 +4976,6 @@
 "餐券由 ISKCON Mayapur 出售，套餐由 Vrinda’s Pizzeria 出售。我们应您的要求代买。价格和时间可能变化，前台会先确认。",
 "Los cupones los vende ISKCON Mayapur, y el thali lo vende Vrinda’s Pizzeria. Los compramos a petición suya. Los precios y horarios pueden cambiar, por eso recepción los confirma primero."
 ],
-"Free delivery to Nikadi": [
-"নিকাডিতে ফ্রি ডেলিভারি",
-"निकाडी तक मुफ़्त डिलीवरी",
-"Бесплатная доставка в Nikadi",
-"免费送到 Nikadi",
-"Entrega gratis en Nikadi"
-],
 "Enjoy your lunch in your own room.": [
 "নিজের রুমেই দুপুরের খাবার উপভোগ করুন।",
 "अपने कमरे में ही दोपहर के भोजन का आनंद लें।",
@@ -5010,5 +5003,12 @@
 "Стирка",
 "洗衣",
 "Lavandería"
+],
+"Free delivery, even for one thali": [
+"ফ্রি ডেলিভারি, একটি থালি হলেও",
+"मुफ़्त डिलीवरी, एक थाली पर भी",
+"Бесплатная доставка даже одного тхали",
+"免费送餐，一份也送",
+"Entrega gratis, incluso para un solo thali"
 ]
 }
