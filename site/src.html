@@ -5593,7 +5593,7 @@ setInterval(function(){if(document.hidden)return;im[i].classList.remove('on');i=
   if(/^[A-Z0-9]{24}$/.test(k)){var m=document.createElement('meta');m.name='robots';m.content='noindex';document.head.appendChild(m);$('services').hidden=true;$('laundry').hidden=true;$('mylaundry').hidden=false;box.innerHTML='<div class="my"><h1>Finding your clothes…</h1></div>';
     call({key:k}).then(function(j){if(j&&j.ok)show(j.list);else back(j||{});},function(){back();});}
   function back(j){$('mylaundry').hidden=true;$('services').hidden=false;$('laundry').hidden=false;bad(j);$('laundry').scrollIntoView();}
-  (function(){var c=document.createElement('script');c.src='/js/cloth.js?v=47525d7f';c.async=true;document.head.appendChild(c);})();
+  (function(){var c=document.createElement('script');c.src='/js/cloth.js?v=8f35332d';c.async=true;document.head.appendChild(c);})();
   /* coupons: prices and timings come from the staff app; lunch for today closes at 10 AM */
   var ns=[].slice.call(document.querySelectorAll('#prasadam [data-k]')),D=$('cpD');
   function ist(){return new Date(Date.now()+198e5).toISOString();}
