@@ -538,8 +538,17 @@
   function waApp(url) { var q = String(url).split('?')[1] || '', ph = (String(url).match(/wa\.me\/(\d+)/) || [])[1]; return 'whatsapp://send?' + (ph ? 'phone=' + ph + (q ? '&' : '') : '') + q; }
   /* open a wa.me link: in the WhatsApp app on computers that use it, else as before */
   /* open the guest's own chat after some work is done: the window is opened with the tap (phones block it later) and sent to the chat at the end */
-  function waWin() { return !onPhone() && waVia() === 'app' ? null : window.open('', '_blank'); }
-  function waChat(win, phone, text) { var u = phone ? waHref(phone, text) : 'https://wa.me/?text=' + encodeURIComponent(text); if (win && !win.closed) win.location.href = u; else if (onPhone()) location.href = u; else waOpen(u); }
+  /* On a computer never through the wa.me page ("Open WhatsApp?" / "Continue to WhatsApp Web"): straight into the WhatsApp chosen on this computer,
+     on the guest's own chat with the message written (owner, 27 Dec 2026). WhatsApp Web cannot reuse a window we opened before; only the app keeps one. */
+  function waAsked(v) { try { if (v) localStorage.setItem('nk-wa-ask', '1'); return localStorage.getItem('nk-wa-ask') === '1'; } catch (e) { return true; } }
+  function waTo() { var v = waVia(); return v === 'app' || (v && waAsked()) ? v : ''; } // people on WhatsApp Web are asked once more: the app is what opens in one window
+  function waWeb(url) { var q = String(url).split('?')[1] || '', ph = (String(url).match(/wa\.me\/(\d+)/) || [])[1]; return 'https://web.whatsapp.com/send/?' + (ph ? 'phone=' + ph + '&' : '') + (q ? q + '&' : '') + 'type=' + (ph ? 'phone_number' : 'custom_url') + '&app_absent=0'; }
+  function waPop(url) {
+    var sw = screen.availWidth, w = Math.max(780, Math.round(sw * 0.45)), n = window.open(url, '_blank', 'popup=yes,width=' + w + ',height=' + screen.availHeight + ',left=' + ((screen.availLeft || 0) + sw - w) + ',top=' + (screen.availTop || 0));
+    if (!n) toast('Allow pop-ups for this site to open WhatsApp'); return n;
+  }
+  function waWin() { return onPhone() ? window.open('', '_blank') : waTo() === 'web' ? waPop('about:blank') : null; }
+  function waChat(win, phone, text) { var u = phone ? waHref(phone, text) : 'https://wa.me/?text=' + encodeURIComponent(text); if (win && !win.closed) win.location.href = onPhone() ? u : waWeb(u); else if (onPhone()) location.href = u; else waOpen(u); }
   /* Second step after the message: the PDF itself. WhatsApp lets no website put a file into a chosen chat, but after the message is sent this guest is the
      first chat in the list. The PDF must be ready before the tap (phones refuse to share later). ready() = the PDF or null, make() = promise that makes it. */
   function pdfStep(btn, ready, make, note, who) {
@@ -556,11 +565,15 @@
     make().then(function () { busy(btn, false); if (onPhone()) note('The PDF is ready. Tap “' + btn.textContent.trim() + '” again.'); else give(ready()); }, function (e) { busy(btn, false); note(''); toast(errText(e)); });
   }
   function pdfNext(what) { return ' Then send the PDF (' + what + '): this guest is first in the WhatsApp list.'; }
-  function waOpen(url) { if (!onPhone() && waVia() === 'app') location.href = waApp(url); else window.open(url, '_blank', 'noopener'); }
+  function waOpen(url) {
+    if (onPhone()) { window.open(url, '_blank', 'noopener'); return; }
+    var v = waTo();
+    if (v === 'app') location.href = waApp(url); else if (v === 'web') waPop(waWeb(url)); else openWaConnect(url);
+  }
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('a[href^="https://wa.me/"]');
-    if (!a || e.defaultPrevented || e.button || onPhone() || waVia() !== 'app') return;
-    e.preventDefault(); location.href = waApp(a.href);
+    if (!a || e.defaultPrevented || e.button || onPhone()) return;
+    e.preventDefault(); waOpen(a.href);
   });
   function waOpenBeside() {
     if (onPhone()) { // the WhatsApp Business app on this phone
@@ -570,30 +583,38 @@
     var via = waVia();
     if (via === 'app') { location.href = 'whatsapp://'; return; }
     if (via === 'web') {
-      var sw = screen.availWidth, sh = screen.availHeight, w = Math.max(780, Math.round(sw * 0.45));
-      if (!window.open('https://web.whatsapp.com/', 'nkwa', 'popup=yes,width=' + w + ',height=' + sh + ',left=' + ((screen.availLeft || 0) + sw - w) + ',top=' + (screen.availTop || 0))) toast('Allow pop-ups for this site to open WhatsApp');
+      waPop('https://web.whatsapp.com/');
       return;
     }
     openWaConnect();
   }
-  function openWaConnect() {
-    var body = openSheet('Connect WhatsApp'), ph = onPhone();
+  function openWaConnect(msg) { // msg = the wa.me link of a message that is waiting for this choice
+    msg = typeof msg === 'string' ? msg : '';
+    var body = openSheet(msg ? 'Where is WhatsApp on this computer?' : 'Connect WhatsApp'), ph = onPhone();
+    function go(v) { waVia(v); waAsked(1); waSide(); if (msg) { closeSheet(); setTimeout(function () { waOpen(msg); }, 300); } else waOpenBeside(); }
     function steps(a) { return '<ol class="wac-s">' + a.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol>'; }
     var link = 'On the <b>main guest house phone</b>: WhatsApp Business → Settings (or ⋮) → <b>Linked devices</b> → Link a device.';
     var via = waVia();
+    if (msg) { // a message is waiting: only the choice, and how to install the app
+      body.innerHTML = '<div class="btns"><button class="btn btn-gold wide big-cta" type="button" id="wac-m1">WhatsApp app: stays open</button><button class="btn btn-line wide" type="button" id="wac-m2">WhatsApp Web: opens again each time</button></div>' +
+        '<p class="small">Asked once on this computer. If the browser asks, tick <b>Always allow</b> and choose <b>Open WhatsApp</b>.</p><h3 class="wac-h">No WhatsApp app here yet?</h3>' +
+        steps(['<a href="https://www.whatsapp.com/download" target="_blank" rel="noopener">Download WhatsApp</a> (free) and open it. It shows a QR code.', link + ' Scan the code.', 'Come back and tap <b>WhatsApp app</b> above.']);
+      $('#wac-m1', body).onclick = function () { go('app'); }; $('#wac-m2', body).onclick = function () { go('web'); };
+      return;
+    }
     body.innerHTML = '<p class="small">This connects our number, +91 75011 01137. You do it once on each device, and it stays connected.</p>' + (ph ?
       steps(['Install <b>WhatsApp Business</b> on this phone. If it already has your own number, do not use it here: ask the owner first.', 'Open it and choose <b>Link as companion device</b> (in the ⋮ menu on the first page). It shows a QR code.', link + ' Scan the code.']) +
       '<button class="btn btn-gold big-cta" type="button" id="wac-open">Open WhatsApp</button>' :
       '<h3 class="wac-h">Best: the free WhatsApp app' + (via === 'app' ? ' <em>in use here</em>' : '') + '</h3><p class="small">One window that stays open next to the staff app. Every message you tap here opens in it.</p>' +
       steps(['<a href="https://www.whatsapp.com/download" target="_blank" rel="noopener">Download WhatsApp</a> on this computer and open it. It shows a QR code.', link + ' Scan the code.', 'Tap the button below. If the browser asks, tick <b>Always allow</b> and choose <b>Open WhatsApp</b>.', 'Put the two windows side by side: on Windows press <b>Windows key + →</b>; on a Mac hold the green button.']) +
       '<button class="btn btn-gold big-cta" type="button" id="wac-app">The app is ready: open it</button>' +
-      '<h3 class="wac-h">Or: WhatsApp Web, nothing to install' + (via === 'web' ? ' <em>in use here</em>' : '') + '</h3><p class="small">Opens in its own window on the right side of the screen. Messages you tap here open in a new tab, and WhatsApp may ask you to press “Use here”.</p>' +
+      '<h3 class="wac-h">Or: WhatsApp Web, nothing to install' + (via === 'web' ? ' <em>in use here</em>' : '') + '</h3><p class="small">Opens in its own window on the right side of the screen. Each message opens a new window on the guest’s chat, and WhatsApp may ask you to press “Use here”.</p>' +
       '<button class="btn btn-line" type="button" id="wac-web">Use WhatsApp Web</button>') +
       '<div class="note"><b>Good to know</b>Up to 4 devices can be linked besides the main phone. Everyone on a linked device sees all guest chats. Use the main phone at least once every 14 days, or the others are logged out. When someone leaves, remove their device in Linked devices.</div>';
     var o = $('#wac-open', body), a = $('#wac-app', body), w = $('#wac-web', body);
     if (o) o.onclick = waOpenBeside;
-    if (a) a.onclick = function () { waVia('app'); waOpenBeside(); waSide(); };
-    if (w) w.onclick = function () { waVia('web'); waOpenBeside(); waSide(); };
+    if (a) a.onclick = function () { go('app'); };
+    if (w) w.onclick = function () { go('web'); };
   }
   function waCard() { return '<div class="wac-card">' + WA_LOGO + '<div><b>+91 75011 01137</b><small>' + (onPhone() ? 'The guest house WhatsApp, on this phone' : waVia() ? 'Opens next to the staff app and stays connected' : 'Connect it once on this computer; it stays connected') + '</small></div><button class="btn btn-gold sm" type="button" id="wac-go">' + (onPhone() || waVia() ? 'Open WhatsApp' : 'Connect') + '</button><button class="linkbtn" type="button" id="wac-how">' + (onPhone() || waVia() ? 'How to connect' : 'How it works') + '</button></div>'; }
   function waSide() { var b = $('#side-wa'); if (b) { b.hidden = !waSees(); b.innerHTML = WA_LOGO + '<span>' + (waVia() ? 'Open WhatsApp' : 'Connect WhatsApp') + '</span>'; b.onclick = waOpenBeside; } }
@@ -653,7 +674,7 @@
       }
       wireDone();
       if (WK.folder === 'enq') { wireEnq(); wireGen(); }
-      $$('.wk-send', body).forEach(function (a) { a.onclick = function () {
+      $$('.wk-send[data-g]', body).forEach(function (a) { a.onclick = function () {
         var g = list[+a.dataset.g], m = g.msgs[+a.dataset.m], k = g.key + '|' + m.kind;
         api('deskWaKitSent', { ref: g.key, kind: m.kind, phone: g.phone, name: g.name, edited: WK.edit[k] != null }).then(function (r) { WK.data = r; S.st.waToSend = cnt('in') + cnt('out') + cnt('enq'); draw(); }, function () {});
       }; });
