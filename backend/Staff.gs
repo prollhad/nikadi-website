@@ -141,7 +141,7 @@ var DESK_SCHEMA = {
   charges: { sheet: 'Room charges', cols: [['id', 'ID'], ['at', 'Date', 't'], ['stay', 'Stay ID'], ['room', 'Room', 'n'], ['item', 'Item'], ['qty', 'Qty', 'n'],
     ['price', 'Unit price (₹)', 'n'], ['total', 'Total (₹)', 'n'], ['free', 'Free'], ['note', 'Note'], ['by', 'Added by'], ['removed', 'Removed'], ['from', 'Bedding taken from (clean store / reuse)'], ['net', 'Before GST (₹)', 'n'], ['gst', 'GST %', 'n']] },
   purchases: { sheet: 'Purchased for guests', lazy: true, cols: [['id', 'ID'], ['at', 'Date', 't'], ['stay', 'Stay ID'], ['room', 'Room', 'n'], ['guest', 'Guest'], ['what', 'What we bought'], ['amount', 'Shop price (₹, no GST)', 'n'],
-    ['photo', 'Shop bill photo (file ID)', 's'], ['by', 'Added by'], ['method', 'Guest paid by'], ['ref', 'Reference no.', 's'], ['paidAt', 'Guest paid at', 't'], ['paidTo', 'Taken by'], ['removed', 'Removed']] },
+    ['photo', 'Shop bill photo (file ID)', 's'], ['by', 'Added by'], ['method', 'Guest paid by'], ['ref', 'Reference no.', 's'], ['paidAt', 'Guest paid at', 't'], ['paidTo', 'Taken by'], ['removed', 'Removed'], ['day', 'Coupons for the day'], ['items', 'Coupons', 's'], ['given', 'Coupons given to the guest']] },
   payments: { sheet: 'Payments', cols: [['id', 'ID'], ['at', 'Date', 't'], ['stay', 'Stay ID'], ['room', 'Room', 'n'], ['amount', 'Amount (₹)', 'n'],
     ['method', 'Method'], ['note', 'Note'], ['by', 'Taken by'], ['booking', 'Booking ID'], ['ref', 'Reference no.', 's'], ['voided', 'Voided']] },
   requests: { sheet: 'Approval requests', cols: [['id', 'Request ID'], ['at', 'Date', 't'], ['by', 'Requested by'], ['type', 'Type'], ['summary', 'What'],
@@ -175,7 +175,7 @@ var DESK_SCHEMA = {
     ['laundry', 'At the laundry', 'n'], ['low', 'Warn when clean below', 'n'], ['active', 'Active'], ['group', 'Group'], ['wash', 'Goes to the laundry'], ['reuse', 'Kept for reuse (not washed yet)', 'n']] },
   clothes: { sheet: 'Guest and personal laundry', lazy: true, cols: [['id', 'ID'], ['tag', 'Tag'], ['kind', 'Folder (guest / personal)'], ['room', 'Room', 'n'], ['stay', 'Stay ID'], ['whose', 'Whose clothes'], ['at', 'Listed at', 't'], ['by', 'Listed by'],
     ['status', 'Status'], ['items', 'Clothes', 's'], ['asked', 'Listed before the laundry counted', 's'], ['outAt', 'Taken at', 't'], ['outBy', 'Taken by'], ['returns', 'Returns (system)', 's'], ['back', 'Received back', 's'], ['short', 'Not back yet', 's'],
-    ['prices', 'Prices used (system)', 's'], ['total', 'Laundry charge (₹)', 'n'], ['cleared', 'Differences explained by a manager', 's'], ['billed', 'On the guest bill', 's'], ['paid', 'Paid to the laundry'], ['note', 'Note'], ['edited', 'Changes'], ['gprices', 'Guest prices before GST (system)', 's'], ['key', 'Guest link key', 's'], ['slip', 'Slip / bill sent', 's']] },
+    ['prices', 'Prices used (system)', 's'], ['total', 'Laundry charge (₹)', 'n'], ['cleared', 'Differences explained by a manager', 's'], ['billed', 'On the guest bill', 's'], ['paid', 'Paid to the laundry'], ['note', 'Note'], ['edited', 'Changes'], ['gprices', 'Guest prices before GST (system)', 's'], ['key', 'Guest link key', 's'], ['slip', 'Slip / bill sent', 's'], ['gotAt', 'Given back to the guest at', 't'], ['gotBy', 'Given back by']] },
   laundry: { sheet: 'Laundry', cols: [['id', 'Laundry ID'], ['at', 'Listed at', 't'], ['by', 'Listed by'], ['status', 'Status'], ['items', 'Given to laundry', 's'], ['outBy', 'Given out (approved) by'],
     ['outAt', 'Given out at', 't'], ['returns', 'Returns (system)', 's'], ['back', 'Received back', 's'], ['short', 'Still at laundry / missing', 's'], ['total', 'Bill (₹)', 'n'],
     ['prices', 'Prices used (system)', 's'], ['paid', 'Paid'], ['note', 'Note'], ['edited', 'Changes after approval'], ['drive', 'Drive record (file ID)', 's'], ['dkey', 'Drive record version (system)', 's'], ['asked', 'Listed before the count at hand-over', 's'], ['cleared', 'Differences explained by a manager', 's']] },
@@ -1554,7 +1554,7 @@ function deskCore(db, hooks) {
       pinWarn: pinWarnings(me),
       approvals: canApprove(me) ? reqs.filter(function (r) { return r.status === 'Pending'; }).length : 0,
       backToReady: true, waAuto: waAutoOn(), waConsent: true, waToSend: mgr ? waKitCount() : 0,
-      laundryOpen: laundryPending(me),
+      laundryOpen: laundryPending(me), couponsOpen: isMgr(me) ? couponsOpen() : [],
       laundryNew: (mgr ? db.all('laundry').filter(function (x) { return x.status === 'Waiting for approval' || x.status === 'Return to check'; }).length : 0) + clothTodo(me),
       myRequests: me.role === 'Receptionist' ? reqs.filter(function (r) { return r.status === 'Pending' && r.by === me.name; }).length : 0,
       stocklog: db.all('stocklog').slice(-15).reverse(),
@@ -3234,6 +3234,7 @@ function deskCore(db, hooks) {
   function clothView(x, me) {
     var v = laundryView(x, me), money = isMgr(me) || me.role === 'Laundry';
     v.kind = x.kind; v.tag = x.tag; v.room = x.room || ''; v.whose = x.kind === 'personal' || can(me, 'guest') ? x.whose || '' : ''; v.stay = me.role === 'Laundry' ? '' : x.stay || '';
+    v.gotAt = x.gotAt || ''; v.gotBy = x.gotBy || '';
     if (!money) { delete v.total; delete v.prices; v.paid = ''; }
     v.billed = isMgr(me) ? clothBilled(x) : null;
     if (isMgr(me) && x.kind === 'guest') { var gn = clothNet(x), gg = clothGst(); v.guest = { net: gn.net, ok: gn.ok, gst: gg, total: Math.round(gn.net * (100 + gg) / 100), prices: gn.prices }; v.sent = jget(x.slip, {}); v.comp = !!(x.stay && (find('stays', 'id', x.stay) || {}).comp); v.free = v.comp; }
@@ -3290,13 +3291,13 @@ function deskCore(db, hooks) {
     var p = { items: JSON.stringify(n), note: text(req.note, 200) };
     if (!x || req.room != null || req.whose != null) {
       if (kind === 'guest') {
-        if (req.room) { var r = room(req.room); if (r.status !== 'Occupied' || !r.stay) fail('room_not_occupied'); p.room = Number(r.room); p.stay = r.stay; p.whose = stay(r.stay).guest; }
-        else { p.whose = personName(req.whose, 60); p.room = ''; p.stay = ''; if (!p.whose) fail('cloth_room'); }
+        if (req.room) { var r = room(req.room); if (r.status !== 'Occupied' || !r.stay) fail('room_not_occupied'); p.room = Number(r.room); p.stay = r.stay; p.whose = stay(r.stay).guest; if (!x || x.stay !== p.stay) p.tag = clothCode(p.whose, p.room, p.stay, x); }
+        else { p.whose = personName(req.whose, 60); p.room = ''; p.stay = ''; if (!p.whose) fail('cloth_room'); if (!x || x.stay || x.whose !== p.whose) p.tag = clothCode(p.whose, '', '', x); }
       } else { p.whose = personName(req.whose, 60); if (!p.whose) fail('cloth_whose'); }
     }
     if (!x) {
-      var L = kind === 'guest' ? 'G' : 'P', no = 0; db.all('clothes').forEach(function (z) { if (z.kind === kind) no = Math.max(no, Number(String(z.tag).slice(1)) || 0); });
-      x = db.add('clothes', Object.assign({ id: id('W'), tag: L + (no + 1), kind: kind, room: '', stay: '', whose: '', at: stamp(), by: me.name, status: 'Waiting for approval', asked: '', outAt: '', outBy: '', returns: '[]', back: '{}', short: '{}', prices: '{}', total: 0, cleared: '', billed: '', paid: '', edited: '' }, p));
+      var no = 0; if (kind === 'personal') db.all('clothes').forEach(function (z) { if (z.kind === kind) no = Math.max(no, Number(String(z.tag).slice(1)) || 0); });
+      x = db.add('clothes', Object.assign({ id: id('W'), tag: 'P' + (no + 1), kind: kind, room: '', stay: '', whose: '', at: stamp(), by: me.name, status: 'Waiting for approval', asked: '', outAt: '', outBy: '', returns: '[]', back: '{}', short: '{}', prices: '{}', total: 0, cleared: '', billed: '', paid: '', edited: '' }, p));
     } else db.set('clothes', x, p);
     clothStore(x);
     if (req.take) return api.clothTake({ token: req.token, id: x.id, items: n });
@@ -3332,7 +3333,7 @@ function deskCore(db, hooks) {
     if (req.what === 'return') {
       if (!last) fail('laundry_no_return'); if (x.paid) fail('laundry_paid');
       if (!boss && (last.okAt || last.by !== me.name)) fail('not_allowed');
-      rets.pop(); clothStore(x, { returns: JSON.stringify(rets) }); return { item: clothView(x, me) };
+      rets.pop(); clothStore(x, { returns: JSON.stringify(rets), gotAt: '', gotBy: '' }); return { item: clothView(x, me) };
     }
     if (!boss && (x.outAt || (x.by !== me.name && !isMgr(me)))) fail('not_allowed'); // the whole list
     if (x.kind === 'personal' && !boss) fail('not_allowed');
@@ -3367,12 +3368,20 @@ function deskCore(db, hooks) {
     return { item: clothView(x, me) };
   };
   /* The guest's two papers: the slip (what we collected, no prices) and the laundry bill (guest prices). Opened by a secret link, no login. */
+  /* laundry code of a guest (owner, 28 Dec 2026): last name + room number, GUPTA06; a second list of the same stay is GUPTA06-2 */
+  function clothCode(guest, rm, sid, self) {
+    var w = String(guest || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z\s]/g, ' ').trim().split(/\s+/).filter(function (z) { return z.length > 1 && !/^(MR|MRS|MS|MISS|DR|SHRI|SRI|SMT|JI)$/.test(z); });
+    var base = (w.length ? w[w.length - 1].slice(0, 12) : 'GUEST') + (rm ? ('0' + Number(rm)).slice(-2) : ''), n = 0, tags = {};
+    db.all('clothes').forEach(function (z) { if (z !== self && z.kind === 'guest' && z.status !== 'Cancelled' && (sid ? z.stay === sid : !laundryClear(z))) tags[z.tag] = 1; });
+    var t = base; while (tags[t]) { n++; t = base + '-' + (n + 1); }
+    return t;
+  }
   function clothKey(x) { if (!x.key) { var k = ''; while (k.length < 24) k += Math.random().toString(36).slice(2); db.set('clothes', x, { key: k.slice(0, 24).toUpperCase() }); } return x.key; }
-  var CLOTH_URL = DESK_BILL_URL.replace('/bill/?id=', '/laundry/?s=');
+  var CLOTH_URL = DESK_BILL_URL.replace('/bill/?id=', '/laundry/?s='), TRACK_URL = DESK_BILL_URL.replace('/bill/?id=', '/services.html?l=');
   function clothLinks(sid) { return db.all('clothes').filter(function (x) { return x.stay === sid && x.kind === 'guest' && x.status !== 'Cancelled' && clothBilled(x); }).map(function (x) { return { tag: x.tag, url: CLOTH_URL + clothKey(x) + '&b=1' }; }); }
   function clothDoc(x, bill) {
     var s = x.stay ? find('stays', 'id', x.stay) : null, b = clothBilled(x), c = b && find('charges', 'id', b.charge), it = jget(x.items, {}), back = jget(x.back, {}), rets = jget(x.returns, []), last = rets.filter(function (r) { return r.okAt; }).pop();
-    var d = { tag: x.tag, guest: { name: x.whose, title: s ? s.title || '' : '' }, room: x.room || '', at: x.outAt || x.at, taken: !!x.outAt, backAt: last ? last.okAt : '', all: laundryClear(x), id: x.key };
+    var d = { tag: x.tag, guest: { name: x.whose, title: s ? s.title || '' : '' }, room: x.room || '', at: x.outAt || x.at, taken: !!x.outAt, backAt: last ? last.okAt : '', all: laundryClear(x), id: x.key, track: x.key ? TRACK_URL + x.key : '' };
     d.lines = Object.keys(it).map(function (k) { var dry = k.slice(-DESK_DRY.length) === DESK_DRY; return { item: dry ? k.slice(0, -DESK_DRY.length) : k, dry: dry, qty: Number(it[k]), back: Number(back[k] || 0) }; });
     d.canBill = !!(c && Number(c.net) > 0);
     if (bill) {
@@ -3388,22 +3397,78 @@ function deskCore(db, hooks) {
     var x = db.all('clothes').filter(function (z) { return z.key === key && z.kind === 'guest' && z.status !== 'Cancelled'; })[0] || fail('no_bill');
     return { slip: clothDoc(x, !!req.bill) };
   };
+  /* Public tracking on the website (Services by Nikadi): the secret link, or laundry code + last 4 digits of the phone given at reception.
+     Steps: 1 at reception, 2 at the laundry service, 3 back at reception, 4 received by the guest (0, collected, is always done). */
+  function clothTrack(x) {
+    var d = clothDoc(x), back = linenSum(jget(x.back, {})), n = d.lines.reduce(function (a, l) { return a + l.qty; }, 0), home = x.status === 'Returned' || x.status === 'Return to check', key = clothKey(x);
+    return { tag: x.tag, room: d.room, name: d.guest.name, lines: d.lines.map(function (l) { return { item: l.item, dry: l.dry, qty: l.qty }; }), pieces: n, step: x.gotAt ? 4 : home ? 3 : x.outAt ? 2 : 1, counting: x.status === 'Return to check',
+      part: x.status === 'Part returned' ? back : 0, at: x.at, outAt: x.outAt || '', backAt: x.status === 'Returned' ? d.backAt : '', gotAt: x.gotAt || '', key: key, bill: d.canBill && home };
+  }
+  api.laundryTrack = function (req) {
+    var live = db.all('clothes').filter(function (z) { return z.kind === 'guest' && z.status !== 'Cancelled'; }), key = String(req.key || '');
+    if (key) { if (!/^[A-Z0-9]{24}$/.test(key)) fail('not_found'); var k = live.filter(function (z) { return z.key === key; })[0] || fail('not_found'); return { list: [clothTrack(k)] }; }
+    function norm(t) { return String(t || '').toUpperCase().split('-')[0].replace(/[^A-Z0-9]/g, '').replace(/^([A-Z]+)0+(?=\d)/, '$1'); }
+    var code = norm(req.code).slice(0, 20), pin = String(req.pin || '').replace(/\D/g, ''); if (!code || pin.length !== 4) fail('not_found');
+    var f1 = 'trk_' + code, n1 = Number(db.kvGet(f1) || 0), n2 = Number(db.kvGet('trk_all') || 0); if (n1 >= 6 || n2 >= 80) fail('too_many_attempts'); // 4 digits must not be guessable
+    var from = addDays(today(), -45), hit = live.filter(function (z) { var s = z.stay && find('stays', 'id', z.stay); return norm(z.tag) === code && String(z.at).slice(0, 10) >= from && s && String(s.phone || '').replace(/\D/g, '').slice(-4) === pin; });
+    if (!hit.length) { db.kvSet(f1, String(n1 + 1), 900); db.kvSet('trk_all', String(n2 + 1), 900); fail('not_found'); }
+    return { list: hit.slice(-5).reverse().map(clothTrack) };
+  };
+  api.clothGiven = function (req) { // the last step: the guest has the clothes
+    var me = auth(req), x = clothRow(me, req.id); if (x.kind !== 'guest' || !clothHome(me, x.kind)) fail('not_allowed');
+    if (!req.undo && x.status !== 'Returned') fail('laundry_no_return');
+    db.set('clothes', x, req.undo ? { gotAt: '', gotBy: '' } : { gotAt: stamp(), gotBy: me.name });
+    return { item: clothView(x, me) };
+  };
   api.clothSend = function (req) { // the link and the phone for the ready WhatsApp message; remembers when it went out
     var me = auth(req); if (!isMgr(me)) fail('not_allowed');
     var x = clothRow(me, req.id), bill = req.what === 'bill'; if (x.kind !== 'guest') fail('not_found');
     var key = clothKey(x), d = clothDoc(x, bill), s = x.stay ? find('stays', 'id', x.stay) : null;
     if (req.mark) { var m = jget(x.slip, {}); m[bill ? 'bill' : 'slip'] = stamp(); db.set('clothes', x, { slip: JSON.stringify(m) }); }
-    return { url: CLOTH_URL + key + (bill ? '&b=1' : ''), phone: s && can(me, 'guestphone') ? s.phone || '' : '', first: s ? salute(s.guest) : x.whose, doc: d };
+    return { url: CLOTH_URL + key + (bill ? '&b=1' : ''), track: TRACK_URL + key, pass: s && String(s.phone || '').replace(/\D/g, '').length >= 4, phone: s && can(me, 'guestphone') ? s.phone || '' : '', first: s ? salute(s.guest) : x.whose, doc: d };
   };
   /* ================= Bought for the guest (owner, 28 Dec 2026) =================
      We buy something at the guest's request and the guest pays back the shop price. Not our sale: no GST, never in the invoice total, the sales or the expenses. */
   function boughtOf(sid) { return db.all('purchases').filter(function (p) { return p.stay === sid && !p.removed; }); }
   function boughtLine(p) { return { date: String(p.at).slice(0, 10), what: p.what, amount: Number(p.amount || 0), method: p.paidAt ? p.method : '', photo: !!p.photo }; }
-  function boughtView(p) { return { id: p.id, at: p.at, what: p.what, amount: Number(p.amount || 0), photo: !!p.photo, by: p.by, method: p.method || '', ref: p.ref || '', paidAt: p.paidAt || '', paidTo: p.paidTo || '' }; }
+  function boughtView(p) { return { id: p.id, at: p.at, what: p.what, amount: Number(p.amount || 0), photo: !!p.photo, by: p.by, method: p.method || '', ref: p.ref || '', paidAt: p.paidAt || '', paidTo: p.paidTo || '', day: p.day || '', given: p.given || '' }; }
   function boughtPayFields(req, me) {
     if (METHODS.indexOf(req.method) < 0) fail('method_required');
     var ref = text(req.ref, 40); if ((req.method === 'UPI' || req.method === 'Bank transfer') && !ref) fail('ref_required');
     return { method: req.method, ref: ref, paidAt: stamp(), paidTo: me.name };
+  }
+  /* Prasadam coupons of the ISKCON kitchens (owner, 28 Dec 2026): bhavans only, no shops. Bought for the guest like any purchase, always paid in full first.
+     Prices from ISKCON's own site (srimayapurdhama.com), Dec 2026; 0 = not known, reception tells it. Managers change price and time in the app; the website shows the same list. */
+  var COUPONS = [['gada', 'Gada Bhavan', [['lunch', 'Lunch', '1:00 to 2:00 PM', 80], ['dinner', 'Dinner', '8:30 to 9:30 PM', 50]]], ['gita', 'Gita Bhavan', [['lunch', 'Lunch', '1:00 to 1:30 PM', 70], ['dinner', 'Dinner', '8:30 to 9:00 PM', 45]]],
+    ['sulabh', 'Sulabh', [['lunch', 'Lunch', '12:00 to 4:00 PM', 50]]], ['ishodyan', 'Ishodyan Bhavan', [['lunch', 'Lunch', '1:00 to 2:00 PM', 150], ['dinner', 'Dinner', '8:30 to 9:00 PM', 100]]],
+    ['prabhupada', 'Prabhupada Kitchen', [['lunch', 'Lunch', '12:45 to 1:30 PM', 0], ['special', 'Special lunch', '12:45 to 1:30 PM', 0], ['dinner', 'Dinner', '7:45 to 8:30 PM', 0]]]];
+  function couponList() {
+    var c = jget(cfgGet('coupons'), {});
+    return COUPONS.map(function (k) { return { id: k[0], name: k[1], rows: k[2].map(function (r) { var o = c[k[0] + '.' + r[0]] || {}; return { key: k[0] + '.' + r[0], name: r[1], time: o.time || r[2], price: o.price != null ? Number(o.price) : r[3] }; }) }; });
+  }
+  api.coupons = function () { return { list: couponList() }; }; // public: the services page of the website
+  api.couponPrices = function (req) {
+    var me = auth(req); needApprover(me); var c = {}, o = req.rows && typeof req.rows === 'object' ? req.rows : {};
+    couponList().forEach(function (k) { k.rows.forEach(function (r) { var n = o[r.key] || r, p = Math.round(Number(n.price) || 0); if (p < 0 || p > 5000) fail('invalid_amount'); c[r.key] = { price: p, time: text(n.time, 40) || r.time }; }); });
+    cfgSet('coupons', JSON.stringify(c)); return { list: couponList() };
+  };
+  api.couponSave = function (req) {
+    var me = auth(req); if (!isMgr(me)) fail('not_allowed');
+    var s = stay(req.stay); if (s.status !== 'In house') needApprover(me);
+    var day = String(req.day || ''), it = req.items && typeof req.items === 'object' ? req.items : {}, own = req.prices && typeof req.prices === 'object' ? req.prices : {}, L = [], sum = 0, keep = {};
+    if (!/^\d{4}-\d\d-\d\d$/.test(day) || day < today() || day > addDays(today(), 60)) fail('coupon_day');
+    couponList().forEach(function (k) { k.rows.forEach(function (r) { var n = Math.round(Number(it[r.key]) || 0); if (n <= 0) return; if (n > 60) fail('invalid_amount'); var p = r.price || Math.round(Number(own[r.key]) || 0); if (!(p > 0) || p > 5000) fail('coupon_price'); sum += n * p; keep[r.key] = { n: n, p: p }; L.push(n + ' × ' + k.name + ' ' + r.name.toLowerCase()); }); });
+    if (!L.length) fail('coupon_none');
+    var p = Object.assign({ id: id('U'), at: stamp(), stay: s.id, room: s.room, guest: s.guest, what: text('Prasadam coupons for ' + Number(day.slice(8)) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(day.slice(5, 7)) - 1] + ': ' + L.join(', '), 400), amount: sum, photo: '', by: me.name, removed: '', day: day, items: JSON.stringify(keep), given: '' }, boughtPayFields(req, me)); // paid in full, always
+    db.add('purchases', p); archiveMark(s.id); afterChange(s, me, s.roomTotal);
+    return { stay: stayView(s, me) };
+  };
+  api.couponGiven = function (req) {
+    var me = auth(req); if (!isMgr(me)) fail('not_allowed'); var p = find('purchases', 'id', req.id); if (!p || p.removed || !p.day) fail('not_found');
+    db.set('purchases', p, { given: req.undo ? '' : stamp() + ' · ' + me.name }); return {};
+  };
+  function couponsOpen() { // paid, not in the guest's hand yet
+    var t = today(); return db.all('purchases').filter(function (p) { return p.day && !p.given && !p.removed && p.day >= t; }).map(function (p) { return { id: p.id, room: p.room, guest: p.guest, day: p.day, what: String(p.what).split(': ').slice(1).join(': '), stay: p.stay }; }).sort(function (a, b) { return a.day < b.day ? -1 : a.day > b.day ? 1 : a.room - b.room; });
   }
   api.boughtSave = function (req) {
     var me = auth(req); if (!isMgr(me)) fail('not_allowed');
@@ -5194,9 +5259,9 @@ function deskCore(db, hooks) {
   /* guest laundry: the slip (count, no prices) and the laundry bill (guest price + GST; already in the room bill) */
   function laundryHTML(d, opt) {
     opt = opt || {}; var B = d.bill, n = d.lines.reduce(function (a, l) { return a + l.qty; }, 0), rates = B && d.lines.every(function (l) { return l.rate != null; });
-    var logo = esc(opt.logo || HOTEL.logo), qr = d.url && root.NikadiQR ? root.NikadiQR.svg(d.url, { cls: 'qr-svg' }) : '', T = B ? 'LAUNDRY BILL' : 'LAUNDRY SLIP';
+    var logo = esc(opt.logo || HOTEL.logo), qu = d.bill ? d.url : d.track || d.url, qr = qu && root.NikadiQR ? root.NikadiQR.svg(qu, { cls: 'qr-svg' }) : '', T = B ? 'LAUNDRY BILL' : 'LAUNDRY SLIP';
     var X = '.sheet{max-width:640px;' + (opt.pdf ? '' : 'margin-left:auto;margin-right:auto;') + 'padding:28px 30px 24px}.wm{top:230px}.lh{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;border-bottom:2px solid #1d2326;padding-bottom:16px}.lh .logo{width:128px}.lh h1{margin:0;font-size:21px;letter-spacing:.04em;font-weight:800;text-align:right}.lh .sub{text-align:right;color:#3d474b;font-size:12.5px;margin-top:3px}' +
-      '.code{display:grid;grid-template-columns:auto 1fr auto;gap:18px;align-items:center;margin:18px 0;padding:14px 18px;background:#eef6f8;border-left:5px solid #156b82}.code .g{font-size:40px;font-weight:800;color:#156b82;line-height:1}.code .g small{display:block;font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;margin-bottom:6px;white-space:nowrap}.code .i{font-size:13.5px;line-height:1.6;min-width:0}.code .i b{font-size:15px}.code .qr-svg{width:84px;height:84px}' +
+      '.code{display:grid;grid-template-columns:auto 1fr auto;gap:18px;align-items:center;margin:18px 0;padding:14px 18px;background:#eef6f8;border-left:5px solid #156b82}.code .g{font-size:40px;font-weight:800;color:#156b82;line-height:1}.code .g.lg{font-size:' + (String(d.tag).length > 9 ? 18 : 23) + 'px!important}.code .g small{display:block;font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;margin-bottom:6px;white-space:nowrap}.code .i{font-size:13.5px;line-height:1.6;min-width:0}.code .i b{font-size:15px}.code .qr-svg{width:84px;height:84px}' +
       '.lt{border:1px solid #1d2326}.lt th{background:#1d2326;color:#fff;font-size:11px;letter-spacing:.04em;text-transform:uppercase;padding:9px 12px;text-align:left}.lt th.c{text-align:center}.lt th.r{text-align:right}.lt td{padding:10px 12px;border-bottom:1px solid #dde3e5;font-size:14px}.lt tfoot td{background:#f2f5f6;border-bottom:0}.lt tfoot tr:first-child td{border-top:1px solid #1d2326}.lt tfoot .t td{font-weight:800;font-size:16px;border-top:1px solid #1d2326}' +
       '.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:11.5px;font-weight:700;background:#e8f1f4;color:#156b82;white-space:nowrap}.pill.dry{background:#fbf1de;color:#9a6a1a}.steps{display:grid;grid-template-columns:repeat(3,1fr);margin:18px 0 4px;gap:10px}.steps div{border-top:3px solid #cfd6d9;padding-top:7px;font-size:11.5px;color:#66737a}.steps .on{border-color:#1e6b46;color:#1e6b46;font-weight:700}.steps small{display:block;font-weight:400}.n{margin-top:14px;font-size:12px;color:#52606a;line-height:1.55}.foot{margin-top:18px}.lt th,.lt tfoot td,.code,.pill{-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
       (opt.pdf ? 'body{font-size:12px}' : '@media(max-width:560px){.sheet{padding:20px 14px}.code{gap:12px;padding:12px}.code .g{font-size:32px}.code .qr-svg{width:66px;height:66px}.lt td,.lt th{padding-left:8px;padding-right:8px}}');
@@ -5204,7 +5269,7 @@ function deskCore(db, hooks) {
     var span = rates ? 4 : 3, row = function (l, v, c) { return '<tr' + (c ? ' class="' + c + '"' : '') + '><td colspan="' + span + '" class="r">' + l + '</td><td class="r">' + v + '</td></tr>'; };
     return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>' + (B ? 'Laundry bill ' : 'Laundry slip ') + esc(d.tag) + ' · ' + HOTEL.name + '</title><style>' + CSS + (opt.pdf ? PRINT : '') + X + '</style></head><body' + (opt.pdf ? ' class="pdf"' : '') + '>' + bar +
       '<div class="sheet"><img class="wm" src="' + logo + '" alt="" aria-hidden="true"><div class="lh"><img class="logo" src="' + logo + '" alt="' + HOTEL.name + '"><div><h1>' + T + '</h1><div class="sub">' + (B ? (B.no ? 'With tax invoice ' + esc(B.no) : 'Goes with your room bill') : 'Clothes collected · ' + dayTime(d.at)) + '</div></div></div>' +
-      '<div class="code"><div class="g"><small>Laundry code</small>' + esc(d.tag) + '</div><div class="i"><b>' + esc(fullName(d.guest || {})) + '</b><br>' + (d.room ? 'Room ' + esc(d.room) + ' · ' : '') + n + (n === 1 ? ' piece' : ' pieces') + (B ? '<br>' + (d.all && d.backAt ? 'Returned ' + dayTime(d.backAt) : 'Collected ' + dayTime(d.at)) : '') + '</div>' + (qr || '<span></span>') + '</div>' +
+      '<div class="code"><div class="g' + (String(d.tag).length > 4 ? ' lg' : '') + '"><small>Laundry code</small>' + esc(d.tag) + '</div><div class="i"><b>' + esc(fullName(d.guest || {})) + '</b><br>' + (d.room ? 'Room ' + esc(d.room) + ' · ' : '') + n + (n === 1 ? ' piece' : ' pieces') + (B ? '<br>' + (d.all && d.backAt ? 'Returned ' + dayTime(d.backAt) : 'Collected ' + dayTime(d.at)) : '') + '</div>' + (qr || '<span></span>') + '</div>' +
       '<div class="tbl-wrap"><table class="lt"><thead><tr><th>Clothes</th><th>Service</th><th class="c">Pieces</th>' + (B ? (rates ? '<th class="r">Rate (₹)</th>' : '') + '<th class="r">' + (rates ? 'Amount (₹)' : '') + '</th>' : '<th class="r">Returned</th>') + '</tr></thead><tbody>' +
       d.lines.map(function (l) { return '<tr><td><b>' + esc(l.item) + '</b></td><td><span class="pill' + (l.dry ? ' dry' : '') + '">' + (l.dry ? 'Dry wash' : 'Wash') + '</span></td><td class="c">' + l.qty + '</td>' + (B ? (rates ? '<td class="r">' + num(l.rate) + '</td><td class="r">' + num(l.rate * l.qty) + '</td>' : '<td></td>') : '<td class="r">' + (l.back ? l.back : '—') + '</td>') + '</tr>'; }).join('') + '</tbody><tfoot>' +
       (B ? row(n + ' pieces · before GST', num(B.net)) + (B.gst ? row('CGST ' + B.gst / 2 + '% + SGST ' + B.gst / 2 + '%', num(B.tax)) : '') + (B.round ? row('Round off', num(B.round)) : '') + row('Total', '₹' + num(B.total), 't') : '<tr class="t"><td colspan="2">Total</td><td class="c">' + n + '</td><td class="r">' + (d.lines.reduce(function (a, l) { return a + l.back; }, 0) || '—') + '</td></tr>') + '</tfoot></table></div>' +

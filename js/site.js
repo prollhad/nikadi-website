@@ -866,7 +866,7 @@ try{
 
 /* ---- Membership pop-up: once, after the visitor starts scrolling ---- */
 (function(){
-  var pop=document.getElementById('joinpop');if(!pop)return;
+  var pop=document.getElementById('joinpop');if(!pop||document.getElementById('trkF'))return; // not on the services page: a guest is tracking laundry there
   var KEY='nk_joinpop_until';
   function get(k){try{return localStorage.getItem(k);}catch(e){return null;}}
   function set(k,v){try{localStorage.setItem(k,v);}catch(e){}}
@@ -1991,3 +1991,50 @@ try{
 })();
 
 }catch(e){console.error("[nikadi part 31]",e);}
+/* part 32 */
+try{
+/*SVCJS*//* Services by Nikadi: laundry tracking (link from WhatsApp, or code + last 4 digits) and prasadam coupons */
+(function(){
+  var F=document.getElementById('trkF');if(!F)return;
+  var API="https://ebwdrqdsexjterbxyeoa.supabase.co/functions/v1/api",$=function(i){return document.getElementById(i);},IC={"bag": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 8h12l1.5 12h-15zM9 8a3 3 0 0 1 6 0\"/></svg>", "desk": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 18h16M6 18a6 6 0 0 1 12 0M12 12V9M10 9h4\"/></svg>", "wash": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"4\" y=\"3\" width=\"16\" height=\"18\" rx=\"2\"/><circle cx=\"12\" cy=\"13.5\" r=\"4.5\"/><path d=\"M7 6.2h2\"/></svg>", "fold": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 17h16M4 13h16M6 9h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zM8 9l4-5 4 5\"/></svg>", "ok": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12.5l4.5 4.5L19 7.5\"/></svg>"},box=$('myl'),keys=[],timer=0;
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return'&#'+c.charCodeAt(0)+';';});}
+  function call(d){return fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action:'deskLaundryTrack'},d))}).then(function(r){return r.json();});}
+  function when(s){if(!s)return'';var p=s.split(' '),t=p[1]||'',h=+t.slice(0,2),n=new Date(Date.now()+198e5).toISOString().slice(0,10),q=p[0].split('-');return'<span>'+(p[0]===n?'Today':+q[2]+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][q[1]-1])+'</span>'+(t?', '+(h%12||12)+t.slice(2,5)+(h<12?' AM':' PM'):'');}
+  function card(x){
+    var S=[['bag','Collected from your room',when(x.at)],['desk','At reception',when(x.at)],['wash','At the laundry service',x.part?'<span>Some pieces are back</span> · '+x.part+' / '+x.pieces:x.outAt?when(x.outAt):''],['fold','Back at reception',x.counting?'<span>Our team is counting them</span>':x.backAt?when(x.backAt):''],['ok','Received by you',x.gotAt?when(x.gotAt):x.step===3&&!x.counting?'<span>Collect them from reception</span>':'']];
+    var H=['','Your clothes are at reception','Your clothes are at the laundry',x.counting?'Your clothes are being counted':'Your clothes are back','Your clothes are with you'][x.step],lg=x.tag.length>4?' wd':'';
+    return'<div class="my"><div class="tagline'+lg+'"><div class="ltag'+lg+'" data-noi18n><b>'+esc(x.tag)+'</b>'+(x.room?'<small>Room '+esc(x.room)+'</small>':'')+'</div><div><h1>'+H+'</h1><p class="sub" data-noi18n>'+esc(x.name)+'</p></div></div><div class="trk"><ol class="cord">'+S.map(function(s,i){var c=i<x.step||x.step===4?'on':i===x.step?'now':'';return'<li class="'+c+'"'+(c==='now'?' aria-current="step"':'')+'><span class="peg">'+(c==='on'?IC.ok:IC[s[0]])+'</span><b>'+s[1]+'</b><small>'+s[2]+'</small></li>';}).join('')+'</ol></div>'+
+      '<div class="trk" style="gap:8px"><h3><span data-noi18n>'+x.pieces+'</span> <span>'+(x.pieces===1?'piece':'pieces')+'</span></h3><ul class="lst">'+x.lines.map(function(l){return'<li><span><span>'+esc(l.item)+'</span> <em>· <span>'+(l.dry?'dry wash':'wash')+'</span></em></span><b>'+l.qty+'</b></li>';}).join('')+'</ul><div class="acts"><a class="btn btn-line" href="/laundry/?s='+x.key+'">Laundry receipt</a>'+(x.bill?'<a class="btn btn-line" href="/laundry/?s='+x.key+'&b=1">Laundry bill</a>':'')+'</div></div></div>';
+  }
+  function show(list){
+    keys=list.map(function(x){return x.key;});
+    box.innerHTML=list.map(card).join('')+'<div class="my"><p class="fine" style="margin:0">Is the count different? Message reception today and we will check it.</p><a class="btn btn-line" style="justify-self:start" href="/services.html">All services</a></div>';
+    $('mylaundry').hidden=false;$('services').hidden=true;$('laundry').hidden=true;
+    clearTimeout(timer);if(list.some(function(x){return x.step<4;}))timer=setTimeout(again,60000);
+  }
+  function again(){if(document.hidden){timer=setTimeout(again,20000);return;}Promise.all(keys.map(function(k){return call({key:k});})).then(function(r){if(r.every(function(j){return j&&j.ok;}))show(r.map(function(j){return j.list[0];}));else timer=setTimeout(again,60000);},function(){timer=setTimeout(again,60000);});}
+  function bad(j){var e=$('trkE');e.textContent=!j?'Please check your internet connection and try again.':j.error==='too_many_attempts'?'Too many tries. Please wait 15 minutes, or open the link we sent on WhatsApp.':'We could not find this. Please check the code and the last 4 digits of the phone number you gave at reception.';e.hidden=false;}
+  F.addEventListener('submit',function(e){e.preventDefault();var b=F.querySelector('button'),t=b.textContent;$('trkE').hidden=true;b.disabled=true;
+    call({code:$('trkC').value,pin:$('trkP').value}).then(function(j){b.disabled=false;if(j&&j.ok&&j.list.length){show(j.list);window.scrollTo(0,0);}else bad(j||{});},function(){b.disabled=false;bad();});});
+  $('trkC').addEventListener('input',function(){var v=this.value.toUpperCase().replace(/[^A-Z0-9-]/g,'');if(v!==this.value)this.value=v;});
+  var k=(new URLSearchParams(location.search).get('l')||'').toUpperCase();
+  if(/^[A-Z0-9]{24}$/.test(k)){var m=document.createElement('meta');m.name='robots';m.content='noindex';document.head.appendChild(m);$('services').hidden=true;$('laundry').hidden=true;$('mylaundry').hidden=false;box.innerHTML='<div class="my"><h1>Finding your clothes…</h1></div>';
+    call({key:k}).then(function(j){if(j&&j.ok)show(j.list);else back(j||{});},function(){back();});}
+  function back(j){$('mylaundry').hidden=true;$('services').hidden=false;$('laundry').hidden=false;bad(j);$('laundry').scrollIntoView();}
+  (function(){var c=document.createElement('script');c.src='/js/cloth.js?v=47525d7f';c.async=true;document.head.appendChild(c);})();
+  /* coupons: prices and timings come from the staff app; lunch for today closes at 10 AM */
+  var ns=[].slice.call(document.querySelectorAll('#prasadam [data-k]')),D=$('cpD');
+  function ist(){return new Date(Date.now()+198e5).toISOString();}
+  function late(){return+ist().slice(11,13)>=10;}
+  (function(){var t=ist().slice(0,10);D.min=t;D.value=late()?new Date(Date.now()+198e5+864e5).toISOString().slice(0,10):t;})();
+  ns.forEach(function(n){var w=n.parentNode,bs=w.querySelectorAll('button');function add(d){n.textContent=Math.max(0,Math.min(30,+n.textContent+d));sum();}bs[0].onclick=function(){add(-1);};bs[1].onclick=function(){add(1);};});
+  function sum(){var shut=D.value===ist().slice(0,10)&&late(),c=0,a=0,ask=false,L=[];$('cpW').hidden=!shut;
+    ns.forEach(function(n){var lunch=!/dinner/.test(n.dataset.k),off=shut&&lunch,row=n.parentNode.parentNode;row.classList.toggle('off',off);if(off)n.textContent='0';var q=+n.textContent,p=+n.dataset.p;n.parentNode.classList.toggle('has',q>0);if(!q)return;c+=q;a+=q*p;if(!p)ask=true;L.push(q+' × '+n.dataset.n);});
+    $('cpN').innerHTML=c?'<span data-noi18n style="color:inherit">'+c+'</span> <span style="color:inherit">'+(c===1?'coupon':'coupons')+'</span>'+(a?'<span data-noi18n style="color:inherit"> · ₹'+a.toLocaleString('en-IN')+(ask?' +':'')+'</span>':''):'Choose your coupons';$('cpL').textContent=L.join(', ');
+    var d=D.value.split('-'),day=d.length===3?+d[2]+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d[1]-1]+' '+d[0]:'';
+    $('cpB').href='https://wa.me/917501101137?text='+encodeURIComponent('Hare Krishna! I would like prasadam coupons for '+day+':\n'+L.map(function(x){return'• '+x;}).join('\n')+(a?'\nTotal: ₹'+a.toLocaleString('en-IN')+(ask?' + the price you tell me':''):'')+'\n\nPlease tell me if they are available. I will then pay in full.\nMy name and room number: ');}
+  D.onchange=sum;sum();
+  fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'deskCoupons'})}).then(function(r){return r.json();}).then(function(j){if(!j||!j.ok)return;j.list.forEach(function(k){k.rows.forEach(function(r){var n=ns.filter(function(z){return z.dataset.k===r.key;})[0];if(!n)return;var row=n.parentNode.parentNode,pr=row.querySelector('[data-pr]');n.dataset.p=r.price;pr.textContent=r.price?'₹'+r.price:'Price from reception';pr.classList.toggle('no',!r.price);row.querySelector('[data-t]').textContent=r.time;});});sum();}).catch(function(){});
+})();
+
+}catch(e){console.error("[nikadi part 32]",e);}

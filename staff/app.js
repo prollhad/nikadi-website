@@ -14,7 +14,7 @@
     busy_retry: 'The Sheet was just changed. Please try again.',
     hk_checklist: 'Tick every line of the checklist first.',
     changelog_unavailable: 'The change log starts when the app moves to the new fast server.',
-    comp_host: 'Pick whose guest this is.', bought_what: 'Write what you purchased.', cloth_empty: 'Add at least one piece.', cloth_room: 'Tap the room, or write the guest\'s name.', cloth_whose: 'Write whose clothes these are.', cloth_no_room: 'This list has no room, so it cannot go on a bill.', cloth_billed: 'This is already on the guest\'s bill.', nothing_to_explain: 'There is no difference left to explain.', laundry_where: 'Choose what happened to the missing pieces.', hold_name: 'Write who the room is held for.', hold_details: 'This room is on hold. Fill in the guest\'s details first.',
+    comp_host: 'Pick whose guest this is.', bought_what: 'Write what you purchased.', coupon_day: 'Pick today or a later day.', coupon_price: 'Write the price of this coupon.', coupon_none: 'Add at least one coupon.', cloth_empty: 'Add at least one piece.', cloth_room: 'Tap the room, or write the guest\'s name.', cloth_whose: 'Write whose clothes these are.', cloth_no_room: 'This list has no room, so it cannot go on a bill.', cloth_billed: 'This is already on the guest\'s bill.', nothing_to_explain: 'There is no difference left to explain.', laundry_where: 'Choose what happened to the missing pieces.', hold_name: 'Write who the room is held for.', hold_details: 'This room is on hold. Fill in the guest\'s details first.',
     no_charge: 'This was already taken back or removed.', comp_no_money: 'This is a free stay. No money is taken.', wa_no_consent: 'The guest has not agreed to WhatsApp messages. Ask them first.', wa_paused: 'Automatic WhatsApp is off. Use “WhatsApp to send” (owner / manager) to send it by hand.', wa_opted_out: 'This guest replied STOP, so we cannot send WhatsApp messages to them.', linen_not_empty: 'This item still has pieces counted (in store, rooms or laundry). Set its counts to 0 first, or untick “In use” to hide it.', laundry_paid: 'This list is already paid, so it cannot be deleted. Change the counts instead.', laundry_empty: 'Write how many of at least one item.', laundry_approved: 'This was already approved. A manager can change it.', laundry_return_open: 'There is already a return waiting to be checked.', laundry_not_out: 'This list has not been given to the laundry yet.', laundry_no_return: 'Nothing to check.', nothing_to_pay: 'Nothing to pay.', comp_has_advance: 'Money was already received for this booking. Refund it first, then make it a free stay.',
     bill_no_required: 'Write the invoice number.',
     old_record: 'This record is more than a few months old and is kept in the archive Sheet. It can be viewed but not changed.',
@@ -974,6 +974,39 @@
       submit(this, $('#err', body), 'deskBoughtSave', { stay: s.id, what: $('#bg-w', body).value, amount: $('#bg-a', body).value.replace(/\D/g, ''), pay: now ? 'now' : 'later', method: now ? segVal(body, 'method') : '', ref: now ? $('#bg-r', body).value : '', photo: photo ? photo.data : '' }, function (r) { vibrate(); toast(now ? 'Saved and received' : 'Saved: collect it at check-out'); closeSheet(); drawStay(parentBody, r.stay); refresh(); });
     };
   }
+  /* Prasadam coupons for a room: day, how many, paid in full. Same list and prices as the website */
+  function openCoupons(s, parentBody) {
+    var body = openSheet('Prasadam Coupons · Room ' + s.room); body.innerHTML = '<div class="loading">Loading…</div>';
+    api('deskCoupons', {}).then(function (r) {
+      var L = r.list, late = Number(new Date(Date.now() + 198e5).toISOString().slice(11, 13)) >= 10, day = late ? addDays(S.st.today, 1) : S.st.today;
+      body.innerHTML = field('For which day', '<input class="input" type="date" id="cp-d" min="' + S.st.today + '" value="' + day + '">', true) + '<p class="small warn-t" id="cp-w" hidden>It is after 10 AM: check that the counter still has lunch coupons for today before taking the money.</p>' +
+        L.map(function (k) { return '<div class="cpk"><h3>' + esc(k.name) + '</h3>' + k.rows.map(function (x) {
+          return '<div class="cpr"><span><b>' + esc(x.name) + '</b><small>' + esc(x.time) + '</small></span>' + (x.price ? '<span class="cpp">' + inr(x.price) + '</span>' : '<input class="input cpi" data-own="' + esc(x.key) + '" inputmode="numeric" placeholder="₹ each" aria-label="Price of ' + esc(k.name + ' ' + x.name) + '">') +
+            '<span class="lc-q"><button type="button" data-d="-1" aria-label="Less">−</button><input class="input" data-k="' + esc(x.key) + '" data-p="' + x.price + '" inputmode="numeric" placeholder="0" aria-label="' + esc(k.name + ' ' + x.name) + '"><button type="button" data-d="1" aria-label="More">+</button></span></div>'; }).join('') + '</div>'; }).join('') +
+        (approver() ? '<button class="linkbtn" type="button" id="cp-e">Change prices and timings</button>' : '') +
+        '<div class="field"><span>Paid by</span>' + seg('method', S.st.methods, 'Cash') + '</div>' + refField('bg-r') + '<div class="note"><b>Full price first</b>Confirm the coupons are available, then take the full amount. No GST. It shows on the bill as “Purchased on your behalf, at your request”.</div>' +
+        '<div class="clsum"><p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" type="button" id="go"></button></div>';
+      function own(k) { var i = $('[data-own="' + k + '"]', body); return i ? Number(i.value.replace(/\D/g, '')) || 0 : 0; }
+      function sum() { var n = 0, a = 0; $$('input[data-k]', body).forEach(function (i) { var q = Number(i.value) || 0; n += q; a += q * (Number(i.dataset.p) || own(i.dataset.k)); }); $('#go', body).textContent = n ? 'Save ' + n + (n === 1 ? ' coupon' : ' coupons') + ' · received ' + inr(a) : 'Add the coupons above'; $('#go', body).disabled = !n; $('#cp-w', body).hidden = !(late && $('#cp-d', body).value === S.st.today); }
+      wireSegs(body); clothWire(body, sum); $$('[data-own]', body).forEach(function (i) { i.oninput = sum; }); $('#cp-d', body).onchange = sum; sum();
+      if ($('#cp-e', body)) $('#cp-e', body).onclick = function () { openCouponPrices(L, function () { closeSheet(); openCoupons(s, parentBody); }); };
+      $('#go', body).onclick = function () {
+        var it = {}, pr = {}; $$('input[data-k]', body).forEach(function (i) { if (Number(i.value) > 0) { it[i.dataset.k] = Number(i.value); if (own(i.dataset.k)) pr[i.dataset.k] = own(i.dataset.k); } });
+        submit(this, $('#err', body), 'deskCouponSave', { stay: s.id, day: $('#cp-d', body).value, items: it, prices: pr, method: segVal(body, 'method'), ref: $('#bg-r', body).value }, function (r) { vibrate(); toast('Coupons saved and paid'); closeSheet(); drawStay(parentBody, r.stay); refresh(); });
+      };
+    }, function (e) { body.innerHTML = '<p class="err">' + esc(errText(e)) + '</p>'; });
+  }
+  function openCouponPrices(L, done) {
+    var body = openSheet('Coupon prices and timings');
+    body.innerHTML = '<p class="small">The website shows these too. Leave the price empty if you are not sure: guests then read “price from reception”.</p>' + L.map(function (k) { return '<div class="cpk"><h3>' + esc(k.name) + '</h3>' + k.rows.map(function (x) { return '<div class="cpr ed" data-r="' + esc(x.key) + '"><b>' + esc(x.name) + '</b><input class="input" data-f="time" maxlength="40" value="' + esc(x.time) + '" aria-label="Time"><input class="input" data-f="price" inputmode="numeric" placeholder="₹" value="' + (x.price || '') + '" aria-label="Price"></div>'; }).join('') + '</div>'; }).join('') +
+      '<p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" type="button" id="go">Save</button>';
+    $('#go', body).onclick = function () { var o = {}; $$('[data-r]', body).forEach(function (r) { o[r.dataset.r] = { time: $('[data-f=time]', r).value.trim(), price: Number($('[data-f=price]', r).value.replace(/\D/g, '')) || 0 }; }); submit(this, $('#err', body), 'deskCouponPrices', { rows: o }, function () { toast('Saved. The website shows it too.'); closeSheet(); done(); }); };
+  }
+  function couponPanel() { // Today page: coupons that are paid but not in the guest's hand yet
+    var L = S.st.couponsOpen || []; if (!L.length) return '';
+    return '<div class="panel" id="cpn-p"><div class="sec-h"><h2>Prasadam coupons to give <em class="badge">' + L.length + '</em></h2></div><div class="list">' + L.map(function (x) { return '<div class="bl cpo"><span class="t"><b>Room ' + esc(x.room) + ' · ' + esc(x.guest) + '</b><small>' + (x.day === S.st.today ? '<b class="warn-t">Today</b>' : esc(dShort(x.day))) + ' · ' + esc(x.what) + '</small></span><button class="btn btn-line" type="button" data-cpg="' + esc(x.id) + '">Given</button></div>'; }).join('') + '</div></div>';
+  }
+  function wireCouponPanel(v) { $$('[data-cpg]', v).forEach(function (b) { b.onclick = function () { busy(b, true); api('deskCouponGiven', { id: b.dataset.cpg }).then(function () { vibrate(); toast('Given to the guest'); refresh(); }, function (e) { busy(b, false); toast(errText(e)); }); }; }); }
   function openBoughtPay(s, due, done) {
     var body = openSheet('Purchased for the guest · Room ' + s.room);
     body.innerHTML = '<div class="calc">To collect: <b>' + inr(due) + '</b></div><div class="field"><span>Paid by</span>' + seg('method', S.st.methods, 'Cash') + '</div>' + refField('bg-r') + '<p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" type="button" id="go">Received ' + inr(due) + '</button>';
@@ -1001,7 +1034,8 @@
     if (inHouse) h += kitBox(s);
     if (inHouse) h += '<button class="btn btn-line" type="button" id="b-extra">Extra bedding &amp; towels (not on the bill)</button>';
     h += '<button class="btn btn-quiet" type="button" id="b-rl">Bedding &amp; towels in this room</button>';
-    if (can('laundry')) h += (inHouse ? '<button class="btn btn-line" type="button" id="b-cl">Guest laundry</button>' : '') + clStay(s, false);
+    if (inHouse && (can('laundry') || m)) h += '<div class="btns">' + (can('laundry') ? '<button class="btn btn-line" type="button" id="b-cl">Laundry Service</button>' : '') + (m ? '<button class="btn btn-line" type="button" id="b-cp">Prasadam Coupons</button>' : '') + '</div>';
+    if (can('laundry')) h += clStay(s, false);
     if (m && s.notes) h += '<div class="note"><b>Notes</b>' + esc(s.notes) + '</div>';
     if (m && s.booking) h += '<button class="linkbtn" type="button" id="b-bk">From booking ' + esc(s.booking) + ' →</button>';
     if (m) h += '<button class="idc-room ' + (s.ids ? 'has' : 'none') + '" type="button" id="b-ids">' + ICON.idcopy + '<span><b>ID copies' + (s.ids ? ' · ' + s.ids + (s.ids === 1 ? ' ID' : ' IDs') + ' taken' : '') + '</b><small>' + (s.ids ? 'Open, add more or print on A4' : 'No ID saved yet for this stay · add Aadhaar, licence or passport') + '</small></span><i aria-hidden="true">›</i></button>';
@@ -1059,6 +1093,7 @@
     if ((b = $('#b-bgt', body))) b.onclick = function () { openBought(s, body); };
     if ((b = $('#bgt-pay', body))) b.onclick = function () { openBoughtPay(s, Number(this.dataset.due), function (st) { drawStay(body, st); }); };
     $$('[data-bgt].tap', body).forEach(function (r) { r.onclick = function () { var p = s.bought.filter(function (z) { return z.id === r.dataset.bgt; })[0]; if (p) openBoughtOne(p, s, body); }; });
+    if ((b = $('#b-cp', body))) b.onclick = function () { openCoupons(s, body); };
     if ((b = $('#b-cl', body))) b.onclick = function () { LAU.cl = null; openClothNew('guest', null, s.room); };
     if ((b = $('#cl-go', body))) b.onclick = function () { LAU.tab = 'guest'; go('laundry'); };
     if ((b = $('#b-rl', body))) b.onclick = function () { openRoomLinen(s.room); };
@@ -2179,13 +2214,14 @@
     if (x.status === 'At laundry' || x.status === 'Part returned') return lr || f.check ? ['back', lr ? 'I brought these back' : 'They came back'] : null;
     if (x.clear === false) return c.can.explain ? ['explain', 'Explain'] : null;
     if (x.kind === 'guest' && c.can.bill && x.stay && !x.billed && !x.free) return ['bill', 'Add to the bill'];
+    if (x.kind === 'guest' && !x.gotAt && !lr) return ['given', 'Given to the guest'];
     return null;
   }
-  function clothNeed(x) { var a = clothAct(x), lr = LAU.cl.can.laundry; return !!a && (lr ? a[0] === 'take' || a[0] === 'back' : a[0] === 'check' || a[0] === 'explain'); }
-  function clothStat(x) { return { 'Waiting for approval': 'Ready to take', 'Return to check': 'Back, to count', 'Part returned': 'Some not back yet' }[x.status] || (x.status === 'Returned' ? (x.clear === false ? 'Check the difference' : 'All received') : x.status); }
+  function clothNeed(x) { var a = clothAct(x), lr = LAU.cl.can.laundry; return !!a && (lr ? a[0] === 'take' || a[0] === 'back' : a[0] === 'check' || a[0] === 'explain' || (a[0] === 'given' && Date.now() - new Date(String(x.returns[x.returns.length - 1].at).replace(' ', 'T') + ':00+05:30') < 2592e5)); }
+  function clothStat(x) { return { 'Waiting for approval': 'Ready to take', 'Return to check': 'Back, to count', 'Part returned': 'Some not back yet' }[x.status] || (x.status === 'Returned' ? (x.clear === false ? 'Check the difference' : x.gotAt ? 'Given to the guest' : x.kind === 'guest' ? 'Back, give to the guest' : 'All received') : x.status); }
   function clothWho(x) { return (x.room ? 'Room ' + x.room + (x.whose ? ' · ' : '') : '') + (x.whose || ''); }
   function clothDone(msg) { toast(msg); LAU.cl = null; LAU.data = null; closeAllSheetsQuiet(); if (S.tab === 'laundry') render(); refresh(); }
-  function clothRun(x, a) { if (a === 'explain') openClothes(x); else if (a === 'bill') openClothBill(x); else openClothCount(x, a); }
+  function clothRun(x, a) { if (a === 'explain') openClothes(x); else if (a === 'bill') openClothBill(x); else if (a === 'given') api('deskClothGiven', { id: x.id }).then(function () { vibrate(); clothDone(x.tag + ': given to the guest'); }, function (e) { toast(errText(e)); }); else openClothCount(x, a); }
   function viewClothes(v) {
     var c = LAU.cl, k = LAU.tab, title = k === 'guest' ? 'Guest laundry' : 'Personal laundry';
     if (!c) { v.innerHTML = '<div class="hrow"><div><h1>Laundry</h1></div></div>' + lFolders() + '<div class="loading">Loading…</div>'; wireFolders(v); loadClothes(); return; }
@@ -2282,17 +2318,20 @@
         var m = M.map(function (z) { return z(k); }).join(''), dn = ['less', 'more', 'gless', 'gmore'].reduce(function (s, z) { return s + Number((C[z] || {})[k] || 0); }, 0), pr = money ? Number(x.prices[k] || 0) : 0;
         return '<tr class="' + (D.gmore && D.gmore[k] ? 'lr-gave' : D.more && D.more[k] ? 'lr-more' : m ? 'lr-less' : '') + '"><td>' + esc(k) + (m || dn ? '<span class="lxs">' + m + (dn ? '<span class="lx ok">✓ ' + dn + ' explained</span>' : '') + '</span>' : '') + '</td><td class="r">' + (x.items[k] || 0) + '</td><td class="r">' + (x.back[k] || 0) + '</td>' + (money ? '<td class="r">' + (x.returns.length ? inr((x.back[k] || 0) * pr) : '–') + '</td>' : '') + (G ? '<td class="r">' + (G.prices[k] ? inr((x.clear ? Math.min(x.back[k] || 0, x.items[k] || 0) : x.items[k] || 0) * G.prices[k]) : '<span class="warn-t">no price</span>') + '</td>' : '') + '</tr>'; }).join('') +
         (money ? '<tr><td colspan="3"><b>' + (G ? 'Total' : 'Laundry charge') + '</b></td><td class="r"><b>' + (x.returns.length ? inr(x.total || 0) : '–') + '</b></td>' + (G ? '<td class="r"><b>' + inr(G.net) + '</b></td>' : '') + '</tr>' + (G && G.gst ? '<tr><td colspan="5" class="r small">Guest pays with GST ' + G.gst + '%: <b>' + inr(G.total) + '</b></td></tr>' : '') : '') + '</tbody></table></div>' +
-      '<p class="small">Listed ' + esc(tShort(x.at)) + ' by ' + esc(x.by) + (x.outAt ? '<br>Taken ' + esc(tShort(x.outAt)) + ' · ' + esc(x.outBy) : '') + x.returns.map(function (r) { return '<br>Back ' + esc(tShort(r.at)) + ' · ' + esc(r.by) + ': ' + esc(lText(r.items)) + (r.okAt ? (r.exact ? '' : '<br>Counted by ' + esc(r.okBy) + ': ' + esc(lText(r.got))) : ' · not counted yet'); }).join('') + '</p>' +
+      '<p class="small">Listed ' + esc(tShort(x.at)) + ' by ' + esc(x.by) + (x.outAt ? '<br>Taken ' + esc(tShort(x.outAt)) + ' · ' + esc(x.outBy) : '') + x.returns.map(function (r) { return '<br>Back ' + esc(tShort(r.at)) + ' · ' + esc(r.by) + ': ' + esc(lText(r.items)) + (r.okAt ? (r.exact ? '' : '<br>Counted by ' + esc(r.okBy) + ': ' + esc(lText(r.got))) : ' · not counted yet'); }).join('') + (x.gotAt ? '<br>Given to the guest ' + esc(tShort(x.gotAt)) + ' · ' + esc(x.gotBy) + (c.can.laundry ? '' : ' <button class="linkbtn" type="button" id="cl-gu">Undo</button>') : '') + '</p>' +
       (C.log && C.log.length ? '<div class="note ok"><b>Explained</b>' + C.log.map(function (l) { return (l.kind === 'less' ? 'Less' : 'Extra') + ' · “' + esc(l.note) + '” · ' + esc(l.by) + ', ' + esc(tShort(l.at)); }).join('<br>') + (boss ? '<br><button class="linkbtn" type="button" id="cl-un">Take back the last one</button>' : '') + '</div>' : '') +
       (!boss && !c.can.laundry && x.status === 'Returned' && x.clear === false ? '<div class="note gold"><b>Waiting for a manager</b>The list turns green when a manager explains the difference.</div>' : '') +
       (x.note ? '<div class="note"><b>Note</b>' + esc(x.note) + '</div>' : '') + (x.billed ? '<div class="note ok"><b>On the room bill: “Laundry · code ' + esc(x.tag) + '”</b>' + inr(x.billed.amount) + ' with GST · added by ' + esc(x.billed.by) + '</div>' : G && x.stay && !x.free && !G.ok ? '<div class="note gold"><b>Guest price missing</b>Set it in Clothes and prices; it then goes on the room bill by itself.</div>' : '') + (G ? '<div class="cpap"><b>Laundry slip</b><small>What we collected, no prices' + (sent.slip ? ' · sent ' + esc(tShort(sent.slip)) : '') + '</small><div class="btns"><button class="btn ' + (sent.slip ? 'btn-line' : 'btn-gold') + '" type="button" data-pa="slip">Send on WhatsApp</button><button class="btn btn-line" type="button" data-pp="slip">Send PDF</button></div>' + (x.billed ? '<b>Laundry bill</b><small>Guest prices and GST. Its link also goes with the main bill' + (sent.bill ? ' · sent ' + esc(tShort(sent.bill)) : '') + '</small><div class="btns"><button class="btn btn-line" type="button" data-pa="bill">Send on WhatsApp</button><button class="btn btn-line" type="button" data-pp="bill">Send PDF</button></div>' : '') + '<p class="small" id="cp-n" hidden></p></div>' : '') + (x.paid ? '<div class="note ok"><b>Paid to the laundry</b>' + esc(x.paid) + '</div>' : '') + (x.edited ? '<div class="note"><b>Changes</b>' + x.edited.split(' | ').map(esc).join('<br>') + '</div>' : '');
     var B = (a && a[0] !== 'explain' ? '<button class="btn btn-gold big-cta wide" type="button" id="cl-a">' + a[1] + '</button>' : '') +
       (boss && left.more ? '<button class="btn btn-line b-more" type="button" data-ex="more">Extra laundry is explained</button>' : '') + (boss && left.less ? '<button class="btn btn-line b-less" type="button" data-ex="less">Less laundry is explained</button>' : '') +
+      (x.kind === 'guest' && x.status === 'Returned' && !x.gotAt && !c.can.laundry && !(a && a[0] === 'given') ? '<button class="btn ' + (a ? 'btn-line' : 'btn-gold big-cta wide') + '" type="button" id="cl-g">Given to the guest</button>' : '') +
       (canChange ? '<button class="btn btn-quiet" type="button" id="cl-e">Change the list</button>' : '') + (last && !x.paid && (boss || (!last.okAt && last.by === S.me.name)) ? '<button class="btn btn-quiet" type="button" id="cl-r">Undo the last return</button>' : '') + (canChange ? '<button class="btn btn-danger" type="button" id="cl-d">Delete</button>' : '');
     body.innerHTML = h + (B ? '<div class="btns">' + B + '</div>' : '') + '<p class="err" id="err" role="alert"></p>';
     function q(z) { return $(z, body); }
     function sure(sel, label, act, data, msg) { var b = q(sel); if (b) b.onclick = function () { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = label; return; } busy(b, true); api(act, data).then(function () { clothDone(msg); }, function (e) { busy(b, false); q('#err').textContent = errText(e); }); }; }
     if (q('#cl-a')) q('#cl-a').onclick = function () { clothRun(x, a[0]); };
+    if (q('#cl-g')) q('#cl-g').onclick = function () { submit(this, $('#err', body), 'deskClothGiven', { id: x.id }, function () { vibrate(); clothDone(x.tag + ': given to the guest'); }); };
+    if (q('#cl-gu')) q('#cl-gu').onclick = function () { submit(this, $('#err', body), 'deskClothGiven', { id: x.id, undo: true }, function () { clothDone('Undone'); }); };
     if (q('#cl-e')) q('#cl-e').onclick = function () { openClothNew(x.kind, x); };
     if (G) {
       var note = function (z) { var n = q('#cp-n'); if (n) { n.textContent = z || ''; n.hidden = !z; } }, made = {};
@@ -2300,7 +2339,7 @@
         var w = b.dataset.pa, bill = w === 'bill', win = waWin(); busy(b, true);
         api('deskClothSend', { id: x.id, what: w, mark: true }).then(function (r) {
           busy(b, false); var n = r.doc.lines.reduce(function (a, l) { return a + l.qty; }, 0), L = r.doc.lines.map(function (l) { return '• ' + l.qty + ' × ' + l.item + (l.dry ? ' (dry wash)' : ''); }).join('\n');
-          waChat(win, r.phone, 'Hare Krishna ' + r.first + '! 🙏\n\n' + (bill ? 'Here is your *laundry bill ' + x.tag + '*: ' + n + (n === 1 ? ' piece' : ' pieces') + ', ' + inr(r.doc.bill.total) + ' with GST. It is already part of your room bill, so there is nothing extra to pay.' : 'We have collected your laundry. Your laundry code is *' + x.tag + '*.\n\n' + L + '\nTotal: ' + n + (n === 1 ? ' piece' : ' pieces') + '\n\nPlease check the count. If anything is different, tell us today.') + '\n\n' + r.url + '\n\nNikadi Guest House');
+          waChat(win, r.phone, 'Hare Krishna ' + r.first + '! 🙏\n\n' + (bill ? 'Here is your *laundry bill ' + x.tag + '*: ' + n + (n === 1 ? ' piece' : ' pieces') + ', ' + inr(r.doc.bill.total) + ' with GST. It is already part of your room bill, so there is nothing extra to pay.' : 'We have collected your laundry. Your laundry code is *' + x.tag + '*.\n\n' + L + '\nTotal: ' + n + (n === 1 ? ' piece' : ' pieces') + '\n\nPlease check the count. If anything is different, tell us today.\n\nSee where your clothes are, any time:') + '\n' + (bill ? '\n' : '') + (bill ? r.url : r.track) + (!bill && r.pass ? '\n\nOr open nikadiguesthouse.com/services.html with your code *' + x.tag.split('-')[0] + '* and passcode: the last 4 digits of your phone number.' : '') + '\n\nNikadi Guest House');
           note(r.phone ? 'WhatsApp opens on the guest’s chat: tap send.' : 'No phone number on this list: choose the chat in WhatsApp.'); LAU.cl = null;
         }, function (e) { if (win) win.close(); busy(b, false); note(errText(e)); });
       }; });
@@ -2742,7 +2781,7 @@
       }).join('') : '<div class="bl"><span class="d">None yet</span></div>') + '</div></div>';
     v.innerHTML = '<div class="hrow"><div><p class="kicker">' + esc(dLong(st.today)) + '</p><h1>Today</h1></div><div class="upd"><button class="refresh" id="rf" type="button">Refresh</button>' +
       '<button class="refresh gold" id="nb" type="button">+ New booking</button></div></div>' +
-      '<div id="hereBox"></div>' + lauPanel() +
+      '<div id="hereBox"></div>' + couponPanel() + lauPanel() +
       holBox(hols(st.today), 'Today') + holBox(holsIn(addDays(st.today, 1), addDays(st.today, 15)).filter(function (x) { return x.d > st.today; }), 'Coming up in the next two weeks') +
       '<div class="kpis">' +
       '<div class="kpi c-occ"><span>Occupied</span><b>' + inHouse.length + '<small>/' + st.rooms.length + '</small></b><small>' + sm.guests + ' guests in house</small></div>' +
@@ -2755,7 +2794,7 @@
       '<p class="small">Every entry is saved in the Google Sheet with the name of the person who made it.</p>';
     $('#rf', v).onclick = function () { refresh(this); };
     $('#nb', v).onclick = function () { openBookingForm(null); };
-    wireLauPanel(v);
+    wireLauPanel(v); wireCouponPanel(v);
     if ($('#hereBox', v)) { loadHere(); if (!hereTimer) hereTimer = setInterval(loadHere, 60000); }
     $$('[data-room]', v).forEach(function (b) { b.onclick = function () { openRoom(Number(b.dataset.room)); }; });
     $$('[data-booking]', v).forEach(function (b) { b.onclick = function () { openBooking(b.dataset.booking); }; });

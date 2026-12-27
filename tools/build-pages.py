@@ -27,13 +27,16 @@ PAGES = {
     'title': 'Things to do in Mayapur: holy places, ghats & prasadam · Nikadi Guest House',
     'desc': 'The holy places of Sri Dham Mayapur with walking and toto times from Nikadi Guest House: temples, Ganga ghats, the Goshala and the best prasadam.',
     'banner': ('Explore the Dham', 'Things to do in Mayapur', 'Holy places, ghats, the Goshala and prasadam halls, with walking and toto times from our door.', 'img/mahaprabhu.jpg')},
+  'services.html': {'url': '/services.html', 'sections': ['services', 'mylaundry', 'laundry', 'prasadam', 'services-more'],
+    'title': 'Services by Nikadi: laundry & prasadam coupons · Nikadi Guest House, Mayapur',
+    'desc': 'Laundry service with live tracking and ISKCON prasadam coupons for the guests of Nikadi Guest House, Mayapur.'},
   'membership.html': {'url': '/membership.html', 'sections': ['membership'],
     'title': 'Nikadi Membership: Silver, Gold, Platinum & Platinum Plus · Nikadi Guest House',
     'desc': 'Join Nikadi Membership free: member rates up to 20% off every night, points on every stay, and four levels from Silver to Platinum Plus.',
     'banner': ('Members save up to 20%', 'Nikadi Membership', 'Four levels, member rates up to 20% off every night, and points on every stay. Free to join.', None)},
 }
 NAV = [('/#rooms', 'Rooms', None), ('/temple.html', 'Temple', 'temple.html'), ('/things-to-do.html', 'Things to do', 'things-to-do.html'),
-       ('/travel.html', 'Travel', 'travel.html'), ('/membership.html', 'Membership', 'membership.html'), ('/#reviews', 'Reviews', None),
+       ('/travel.html', 'Travel', 'travel.html'), ('/services.html', 'Services', 'services.html'), ('/membership.html', 'Membership', 'membership.html'), ('/#reviews', 'Reviews', None),
        ('/about.html', 'About', 'about.html'), ('/about.html#team', 'Our team', 'team'), ('/#contact', 'Contact', None)]
 
 # ---- split the master file ----

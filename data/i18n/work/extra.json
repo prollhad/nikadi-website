@@ -4184,5 +4184,656 @@
 "На эти даты осталось всего номеров: {0}. Успейте забронировать!",
 "这些日期仅剩{0}间客房，请尽快预订！",
 "Solo quedan {0} habitaciones para estas fechas. ¡Date prisa y reserva!"
+],
+"For our guests": [
+"আমাদের অতিথিদের জন্য",
+"हमारे अतिथियों के लिए",
+"Для наших гостей",
+"为我们的客人",
+"Para nuestros huéspedes"
+],
+"Services by Nikadi": [
+"নিকাডির পরিষেবা",
+"निकाडी की सेवाएँ",
+"Услуги Nikadi",
+"Nikadi 服务",
+"Servicios de Nikadi"
+],
+"Services": [
+"পরিষেবা",
+"सेवाएँ",
+"Услуги",
+"服务",
+"Servicios"
+],
+"Laundry with tracking, and prasadam coupons": [
+"ট্র্যাকিং সহ লন্ড্রি ও প্রসাদম কুপন",
+"ट्रैकिंग के साथ लॉन्ड्री और प्रसादम कूपन",
+"Стирка с отслеживанием и купоны на прасад",
+"可追踪的洗衣服务和帕萨达餐券",
+"Lavandería con seguimiento y cupones de prasadam"
+],
+"Leave the small jobs to us and keep your day for the temple.": [
+"ছোট কাজগুলো আমাদের ওপর ছেড়ে দিন, দিনটি রাখুন মন্দিরের জন্য।",
+"छोटे काम हम पर छोड़ दें और अपना दिन मंदिर के लिए रखें।",
+"Оставьте мелкие дела нам, а день посвятите храму.",
+"琐事交给我们，把一天留给神庙。",
+"Déjenos las pequeñas tareas y dedique su día al templo."
+],
+"Laundry Service": [
+"লন্ড্রি পরিষেবা",
+"लॉन्ड्री सेवा",
+"Услуги стирки",
+"洗衣服务",
+"Servicio de lavandería"
+],
+"Prasadam Coupons": [
+"প্রসাদম কুপন",
+"प्रसादम कूपन",
+"Купоны на прасад",
+"帕萨达餐券",
+"Cupones de prasadam"
+],
+"We collect your clothes from your room, count every piece, and send you a receipt on WhatsApp. The link in it shows where your clothes are, any time.": [
+"আমরা আপনার রুম থেকে কাপড় নিয়ে প্রতিটি গুনে WhatsApp-এ রসিদ পাঠাই। তার লিঙ্কে যেকোনো সময় দেখা যায় কাপড় কোথায় আছে।",
+"हम आपके कमरे से कपड़े लेते हैं, हर कपड़ा गिनते हैं और WhatsApp पर रसीद भेजते हैं। उसके लिंक से आप कभी भी देख सकते हैं कि कपड़े कहाँ हैं।",
+"Мы забираем вещи из вашего номера, пересчитываем каждую и отправляем квитанцию в WhatsApp. По ссылке в ней всегда видно, где ваши вещи.",
+"我们到房间收取衣物，逐件清点，并通过 WhatsApp 发送收据。点击其中的链接，可随时查看衣物在哪里。",
+"Recogemos su ropa en la habitación, contamos cada prenda y le enviamos un recibo por WhatsApp. Su enlace muestra dónde está su ropa en todo momento."
+],
+"Wash or dry wash, counted piece by piece": [
+"ওয়াশ বা ড্রাই ওয়াশ, একটি একটি করে গোনা",
+"धुलाई या ड्राई वॉश, एक-एक कपड़ा गिनकर",
+"Стирка или химчистка, поштучный счёт",
+"水洗或干洗，逐件清点",
+"Lavado o limpieza en seco, contado prenda por prenda"
+],
+"Sarees, silk, dhotis and kurtas too": [
+"শাড়ি, সিল্ক, ধুতি ও কুর্তাও",
+"साड़ी, सिल्क, धोती और कुर्ते भी",
+"А также сари, шёлк, дхоти и курты",
+"纱丽、丝绸、多蒂和库尔塔也可以",
+"También saris, seda, dhotis y kurtas"
+],
+"Added to your room bill. Ask reception for the prices": [
+"আপনার রুমের বিলে যোগ হয়। দাম রিসেপশনে জেনে নিন",
+"आपके कमरे के बिल में जुड़ता है। कीमत रिसेप्शन से पूछें",
+"Добавляется к счёту за номер. Цены уточняйте на стойке регистрации",
+"计入房费账单，价格请咨询前台",
+"Se añade a la cuenta de su habitación. Consulte los precios en recepción"
+],
+"Collect my clothes": [
+"আমার কাপড় নিয়ে যান",
+"मेरे कपड़े ले जाएँ",
+"Заберите мои вещи",
+"来收我的衣物",
+"Recojan mi ropa"
+],
+"Track your laundry": [
+"আপনার লন্ড্রি ট্র্যাক করুন",
+"अपनी लॉन्ड्री ट्रैक करें",
+"Отследить стирку",
+"追踪您的衣物",
+"Siga su lavandería"
+],
+"Laundry code": [
+"লন্ড্রি কোড",
+"लॉन्ड्री कोड",
+"Код стирки",
+"洗衣代码",
+"Código de lavandería"
+],
+"Last 4 digits of your phone": [
+"আপনার ফোনের শেষ ৪টি সংখ্যা",
+"आपके फ़ोन के आख़िरी 4 अंक",
+"Последние 4 цифры телефона",
+"您电话的后4位",
+"Últimos 4 dígitos de su teléfono"
+],
+"Your code is your last name and room number. Rekha Gupta in room 06 is GUPTA06.": [
+"আপনার কোড হলো পদবি ও রুম নম্বর। রুম 06-এর Rekha Gupta-র কোড GUPTA06।",
+"आपका कोड आपका उपनाम और कमरा नंबर है। कमरा 06 की Rekha Gupta का कोड GUPTA06 है।",
+"Ваш код: фамилия и номер комнаты. Rekha Gupta из номера 06: GUPTA06.",
+"代码是您的姓氏加房号。例如 06 号房的 Rekha Gupta 是 GUPTA06。",
+"Su código es su apellido y número de habitación. Rekha Gupta en la habitación 06 es GUPTA06."
+],
+"Show my laundry": [
+"আমার লন্ড্রি দেখান",
+"मेरी लॉन्ड्री दिखाएँ",
+"Показать мои вещи",
+"查看我的衣物",
+"Mostrar mi lavandería"
+],
+"Collected from your room": [
+"আপনার রুম থেকে নেওয়া হয়েছে",
+"आपके कमरे से लिए गए",
+"Забрали из вашего номера",
+"已从您的房间收取",
+"Recogida en su habitación"
+],
+"Every piece is counted": [
+"প্রতিটি কাপড় গোনা হয়",
+"हर कपड़ा गिना जाता है",
+"Каждая вещь пересчитана",
+"逐件清点",
+"Se cuenta cada prenda"
+],
+"At reception": [
+"রিসেপশনে",
+"रिसेप्शन पर",
+"На стойке регистрации",
+"在前台",
+"En recepción"
+],
+"Waiting for the laundry": [
+"লন্ড্রির অপেক্ষায়",
+"लॉन्ड्री का इंतज़ार",
+"Ожидает прачечную",
+"等待洗衣店",
+"Esperando a la lavandería"
+],
+"At the laundry service": [
+"লন্ড্রিতে",
+"लॉन्ड्री में",
+"В прачечной",
+"在洗衣店",
+"En la lavandería"
+],
+"Washed and pressed": [
+"ধোয়া ও ইস্ত্রি হচ্ছে",
+"धुलाई और इस्त्री",
+"Стирка и глажка",
+"清洗并熨烫",
+"Lavado y planchado"
+],
+"Back at reception": [
+"রিসেপশনে ফিরে এসেছে",
+"रिसेप्शन पर वापस",
+"Снова на стойке регистрации",
+"回到前台",
+"De vuelta en recepción"
+],
+"Counted again by our team": [
+"আমাদের টিম আবার গুনে নেয়",
+"हमारी टीम फिर से गिनती है",
+"Наша команда пересчитывает снова",
+"我们再次清点",
+"Nuestro equipo la cuenta de nuevo"
+],
+"Received by you": [
+"আপনি পেয়েছেন",
+"आपको मिल गए",
+"Получено вами",
+"您已收到",
+"Recibida por usted"
+],
+"All done": [
+"সব সম্পূর্ণ",
+"सब पूरा",
+"Готово",
+"全部完成",
+"Todo listo"
+],
+"Tell us how many you need. We buy them from the ISKCON counter and bring them to you at the guest house.": [
+"কয়টি লাগবে বলুন। আমরা ISKCON কাউন্টার থেকে কিনে গেস্ট হাউসে আপনার কাছে পৌঁছে দেব।",
+"बताइए कितने चाहिए। हम ISKCON काउंटर से ख़रीदकर गेस्ट हाउस में आपको दे देंगे।",
+"Скажите, сколько нужно. Мы купим их в кассе ISKCON и принесём вам в гостевой дом.",
+"告诉我们需要多少张。我们到 ISKCON 柜台购买，并送到客栈给您。",
+"Díganos cuántos necesita. Los compramos en el mostrador de ISKCON y se los llevamos a la casa de huéspedes."
+],
+"Prasadam hall": [
+"প্রসাদম হল",
+"प्रसादम हॉल",
+"Зал прасада",
+"帕萨达餐厅",
+"Comedor de prasadam"
+],
+"Rice, dal, chapati, pakora, paneer sabji, sweet rice": [
+"ভাত, ডাল, চাপাটি, পকোড়া, পনির সবজি, পায়েস",
+"चावल, दाल, चपाती, पकौड़ा, पनीर सब्ज़ी, खीर",
+"Рис, дал, чапати, пакора, сабджи с паниром, сладкий рис",
+"米饭、豆汤、薄饼、炸蔬菜、奶酪蔬菜、甜米粥",
+"Arroz, dal, chapati, pakora, sabji de paneer, arroz dulce"
+],
+"Lunch": [
+"দুপুরের খাবার",
+"दोपहर का भोजन",
+"Обед",
+"午餐",
+"Almuerzo"
+],
+"Dinner": [
+"রাতের খাবার",
+"रात का भोजन",
+"Ужин",
+"晚餐",
+"Cena"
+],
+"Thali in the AC hall, Gada Bhavan": [
+"গদা ভবনের এসি হলে থালি",
+"गदा भवन के AC हॉल में थाली",
+"Тхали в зале с кондиционером, Гада Бхаван",
+"Gada Bhavan 空调餐厅套餐",
+"Thali en la sala con aire acondicionado, Gada Bhavan"
+],
+"Rice, dal, chapati, special paneer sabji, salad, papad, sweet": [
+"ভাত, ডাল, চাপাটি, স্পেশাল পনির সবজি, স্যালাড, পাঁপড়, মিষ্টি",
+"चावल, दाल, चपाती, स्पेशल पनीर सब्ज़ी, सलाद, पापड़, मिठाई",
+"Рис, дал, чапати, особое сабджи с паниром, салат, пападам, сладость",
+"米饭、豆汤、薄饼、特色奶酪蔬菜、沙拉、脆饼、甜点",
+"Arroz, dal, chapati, sabji especial de paneer, ensalada, papad, dulce"
+],
+"Thali, take away possible": [
+"থালি, নিয়ে যাওয়া যায়",
+"थाली, पैक करवा सकते हैं",
+"Тхали, можно навынос",
+"套餐，可外带",
+"Thali, se puede llevar"
+],
+"Rice, dal, chapati, paneer sabji, salad, pakora, chutney, sweet rice": [
+"ভাত, ডাল, চাপাটি, পনির সবজি, স্যালাড, পকোড়া, চাটনি, পায়েস",
+"चावल, दाल, चपाती, पनीर सब्ज़ी, सलाद, पकौड़ा, चटनी, खीर",
+"Рис, дал, чапати, сабджи с паниром, салат, пакора, чатни, сладкий рис",
+"米饭、豆汤、薄饼、奶酪蔬菜、沙拉、炸蔬菜、酸辣酱、甜米粥",
+"Arroz, dal, chapati, sabji de paneer, ensalada, pakora, chutney, arroz dulce"
+],
+"Choose your coupons": [
+"আপনার কুপন বেছে নিন",
+"अपने कूपन चुनें",
+"Выберите купоны",
+"选择餐券",
+"Elija sus cupones"
+],
+"coupon": [
+"কুপন",
+"कूपन",
+"купон",
+"张餐券",
+"cupón"
+],
+"coupons": [
+"কুপন",
+"कूपन",
+"купонов",
+"张餐券",
+"cupones"
+],
+"Ask for these on WhatsApp": [
+"WhatsApp-এ জানান",
+"WhatsApp पर मँगवाएँ",
+"Заказать в WhatsApp",
+"通过 WhatsApp 索取",
+"Pedirlos por WhatsApp"
+],
+"The coupons are sold by ISKCON Mayapur. We buy them for you at your request. Menus and timings can change, so reception confirms them and tells you the price first.": [
+"কুপন বিক্রি করে ISKCON মায়াপুর। আপনার অনুরোধে আমরা কিনে দিই। মেনু ও সময় বদলাতে পারে, তাই রিসেপশন আগে নিশ্চিত করে দাম জানিয়ে দেবে।",
+"कूपन ISKCON मायापुर बेचता है। आपके कहने पर हम ख़रीद देते हैं। मेन्यू और समय बदल सकते हैं, इसलिए रिसेप्शन पहले पुष्टि करके कीमत बताएगा।",
+"Купоны продаёт ISKCON Маяпур. Мы покупаем их по вашей просьбе. Меню и время могут меняться, поэтому стойка регистрации сначала всё уточнит и назовёт цену.",
+"餐券由 ISKCON Mayapur 出售，我们应您的要求代买。菜单和时间可能变化，前台会先确认并告知价格。",
+"Los cupones los vende ISKCON Mayapur. Los compramos a petición suya. El menú y los horarios pueden cambiar, por eso recepción los confirma y le dice antes el precio."
+],
+"Need something else?": [
+"আর কিছু লাগবে?",
+"कुछ और चाहिए?",
+"Нужно что-то ещё?",
+"还需要别的吗？",
+"¿Necesita algo más?"
+],
+"Medicine, a garland for the temple, anything from the shops nearby. Ask reception and we will try to arrange it.": [
+"ওষুধ, মন্দিরের জন্য মালা, কাছের দোকানের যেকোনো কিছু। রিসেপশনে বলুন, আমরা ব্যবস্থা করার চেষ্টা করব।",
+"दवा, मंदिर के लिए माला, पास की दुकानों से कुछ भी। रिसेप्शन से कहें, हम इंतज़ाम करने की कोशिश करेंगे।",
+"Лекарства, гирлянда для храма, что угодно из ближайших магазинов. Скажите на стойке регистрации, и мы постараемся помочь.",
+"药品、供奉神庙的花环、附近商店的任何东西。告诉前台，我们会尽力安排。",
+"Medicinas, una guirnalda para el templo, cualquier cosa de las tiendas cercanas. Pídalo en recepción e intentaremos conseguirlo."
+],
+"Ask reception": [
+"রিসেপশনে জিজ্ঞাসা করুন",
+"रिसेप्शन से पूछें",
+"Спросить на стойке",
+"咨询前台",
+"Preguntar en recepción"
+],
+"Your clothes are at reception": [
+"আপনার কাপড় রিসেপশনে আছে",
+"आपके कपड़े रिसेप्शन पर हैं",
+"Ваши вещи на стойке регистрации",
+"您的衣物在前台",
+"Su ropa está en recepción"
+],
+"Your clothes are at the laundry": [
+"আপনার কাপড় লন্ড্রিতে আছে",
+"आपके कपड़े लॉन्ड्री में हैं",
+"Ваши вещи в прачечной",
+"您的衣物在洗衣店",
+"Su ropa está en la lavandería"
+],
+"Your clothes are being counted": [
+"আপনার কাপড় গোনা হচ্ছে",
+"आपके कपड़े गिने जा रहे हैं",
+"Ваши вещи пересчитывают",
+"正在清点您的衣物",
+"Estamos contando su ropa"
+],
+"Your clothes are back": [
+"আপনার কাপড় ফিরে এসেছে",
+"आपके कपड़े वापस आ गए हैं",
+"Ваши вещи вернулись",
+"您的衣物回来了",
+"Su ropa ha vuelto"
+],
+"Your clothes are with you": [
+"আপনার কাপড় আপনার কাছে",
+"आपके कपड़े आपके पास हैं",
+"Ваши вещи у вас",
+"您的衣物已在您手中",
+"Su ropa ya está con usted"
+],
+"Some pieces are back": [
+"কিছু কাপড় ফিরেছে",
+"कुछ कपड़े वापस आ गए",
+"Часть вещей вернулась",
+"部分衣物已送回",
+"Algunas prendas han vuelto"
+],
+"Our team is counting them": [
+"আমাদের টিম গুনছে",
+"हमारी टीम गिन रही है",
+"Наша команда пересчитывает",
+"我们正在清点",
+"Nuestro equipo las está contando"
+],
+"Collect them from reception": [
+"রিসেপশন থেকে নিয়ে নিন",
+"रिसेप्शन से ले लें",
+"Заберите их на стойке регистрации",
+"请到前台领取",
+"Recójala en recepción"
+],
+"piece": [
+"টি কাপড়",
+"कपड़ा",
+"вещь",
+"件",
+"prenda"
+],
+"pieces": [
+"টি কাপড়",
+"कपड़े",
+"вещей",
+"件",
+"prendas"
+],
+"wash": [
+"ওয়াশ",
+"धुलाई",
+"стирка",
+"水洗",
+"lavado"
+],
+"dry wash": [
+"ড্রাই ওয়াশ",
+"ड्राई वॉश",
+"химчистка",
+"干洗",
+"en seco"
+],
+"Laundry receipt": [
+"লন্ড্রি রসিদ",
+"लॉन्ड्री रसीद",
+"Квитанция",
+"洗衣收据",
+"Recibo de lavandería"
+],
+"Laundry bill": [
+"লন্ড্রি বিল",
+"लॉन्ड्री बिल",
+"Счёт за стирку",
+"洗衣账单",
+"Factura de lavandería"
+],
+"Is the count different? Message reception today and we will check it.": [
+"গোনায় গরমিল? আজই রিসেপশনে জানান, আমরা দেখে নেব।",
+"गिनती अलग है? आज ही रिसेप्शन को बताएँ, हम जाँच लेंगे।",
+"Количество не совпадает? Напишите нам сегодня, и мы проверим.",
+"数量不对？请今天联系前台，我们会核对。",
+"¿No coincide la cantidad? Escriba hoy a recepción y lo revisaremos."
+],
+"All services": [
+"সব পরিষেবা",
+"सभी सेवाएँ",
+"Все услуги",
+"所有服务",
+"Todos los servicios"
+],
+"Finding your clothes…": [
+"আপনার কাপড় খোঁজা হচ্ছে…",
+"आपके कपड़े खोजे जा रहे हैं…",
+"Ищем ваши вещи…",
+"正在查找您的衣物…",
+"Buscando su ropa…"
+],
+"Please check your internet connection and try again.": [
+"ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।",
+"इंटरनेट कनेक्शन देखकर फिर कोशिश करें।",
+"Проверьте интернет и попробуйте снова.",
+"请检查网络后重试。",
+"Compruebe su conexión a internet e inténtelo de nuevo."
+],
+"Too many tries. Please wait 15 minutes, or open the link we sent on WhatsApp.": [
+"অনেকবার চেষ্টা হয়েছে। ১৫ মিনিট অপেক্ষা করুন বা WhatsApp-এ পাঠানো লিঙ্ক খুলুন।",
+"बहुत बार कोशिश हुई। 15 मिनट रुकें या WhatsApp पर भेजा लिंक खोलें।",
+"Слишком много попыток. Подождите 15 минут или откройте ссылку из WhatsApp.",
+"尝试次数过多。请等待15分钟，或打开我们发到 WhatsApp 的链接。",
+"Demasiados intentos. Espere 15 minutos o abra el enlace que enviamos por WhatsApp."
+],
+"We could not find this. Please check the code and the last 4 digits of the phone number you gave at reception.": [
+"খুঁজে পাওয়া গেল না। কোড ও রিসেপশনে দেওয়া ফোন নম্বরের শেষ ৪টি সংখ্যা মিলিয়ে দেখুন।",
+"यह नहीं मिला। कोड और रिसेप्शन पर दिए फ़ोन नंबर के आख़िरी 4 अंक जाँचें।",
+"Не найдено. Проверьте код и последние 4 цифры телефона, указанного на стойке регистрации.",
+"未找到。请核对代码以及您在前台登记的电话后4位。",
+"No lo encontramos. Compruebe el código y los últimos 4 dígitos del teléfono que dio en recepción."
+],
+"Shirt": [
+"শার্ট",
+"शर्ट",
+"Рубашка",
+"衬衫",
+"Camisa"
+],
+"T-shirt": [
+"টি-শার্ট",
+"टी-शर्ट",
+"Футболка",
+"T恤",
+"Camiseta"
+],
+"Pant": [
+"প্যান্ট",
+"पैंट",
+"Брюки",
+"长裤",
+"Pantalón"
+],
+"Jeans": [
+"জিন্স",
+"जींस",
+"Джинсы",
+"牛仔裤",
+"Vaqueros"
+],
+"Kurta": [
+"কুর্তা",
+"कुर्ता",
+"Курта",
+"库尔塔",
+"Kurta"
+],
+"Dhoti": [
+"ধুতি",
+"धोती",
+"Дхоти",
+"多蒂",
+"Dhoti"
+],
+"Saree": [
+"শাড়ি",
+"साड़ी",
+"Сари",
+"纱丽",
+"Sari"
+],
+"Silk saree": [
+"সিল্ক শাড়ি",
+"सिल्क साड़ी",
+"Шёлковое сари",
+"丝绸纱丽",
+"Sari de seda"
+],
+"Skirt": [
+"স্কার্ট",
+"स्कर्ट",
+"Юбка",
+"裙子",
+"Falda"
+],
+"Blazer": [
+"ব্লেজার",
+"ब्लेज़र",
+"Блейзер",
+"西装外套",
+"Blazer"
+],
+"Suit": [
+"স্যুট",
+"सूट",
+"Костюм",
+"套装",
+"Traje"
+],
+"Choose and ask": [
+"বেছে নিয়ে জানান",
+"चुनें और बताएँ",
+"Выберите и напишите",
+"选择并告知",
+"Elija y pida"
+],
+"For lunch today, tell us before 10 AM. For any later date, ask any time.": [
+"আজকের দুপুরের খাবারের জন্য সকাল ১০টার আগে জানান। পরের যেকোনো দিনের জন্য যেকোনো সময়।",
+"आज के दोपहर के भोजन के लिए सुबह 10 बजे से पहले बताएँ। आगे की तारीख़ के लिए कभी भी।",
+"На обед сегодня: сообщите до 10:00. На другие даты: в любое время.",
+"今日午餐请在上午10点前告知；之后的日期可随时告知。",
+"Para el almuerzo de hoy, avísenos antes de las 10:00. Para otras fechas, en cualquier momento."
+],
+"We check": [
+"আমরা দেখে নিই",
+"हम पता करते हैं",
+"Мы проверяем",
+"我们确认",
+"Comprobamos"
+],
+"Reception confirms that the coupons are available.": [
+"কুপন আছে কি না রিসেপশন নিশ্চিত করে।",
+"रिसेप्शन पुष्टि करता है कि कूपन उपलब्ध हैं।",
+"Стойка регистрации подтвердит наличие купонов.",
+"前台确认餐券是否有票。",
+"Recepción confirma que hay cupones disponibles."
+],
+"Pay in full": [
+"পুরো দাম দিন",
+"पूरा भुगतान करें",
+"Полная оплата",
+"全额付款",
+"Pague el total"
+],
+"You pay the full price of the coupons, then we buy them and bring them to you.": [
+"আপনি কুপনের পুরো দাম দেন, তারপর আমরা কিনে আপনার কাছে পৌঁছে দিই।",
+"आप कूपन की पूरी कीमत देते हैं, फिर हम ख़रीदकर आपको दे देते हैं।",
+"Вы оплачиваете купоны полностью, затем мы покупаем их и приносим вам.",
+"您付清餐券全款后，我们代买并送到您手中。",
+"Usted paga el precio total de los cupones y luego los compramos y se los llevamos."
+],
+"For which day": [
+"কোন দিনের জন্য",
+"किस दिन के लिए",
+"На какой день",
+"哪一天",
+"Para qué día"
+],
+"Lunch for today closed at 10 AM. Please choose another day for lunch.": [
+"আজকের দুপুরের খাবারের সময় সকাল ১০টায় শেষ। অন্য দিন বেছে নিন।",
+"आज के दोपहर के भोजन का समय सुबह 10 बजे समाप्त हो गया। दूसरा दिन चुनें।",
+"Приём на сегодняшний обед закрыт в 10:00. Выберите другой день.",
+"今日午餐已于上午10点截止，请选择其他日期。",
+"El almuerzo de hoy cerró a las 10:00. Elija otro día."
+],
+"Rice, dal, chapati, pakora, paneer sabji, mixed vegetables, sweet rice": [
+"ভাত, ডাল, চাপাটি, পকোড়া, পনির সবজি, মিক্সড সবজি, পায়েস",
+"चावल, दाल, चपाती, पकौड़ा, पनीर सब्ज़ी, मिक्स सब्ज़ी, खीर",
+"Рис, дал, чапати, пакора, сабджи с паниром, овощи, сладкий рис",
+"米饭、豆汤、薄饼、炸蔬菜、奶酪蔬菜、杂蔬、甜米粥",
+"Arroz, dal, chapati, pakora, sabji de paneer, verduras, arroz dulce"
+],
+"Simple prasadam hall": [
+"সাধারণ প্রসাদম হল",
+"साधारण प्रसादम हॉल",
+"Простой зал прасада",
+"简易帕萨达餐厅",
+"Comedor sencillo de prasadam"
+],
+"Rice, dal, khichuri, two sabjis": [
+"ভাত, ডাল, খিচুড়ি, দুই রকম সবজি",
+"चावल, दाल, खिचड़ी, दो सब्ज़ियाँ",
+"Рис, дал, кхичри, два сабджи",
+"米饭、豆汤、豆粥、两种蔬菜",
+"Arroz, dal, khichuri, dos sabjis"
+],
+"Thali in the AC hall": [
+"এসি হলে থালি",
+"AC हॉल में थाली",
+"Тхали в зале с кондиционером",
+"空调餐厅套餐",
+"Thali en la sala con aire acondicionado"
+],
+"Rice, dal, chapati, special paneer sabji, salad, papad, chutney, sweet rice, sweet": [
+"ভাত, ডাল, চাপাটি, স্পেশাল পনির সবজি, স্যালাড, পাঁপড়, চাটনি, পায়েস, মিষ্টি",
+"चावल, दाल, चपाती, स्पेशल पनीर सब्ज़ी, सलाद, पापड़, चटनी, खीर, मिठाई",
+"Рис, дал, чапати, особое сабджи с паниром, салат, пападам, чатни, сладкий рис, сладость",
+"米饭、豆汤、薄饼、特色奶酪蔬菜、沙拉、脆饼、酸辣酱、甜米粥、甜点",
+"Arroz, dal, chapati, sabji especial de paneer, ensalada, papad, chutney, arroz dulce, dulce"
+],
+"Near Vamsi Bhavan": [
+"বংশী ভবনের কাছে",
+"वंशी भवन के पास",
+"Рядом с Вамши Бхаван",
+"Vamsi Bhavan 附近",
+"Cerca de Vamsi Bhavan"
+],
+"Normal or special lunch, and dinner": [
+"সাধারণ বা স্পেশাল দুপুরের খাবার, এবং রাতের খাবার",
+"साधारण या स्पेशल दोपहर का भोजन, और रात का भोजन",
+"Обычный или особый обед и ужин",
+"普通或特色午餐，以及晚餐",
+"Almuerzo normal o especial, y cena"
+],
+"Special lunch": [
+"স্পেশাল দুপুরের খাবার",
+"स्पेशल दोपहर का भोजन",
+"Особый обед",
+"特色午餐",
+"Almuerzo especial"
+],
+"Price from reception": [
+"দাম রিসেপশনে",
+"कीमत रिसेप्शन से",
+"Цена на стойке",
+"价格询前台",
+"Precio en recepción"
+],
+"The coupons are sold by ISKCON Mayapur. We buy them for you at your request. Prices and timings can change, so reception confirms them first.": [
+"কুপন বিক্রি করে ISKCON মায়াপুর। আপনার অনুরোধে আমরা কিনে দিই। দাম ও সময় বদলাতে পারে, তাই রিসেপশন আগে নিশ্চিত করে।",
+"कूपन ISKCON मायापुर बेचता है। आपके कहने पर हम ख़रीद देते हैं। कीमत और समय बदल सकते हैं, इसलिए रिसेप्शन पहले पुष्टि करता है।",
+"Купоны продаёт ISKCON Маяпур. Мы покупаем их по вашей просьбе. Цены и время могут меняться, поэтому стойка регистрации сначала их уточнит.",
+"餐券由 ISKCON Mayapur 出售，我们应您的要求代买。价格和时间可能变化，前台会先确认。",
+"Los cupones los vende ISKCON Mayapur. Los compramos a petición suya. Los precios y horarios pueden cambiar, por eso recepción los confirma primero."
 ]
 }
