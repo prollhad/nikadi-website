@@ -265,13 +265,13 @@
     return c;
   }
   /* make the final card image for a slot */
-  function render(src, quad, L, rot) {
+  function render(src, quad, L, rot, fit) {
     var W = Math.round(L.w * PX_PER_MM * 0.85), H = Math.round(L.h * PX_PER_MM * 0.85); // ~255 dpi: sharp in print, light in memory
     var q = quad || [{ x: 0, y: 0 }, { x: src.width, y: 0 }, { x: src.width, y: src.height }, { x: 0, y: src.height }];
     /* turn so the long side of the card is across */
     var top = dist(q[0], q[1]) + dist(q[2], q[3]), side = dist(q[1], q[2]) + dist(q[3], q[0]);
     if (side > top * 1.05) q = [q[3], q[0], q[1], q[2]];
-    var base = enhance(warp(src, q, W, H)), r = (((rot || 0) % 4) + 4) % 4;
+    var base = fit ? warpFit(src, q, W, H) : enhance(warp(src, q, W, H)), r = (((rot || 0) % 4) + 4) % 4;
     if (!r) return base;
     /* turned by quarter turns (clockwise); a sideways turn keeps the whole picture, with white at the sides */
     var out = canvasOf(W, H), x = out.getContext('2d'), k = r % 2 ? Math.min(W / H, H / W) : 1;
@@ -280,6 +280,69 @@
     return out;
   }
   function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+
+  /* the crop box (owner, 27 Dec 2026): drag inside it to move it, a side to make it longer or shorter, a corner to size it.
+     "Square box" keeps straight sides; "Free corners" lets every corner go on its own (a photo taken at an angle).
+     st = { q: [TL, TR, BR, BL], W, H, square }; paint() draws it. Used by the ID copies and by the staff documents. */
+  function cropBox(pic, cv, st, paint) {
+    var MIN = 28;
+    for (var e = 0; e < 4; e++) { var h = document.createElement('span'); h.className = 'edge ' + (e % 2 ? 'v' : 'h'); h.dataset.e = e; pic.appendChild(h); }
+    function lim(v, a, b) { return Math.max(a, Math.min(b, v)); }
+    function rect() { var x = st.q.map(function (p) { return p.x; }), y = st.q.map(function (p) { return p.y; }); return { l: Math.min.apply(0, x), r: Math.max.apply(0, x), t: Math.min.apply(0, y), b: Math.max.apply(0, y) }; }
+    function put(r) { st.q = [{ x: r.l, y: r.t }, { x: r.r, y: r.t }, { x: r.r, y: r.b }, { x: r.l, y: r.b }]; }
+    function drag(el, start) {
+      el.onpointerdown = function (ev) {
+        var go = start(ev); if (!go) return; ev.preventDefault(); ev.stopPropagation(); el.setPointerCapture(ev.pointerId); var sx = ev.clientX, sy = ev.clientY;
+        el.onpointermove = function (m) { go(m.clientX - sx, m.clientY - sy); paint(); };
+        el.onpointerup = el.onpointercancel = function () { el.onpointermove = null; };
+      };
+    }
+    pic.querySelectorAll('.dot').forEach(function (d) {
+      drag(d, function () {
+        var n = +d.dataset.n, q0 = st.q.map(function (p) { return { x: p.x, y: p.y }; }), r0 = rect();
+        return function (dx, dy) {
+          if (!st.square) { st.q[n] = { x: lim(q0[n].x + dx, 0, st.W), y: lim(q0[n].y + dy, 0, st.H) }; return; }
+          var r = { l: r0.l, r: r0.r, t: r0.t, b: r0.b };
+          if (n === 0 || n === 3) r.l = lim(r0.l + dx, 0, r0.r - MIN); else r.r = lim(r0.r + dx, r0.l + MIN, st.W);
+          if (n < 2) r.t = lim(r0.t + dy, 0, r0.b - MIN); else r.b = lim(r0.b + dy, r0.t + MIN, st.H);
+          put(r);
+        };
+      });
+    });
+    pic.querySelectorAll('.edge').forEach(function (h) {
+      drag(h, function () {
+        var e = +h.dataset.e, a = e, b = (e + 1) % 4, q0 = st.q.map(function (p) { return { x: p.x, y: p.y }; }), c = (e + 2) % 4, d = (e + 3) % 4;
+        return function (dx, dy) { // top / bottom go up and down, left / right go sideways; never past the other side
+          [a, b].forEach(function (n) {
+            var o = n === a ? d : c;
+            if (e % 2) st.q[n] = { x: e === 1 ? lim(q0[n].x + dx, q0[o].x + MIN, st.W) : lim(q0[n].x + dx, 0, q0[o].x - MIN), y: q0[n].y };
+            else st.q[n] = { x: q0[n].x, y: e === 2 ? lim(q0[n].y + dy, q0[o].y + MIN, st.H) : lim(q0[n].y + dy, 0, q0[o].y - MIN) };
+          });
+        };
+      });
+    });
+    drag(cv, function () { // the whole box
+      var q0 = st.q.map(function (p) { return { x: p.x, y: p.y }; }), r = rect();
+      return function (dx, dy) { dx = lim(dx, -r.l, st.W - r.r); dy = lim(dy, -r.t, st.H - r.b); st.q = q0.map(function (p) { return { x: p.x + dx, y: p.y + dy }; }); };
+    });
+    var btn = pic.parentNode.querySelector('[data-a="sq"]');
+    function label() { if (btn) btn.textContent = st.square ? 'Free corners' : 'Square box'; }
+    return {
+      place: function () { pic.querySelectorAll('.edge').forEach(function (h) { var a = st.q[+h.dataset.e], b = st.q[(+h.dataset.e + 1) % 4]; h.style.left = (a.x + b.x) / 2 + 'px'; h.style.top = (a.y + b.y) / 2 + 'px'; }); },
+      toggle: function () { st.square = !st.square; if (st.square) put(rect()); label(); paint(); },
+      guess: function () { // straight already, or tilted?
+        var q = st.q, tol = Math.max(6, Math.min(st.W, st.H) * .02);
+        st.square = Math.abs(q[0].y - q[1].y) < tol && Math.abs(q[3].y - q[2].y) < tol && Math.abs(q[0].x - q[3].x) < tol && Math.abs(q[1].x - q[2].x) < tol; if (st.square) put(rect()); label();
+      }
+    };
+  }
+  /* a box much longer or shorter than the card is not stretched: it sits whole in the middle, white around it */
+  function warpFit(src, q, W, H) {
+    var w = (dist(q[0], q[1]) + dist(q[2], q[3])) / 2, h = (dist(q[1], q[2]) + dist(q[3], q[0])) / 2, r = (w / h) / (W / H);
+    if (!(r > 1.15 || r < 1 / 1.15)) return enhance(warp(src, q, W, H));
+    var fw = r > 1 ? W : Math.round(H * w / h), fh = r > 1 ? Math.round(W * h / w) : H, out = canvasOf(W, H), x = out.getContext('2d');
+    x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.drawImage(enhance(warp(src, q, fw, fh)), Math.round((W - fw) / 2), Math.round((H - fh) / 2)); return out;
+  }
 
   /* ---------------- the page ---------------- */
   function mount(el, opt) {
@@ -394,7 +457,7 @@
     }
     function turn(kind, i, by) {
       var s = state.slots[kind][i];
-      return withSrc(s).then(function () { s.rot = (((s.rot || 0) + by) % 4 + 4) % 4; s.out = render(s.src, s.quad, LAYOUTS[kind], s.rot).toDataURL('image/jpeg', 0.9); draw(); store(kind, i, s); return s; });
+      return withSrc(s).then(function () { s.rot = (((s.rot || 0) + by) % 4 + 4) % 4; s.out = render(s.src, s.quad, LAYOUTS[kind], s.rot, !!s.fit).toDataURL('image/jpeg', 0.9); draw(); store(kind, i, s); return s; });
     }
     /* tap a saved ID: see it big, turn it, fix the corners, replace or delete it */
     function viewer(i) {
@@ -405,7 +468,7 @@
         '<div class="idc-view-bar">' +
         '<button type="button" data-a="left"><span>↺</span>Rotate left</button>' +
         '<button type="button" data-a="right"><span>↻</span>Rotate right</button>' +
-        '<button type="button" data-a="adj"><span>⌗</span>Adjust corners</button>' +
+        '<button type="button" data-a="adj"><span>⌗</span>Crop again</button>' +
         '<button type="button" data-a="new"><span>📷</span>Replace</button>' +
         '<button type="button" data-a="del" class="del"><span>🗑</span>Delete</button></div>' +
         '<div class="idc-view-ask" hidden><p>Delete this ID copy' + (st ? ' from the stay' : '') + '?</p><div><button type="button" class="btn btn-quiet" data-a="no">Keep it</button><button type="button" class="btn btn-quiet danger" data-a="yes">Delete</button></div></div>';
@@ -535,7 +598,7 @@
           if (pdf && !cards.length && state.kind === kind) adjust(i); /* nothing card-shaped found: let staff set the corners */
           else if (both && opt.toast) opt.toast('Front and back taken from the PDF. Tap an ID to fix a corner.');
           else if (pdf && opt.toast) opt.toast('ID taken from the PDF. Tap it to fix a corner.');
-          else if (!quad && opt.toast) opt.toast('Could not find the ID edges. Tap the ID → Adjust corners.');
+          else if (!quad && opt.toast) opt.toast('Could not find the ID edges. Tap the ID → Crop again.');
         }, 30);
       }, function (e) {
         busy(i, false);
@@ -554,31 +617,27 @@
       var maxW = Math.min(window.innerWidth - 32, 900), maxH = window.innerHeight - 170, k = Math.min(maxW / s.src.width, maxH / s.src.height);
       var W = Math.round(s.src.width * k), H = Math.round(s.src.height * k);
       var q = (s.quad || [{ x: s.src.width * 0.1, y: s.src.height * 0.1 }, { x: s.src.width * 0.9, y: s.src.height * 0.1 }, { x: s.src.width * 0.9, y: s.src.height * 0.9 }, { x: s.src.width * 0.1, y: s.src.height * 0.9 }]).map(function (p) { return { x: p.x * k, y: p.y * k }; });
-      ov.innerHTML = '<div class="idc-adj-in"><p>' + (s.pdf ? 'Page from the PDF: drag the 4 dots onto the corners of this side of the ID, then tap Done. For the other side, add the same PDF to the next box.' : 'Drag the 4 dots onto the corners of the ID.') + '</p><div class="idc-adj-pic" style="width:' + W + 'px;height:' + H + 'px"><canvas width="' + W + '" height="' + H + '"></canvas>' +
+      ov.innerHTML = '<div class="idc-adj-in"><p>' + (s.pdf ? 'Page from the PDF: put the box on this side of the ID, then tap Done. For the other side, add the same PDF to the next box.' : 'Drag the box to move it. Drag a side or a corner to make it bigger, smaller, longer or shorter.') + '</p><div class="idc-adj-pic" style="width:' + W + 'px;height:' + H + 'px"><canvas width="' + W + '" height="' + H + '"></canvas>' +
         [0, 1, 2, 3].map(function (n) { return '<span class="dot" data-n="' + n + '"></span>'; }).join('') + '</div>' +
-        '<div class="idc-adj-btns"><button class="btn btn-quiet" type="button" data-a="auto">Find automatically</button><button class="btn btn-quiet" type="button" data-a="full">Use whole photo</button><button class="btn btn-quiet" type="button" data-a="cancel">Cancel</button><button class="btn btn-gold" type="button" data-a="ok">Done</button></div></div>';
+        '<div class="idc-adj-btns"><button class="btn btn-quiet" type="button" data-a="auto">Find automatically</button><button class="btn btn-quiet" type="button" data-a="sq">Free corners</button><button class="btn btn-quiet" type="button" data-a="full">Use whole photo</button><button class="btn btn-quiet" type="button" data-a="cancel">Cancel</button><button class="btn btn-gold" type="button" data-a="ok">Done</button></div></div>';
       document.body.appendChild(ov);
-      var cv = ov.querySelector('canvas'), cx = cv.getContext('2d'), dots = ov.querySelectorAll('.dot');
+      var cv = ov.querySelector('canvas'), cx = cv.getContext('2d'), dots = ov.querySelectorAll('.dot'), st = { q: q, W: W, H: H, square: true };
+      var cb = cropBox(ov.querySelector('.idc-adj-pic'), cv, st, paint);
       function paint() {
+        var q = st.q;
         cx.drawImage(s.src, 0, 0, W, H);
         cx.fillStyle = 'rgba(0,0,0,.45)'; cx.beginPath(); cx.rect(0, 0, W, H); cx.moveTo(q[0].x, q[0].y); for (var j = 3; j >= 0; j--) cx.lineTo(q[j].x, q[j].y); cx.closePath(); cx.fill('evenodd');
         cx.strokeStyle = '#e0be7a'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(q[0].x, q[0].y); for (j = 1; j < 4; j++) cx.lineTo(q[j].x, q[j].y); cx.closePath(); cx.stroke();
-        dots.forEach(function (d, j) { d.style.left = q[j].x + 'px'; d.style.top = q[j].y + 'px'; });
+        cb.place(); dots.forEach(function (d, j) { d.style.left = q[j].x + 'px'; d.style.top = q[j].y + 'px'; });
       }
-      paint();
-      dots.forEach(function (d) {
-        d.onpointerdown = function (e) {
-          e.preventDefault(); d.setPointerCapture(e.pointerId); var n = +d.dataset.n, box = cv.getBoundingClientRect();
-          d.onpointermove = function (ev) { q[n] = { x: Math.max(0, Math.min(W, ev.clientX - box.left)), y: Math.max(0, Math.min(H, ev.clientY - box.top)) }; paint(); };
-          d.onpointerup = function () { d.onpointermove = null; };
-        };
-      });
+      cb.guess(); paint();
       ov.querySelectorAll('[data-a]').forEach(function (b) {
         b.onclick = function () {
           var a = b.dataset.a;
-          if (a === 'auto') { var f = detect(s.src); if (f) { q = f.map(function (p) { return { x: p.x * k, y: p.y * k }; }); paint(); } else if (opt.toast) opt.toast('Could not find it. Please drag the dots.'); return; }
-          if (a === 'full') { q = [{ x: 0, y: 0 }, { x: W, y: 0 }, { x: W, y: H }, { x: 0, y: H }]; paint(); return; }
-          if (a === 'ok') { s.quad = order(q.map(function (p) { return { x: p.x / k, y: p.y / k }; })); s.rot = 0; s.out = render(s.src, s.quad, L, 0).toDataURL('image/jpeg', 0.9); draw(); store(kind, i, s); }
+          if (a === 'auto') { var f = detect(s.src); if (f) { st.q = f.map(function (p) { return { x: p.x * k, y: p.y * k }; }); cb.guess(); paint(); } else if (opt.toast) opt.toast('Could not find it. Please drag the box.'); return; }
+          if (a === 'sq') { cb.toggle(); return; }
+          if (a === 'full') { st.q = [{ x: 0, y: 0 }, { x: W, y: 0 }, { x: W, y: H }, { x: 0, y: H }]; paint(); return; }
+          if (a === 'ok') { s.quad = order(st.q.map(function (p) { return { x: p.x / k, y: p.y / k }; })); s.rot = 0; s.fit = true; s.out = render(s.src, s.quad, L, 0, true).toDataURL('image/jpeg', 0.9); draw(); store(kind, i, s); }
           ov.remove();
         };
       });
@@ -707,12 +766,13 @@
   function capEdit(src0, o) {
     return new Promise(function (ok) {
       var rot = 0, src = src0, photo = o.mode === 'photo', q = null, box = null;
-      var ov = capOverlay('<p>' + (photo ? 'Move the frame over the face and drag its corner to make it bigger or smaller.' : 'Drag the 4 dots onto the corners of the ' + capEsc(o.title || 'document') + ', then tap Done.') + '</p>' +
+      var ov = capOverlay('<p>' + (photo ? 'Move the frame over the face and drag its corner to make it bigger or smaller.' : 'Put the box on the ' + capEsc(o.title || 'document') + ': drag it to move, drag a side or a corner to size it. Then tap Done.') + '</p>' +
         '<div class="idc-adj-pic"><canvas></canvas>' + (photo ? '<span class="dot" data-n="r"></span>' : [0, 1, 2, 3].map(function (n) { return '<span class="dot" data-n="' + n + '"></span>'; }).join('')) + '</div>' +
         '<div class="idc-adj-btns"><button class="btn btn-quiet" type="button" data-a="l">↺ Turn</button><button class="btn btn-quiet" type="button" data-a="r">↻ Turn</button>' +
-        (photo ? '' : '<button class="btn btn-quiet" type="button" data-a="auto">Find edges</button><button class="btn btn-quiet" type="button" data-a="full">Whole picture</button>') +
+        (photo ? '' : '<button class="btn btn-quiet" type="button" data-a="auto">Find edges</button><button class="btn btn-quiet" type="button" data-a="sq">Free corners</button><button class="btn btn-quiet" type="button" data-a="full">Whole picture</button>') +
         '<button class="btn btn-quiet" type="button" data-a="no">Cancel</button><button class="btn btn-gold" type="button" data-a="ok">Done</button></div>', 'idc-cap');
-      var cv = ov.querySelector('canvas'), cx = cv.getContext('2d'), dots = ov.querySelectorAll('.dot'), W, H, k;
+      var cv = ov.querySelector('canvas'), cx = cv.getContext('2d'), dots = ov.querySelectorAll('.dot'), W, H, k, st = { q: null, W: 0, H: 0, square: true };
+      var cb = photo ? null : cropBox(ov.querySelector('.idc-adj-pic'), cv, st, paint);
       function setup(first) {
         var maxW = Math.min(window.innerWidth - 32, 900), maxH = window.innerHeight - 190; k = Math.min(maxW / src.width, maxH / src.height, 1.5);
         W = Math.round(src.width * k); H = Math.round(src.height * k); cv.width = W; cv.height = H;
@@ -720,10 +780,12 @@
         else {
           var f = null; if (first !== false) { try { var cards = o.mode === 'card' && o.pdf ? findCards(src) : []; f = cards.length ? cards[0] : detect(src); } catch (e) { f = null; } }
           q = f ? f.map(function (p) { return { x: p.x * k, y: p.y * k }; }) : [{ x: W * .06, y: H * .06 }, { x: W * .94, y: H * .06 }, { x: W * .94, y: H * .94 }, { x: W * .06, y: H * .94 }];
+          st.q = q; st.W = W; st.H = H; cb.guess();
         }
         paint();
       }
       function paint() {
+        if (!photo) { q = st.q; cb.place(); }
         cx.drawImage(src, 0, 0, W, H); cx.fillStyle = 'rgba(0,0,0,.5)'; cx.beginPath(); cx.rect(0, 0, W, H);
         if (photo) { cx.rect(box.x + box.w, box.y, -box.w, box.w * 1.25); } else { cx.moveTo(q[0].x, q[0].y); for (var j = 3; j >= 0; j--) cx.lineTo(q[j].x, q[j].y); cx.closePath(); }
         cx.fill('evenodd'); cx.strokeStyle = '#e0be7a'; cx.lineWidth = 2; cx.beginPath();
@@ -732,7 +794,7 @@
         dots.forEach(function (d) { var n = d.dataset.n; if (n === 'r') { d.style.left = (box.x + box.w) + 'px'; d.style.top = (box.y + box.w * 1.25) + 'px'; } else { d.style.left = q[+n].x + 'px'; d.style.top = q[+n].y + 'px'; } });
       }
       function clampBox() { box.w = Math.max(40, Math.min(box.w, W, H / 1.25)); box.x = Math.max(0, Math.min(W - box.w, box.x)); box.y = Math.max(0, Math.min(H - box.w * 1.25, box.y)); }
-      dots.forEach(function (d) {
+      if (photo) dots.forEach(function (d) {
         d.onpointerdown = function (e) {
           e.preventDefault(); e.stopPropagation(); d.setPointerCapture(e.pointerId); var n = d.dataset.n, r = cv.getBoundingClientRect();
           d.onpointermove = function (ev) { var x = Math.max(0, Math.min(W, ev.clientX - r.left)), y = Math.max(0, Math.min(H, ev.clientY - r.top));
@@ -749,8 +811,9 @@
         b.onclick = function () {
           var a = b.dataset.a;
           if (a === 'l' || a === 'r') { rot += a === 'r' ? 1 : -1; src = turnCanvas(src0, rot); setup(); return; }
-          if (a === 'auto') { var f = null; try { f = detect(src); } catch (e) { f = null; } if (f) { q = f.map(function (p) { return { x: p.x * k, y: p.y * k }; }); paint(); } else if (o.toast) o.toast('Could not find the edges. Please drag the dots.'); return; }
-          if (a === 'full') { q = [{ x: 0, y: 0 }, { x: W, y: 0 }, { x: W, y: H }, { x: 0, y: H }]; paint(); return; }
+          if (a === 'auto') { var f = null; try { f = detect(src); } catch (e) { f = null; } if (f) { st.q = f.map(function (p) { return { x: p.x * k, y: p.y * k }; }); cb.guess(); paint(); } else if (o.toast) o.toast('Could not find the edges. Please drag the box.'); return; }
+          if (a === 'sq') { cb.toggle(); return; }
+          if (a === 'full') { st.q = [{ x: 0, y: 0 }, { x: W, y: 0 }, { x: W, y: H }, { x: 0, y: H }]; paint(); return; }
           ov.remove(); if (a === 'no') return ok(null);
           var out;
           if (photo) { /* up to 1200 × 1500, enough for the photo on a 1200 dpi card; never enlarged beyond the original */ var sw0 = box.w / k, ow = Math.max(400, Math.min(1200, Math.round(sw0))); out = canvasOf(ow, Math.round(ow * 1.25)); var ctx0 = out.getContext('2d'); ctx0.imageSmoothingQuality = 'high'; ctx0.drawImage(src, box.x / k, box.y / k, sw0, sw0 * 1.25, 0, 0, out.width, out.height); }
@@ -758,7 +821,7 @@
             var qq = order(q.map(function (p) { return { x: p.x / k, y: p.y / k }; })), wq = (dist(qq[0], qq[1]) + dist(qq[3], qq[2])) / 2, hq = (dist(qq[0], qq[3]) + dist(qq[1], qq[2])) / 2, OW, OH;
             if (o.mode === 'card') { var land = wq >= hq; OW = land ? 1012 : 638; OH = land ? 638 : 1012; }
             else { var s2 = Math.min(1.6, 1800 / Math.max(wq, hq)); OW = Math.round(wq * s2); OH = Math.round(hq * s2); }
-            out = enhance(warp(src, qq, OW, OH));
+            out = o.mode === 'card' ? warpFit(src, qq, OW, OH) : enhance(warp(src, qq, OW, OH));
           }
           var url = out.toDataURL('image/jpeg', photo ? .95 : .9); ok({ url: url, data: url.split(',')[1], src: src, out: out });
         };

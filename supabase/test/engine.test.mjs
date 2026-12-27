@@ -1011,4 +1011,23 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
     const h5 = await call('deskBookingCheckIn', { token: ow, id: h3.id }); ok(h5.ok && (await call('deskStay', { token: ow, id: h5.stays[0] })).stay.rate === 3900, 'checked in'); } else ok(false, 'no ready room');
   console.log('hold rooms, rooms left: true');
   }
+  {
+  /* laundry counts that do not match, and bills found by any guest's name */
+  const its = (await call('deskLaundry', { token: ow })).linen.map(i => i.item), A = its[0], B = its[1];
+  const l1 = (await call('deskLaundryList', { token: ow, items: { [A]: 10, [B]: 4 } })).item;
+  const l2 = (await call('deskLaundryGive', { token: ow, id: l1.id, items: { [A]: 9, [B]: 5 } })).item;
+  ok(l2.asked[A] === 10 && l2.asked[B] === 4 && l2.items[A] === 9, 'the first list is kept ' + JSON.stringify(l2.asked));
+  const l3 = (await call('deskLaundryReturn', { token: ow, id: l1.id, items: { [A]: 7, [B]: 6 }, receive: true })).item;
+  ok(l3.status === 'Part returned' && l3.short[A] === 2 && l3.extra[B] === 1 && !l3.extra[A], 'short and extra ' + JSON.stringify([l3.short, l3.extra]));
+  const l4 = (await call('deskLaundryReturn', { token: ow, id: l1.id, items: { [A]: 2 }, receive: true })).item;
+  ok(l4.status === 'Returned' && l4.extra[B] === 1, 'all back, one extra');
+  const l5 = (await call('deskLaundryEdit', { token: ow, id: l1.id, part: 0, items: { [A]: 7, [B]: 5 } })).item; ok(l5.status === 'Returned' && !Object.keys(l5.extra).length, 'corrected: clear');
+  const rm = (await call('deskState', { token: ow })).rooms.filter(x => x.status === 'Ready' && !x.arriving)[0];
+  const c1 = await call('deskCheckIn', { token: ow, room: rm.room, guest: 'Bimal Searchman', phone: '9800077099', guests: 3, companions: ['Tulsi Findme', 'Gita Findme'], checkin: td, checkout: D(1), rate: 3000, waOk: true });
+  ok(c1.ok, 'in ' + JSON.stringify(c1).slice(0, 100));
+  await call('deskPay', { token: ow, id: c1.stay.id, amount: 3000, method: 'Cash' }); const o1 = await call('deskCheckOut', { token: ow, id: c1.stay.id, nights: 1 }); ok(o1.ok, 'out ' + JSON.stringify(o1).slice(0, 160));
+  for (const q of ['tulsi', 'findme gita', 'searchman', '9800077099', '98000 77099']) { const r = await call('deskBills', { token: ow, q }); ok(r.bills.length === 1 && /SEARCHMAN/i.test(r.bills[0].guest), 'found by ' + q + ' ' + r.bills.length); }
+  ok((await call('deskBills', { token: ow, q: 'nobodyhere' })).bills.length === 0, 'nothing');
+  console.log('laundry differences, bill search: true');
+  }
 }

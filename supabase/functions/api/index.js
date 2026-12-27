@@ -2201,7 +2201,7 @@ var DESK_SCHEMA = {
     ['laundry', 'At the laundry', 'n'], ['low', 'Warn when clean below', 'n'], ['active', 'Active'], ['group', 'Group'], ['wash', 'Goes to the laundry'], ['reuse', 'Kept for reuse (not washed yet)', 'n']] },
   laundry: { sheet: 'Laundry', cols: [['id', 'Laundry ID'], ['at', 'Listed at', 't'], ['by', 'Listed by'], ['status', 'Status'], ['items', 'Given to laundry', 's'], ['outBy', 'Given out (approved) by'],
     ['outAt', 'Given out at', 't'], ['returns', 'Returns (system)', 's'], ['back', 'Received back', 's'], ['short', 'Still at laundry / missing', 's'], ['total', 'Bill (₹)', 'n'],
-    ['prices', 'Prices used (system)', 's'], ['paid', 'Paid'], ['note', 'Note'], ['edited', 'Changes after approval'], ['drive', 'Drive record (file ID)', 's'], ['dkey', 'Drive record version (system)', 's']] },
+    ['prices', 'Prices used (system)', 's'], ['paid', 'Paid'], ['note', 'Note'], ['edited', 'Changes after approval'], ['drive', 'Drive record (file ID)', 's'], ['dkey', 'Drive record version (system)', 's'], ['asked', 'Listed before the count at hand-over', 's']] },
   linenlog: { sheet: 'Linen log', lazy: true, cols: [['at', 'Time', 't'], ['item', 'Item'], ['qty', 'Qty', 'n'], ['from', 'From'], ['to', 'To'], ['reason', 'Reason'], ['room', 'Room'], ['by', 'By']] },
   stocklog: { sheet: 'Stock log', cols: [['at', 'Date', 't'], ['item', 'Item'], ['change', 'Change', 'n'], ['left', 'Left', 'n'], ['reason', 'Reason'], ['room', 'Room'], ['by', 'By']] },
   staff: { sheet: 'Staff', cols: [['name', 'Name'], ['pin', 'PIN', 's'], ['role', 'Role'], ['active', 'Active'], ['role2', 'Second role'], ['phone', 'Phone', 's']] },
@@ -4676,7 +4676,22 @@ function deskCore(db, hooks) {
   api.bills = function (req) {
     var me = auth(req); needMgr(me);
     var merged = mergePartyBills(me); // a guest's rooms that still have separate bills go on one
-    return { merged: merged, bills: db.all('bills').slice(-60).reverse().map(function (b) { return { no: b.no, at: b.at, stay: b.stay, room: b.room, rooms: b.rooms || '', guest: b.guest, total: b.total, sent: b.sent, status: b.status || '', sendAt: b.sendAt || '', url: DESK_BILL_URL + b.id }; }) };
+    /* search (owner, 27 Dec 2026): every bill ever made, by the name on it, any other guest in those rooms, phone, room or bill number */
+    var q = String(req.q || '').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 60), qd = q.replace(/\D/g, ''), all = db.all('bills'), sees = can(me, 'guestphone');
+    function peopleOf(b) {
+      var ids = String(b.stays || '').split(/[,;\s]+/).concat([b.stay]), out = [];
+      db.all('stays').forEach(function (s) { if (ids.indexOf(s.id) < 0) return; [s.guest].concat(companionsOut(s.companions)).forEach(function (n) { if (n && String(n).toLowerCase() !== String(b.guest).toLowerCase() && out.indexOf(n) < 0) out.push(n); }); });
+      return out;
+    }
+    function hit(t) { t = ' ' + String(t || '').toLowerCase(); return q.split(' ').every(function (w) { return t.indexOf(w) >= 0; }); }
+    var found = !q ? all.slice(-60) : all.filter(function (b) {
+      if (hit(b.guest) || String(b.no).toLowerCase().indexOf(q) >= 0) return true;
+      if (/^\d{1,2}$/.test(q) && (Number(b.room) === Number(q) || String(b.rooms || '').split(/\D+/).indexOf(q) >= 0)) return true;
+      if (!sees) return false;
+      if (qd.length >= 4 && qd.length === q.replace(/[\s+()-]/g, '').length && digits(b.phone).indexOf(qd) >= 0) return true;
+      return peopleOf(b).some(hit);
+    }).slice(-100);
+    return { merged: merged, q: q, bills: found.reverse().map(function (b) { return { 'with': q && sees ? peopleOf(b) : [], no: b.no, at: b.at, stay: b.stay, room: b.room, rooms: b.rooms || '', guest: b.guest, total: b.total, sent: b.sent, status: b.status || '', sendAt: b.sendAt || '', url: DESK_BILL_URL + b.id }; }) };
   };
   /* Public: the QR code / link on a bill. Only the secret bill id opens it. */
   /* ================= Owner's own bills (Owner only) =================
@@ -5000,8 +5015,16 @@ function deskCore(db, hooks) {
     var c = laundryCalc(Object.assign({}, x, extra || {}));
     db.set('laundry', x, Object.assign({}, extra || {}, { back: JSON.stringify(c.back), short: JSON.stringify(c.short), total: c.total, status: x.status === 'Cancelled' ? 'Cancelled' : c.status }));
   }
+  function laundryAsked(x) { // the list before the count at hand-over, only when the count was different ({} = no difference); older lists have it in the note
+    if (x.asked) return jget(x.asked, {});
+    var m = /Counted at hand-over \(listed: ([^)]*(?:\([^)]*\)[^)]*)*)\)/.exec(String(x.note || '')), o = {};
+    if (m) m[1].split(', ').forEach(function (p) { var z = /^(\d+) × (.+)$/.exec(p); if (z) o[z[2]] = Number(z[1]); });
+    return o;
+  }
+  /* pieces that came back beyond what was given */
+  function laundryExtra(x) { var g = jget(x.items, {}), b = jget(x.back, {}), o = {}; Object.keys(b).forEach(function (k) { var d = Number(b[k] || 0) - Number(g[k] || 0); if (d > 0) o[k] = d; }); return o; }
   function laundryView(x, me) {
-    var v = { id: x.id, at: x.at, by: x.by, status: x.status, items: jget(x.items, {}), outBy: x.outBy, outAt: x.outAt, returns: jget(x.returns, []), back: jget(x.back, {}), short: jget(x.short, {}),
+    var v = { id: x.id, at: x.at, by: x.by, status: x.status, items: jget(x.items, {}), outBy: x.outBy, outAt: x.outAt, returns: jget(x.returns, []), back: jget(x.back, {}), short: jget(x.short, {}), extra: laundryExtra(x), asked: x.outAt ? laundryAsked(x) : {},
       note: x.note, edited: x.edited, paid: x.paid, drive: x.drive ? 'https://drive.google.com/file/d/' + x.drive + '/view' : '' };
     if (me.role !== 'Staff') { v.total = Number(x.total || 0); v.prices = jget(x.prices, {}); }
     return v;
@@ -5056,7 +5079,7 @@ function deskCore(db, hooks) {
       if (rest - fromRooms) linenMove(it, rest - fromRooms, 'store', 'laundry', 'Given to laundry ' + x.id + ' (from the store)', '', me.name);
     });
     var was = jget(x.items, {}), diff = JSON.stringify(was) !== JSON.stringify(n) ? ' (listed: ' + linenText(was) + ')' : '';
-    laundrySave(x, { items: JSON.stringify(n), prices: JSON.stringify(prices), outBy: me.name, outAt: stamp(), note: text((x.note ? x.note + ' · ' : '') + (diff ? 'Counted at hand-over' + diff : ''), 300) });
+    laundrySave(x, { items: JSON.stringify(n), asked: diff ? JSON.stringify(was) : '', prices: JSON.stringify(prices), outBy: me.name, outAt: stamp(), note: text((x.note ? x.note + ' · ' : '') + (diff ? 'Counted at hand-over' + diff : ''), 300) });
     return { item: laundryView(x, me) };
   };
   /* the laundry brings things back: they list what they brought (reception checks it next) */
@@ -5206,7 +5229,7 @@ function deskCore(db, hooks) {
     [v.items, v.back].forEach(function (o) { Object.keys(o).forEach(function (k) { keys[k] = 1; }); });
     function e(t) { return String(t == null ? '' : t).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); }
     var rows = Object.keys(keys).map(function (k) { var pr = Number(v.prices[k] || 0), b = Number(v.back[k] || 0);
-      return '<tr><td>' + e(k) + '</td><td>' + (v.items[k] || 0) + '</td><td>' + b + '</td><td>' + (v.short[k] || '') + '</td><td>₹' + pr + '</td><td>₹' + b * pr + '</td></tr>'; }).join('');
+      return '<tr><td>' + e(k) + '</td><td>' + (v.items[k] || 0) + '</td><td>' + b + '</td><td>' + (v.short[k] || (v.extra[k] ? '+' + v.extra[k] + ' extra' : '')) + '</td><td>₹' + pr + '</td><td>₹' + b * pr + '</td></tr>'; }).join('');
     return '<html><body style="font-family:Arial,sans-serif;font-size:12px"><h2>Nikadi Guest House · Laundry ' + e(x.id) + '</h2>' +
       '<p><b>Status:</b> ' + e(x.status) + '<br><b>Listed:</b> ' + e(x.at) + ' by ' + e(x.by) + '<br><b>Given out (approved):</b> ' + e(x.outAt || '—') + ' by ' + e(x.outBy || '—') + '</p>' +
       '<table border="1" cellpadding="5" cellspacing="0" style="border-collapse:collapse"><tr><th>Item</th><th>Given</th><th>Received back</th><th>Missing / still out</th><th>Price</th><th>Amount</th></tr>' + rows +

@@ -2092,7 +2092,19 @@
   /* ---------- Stock ---------- */
   /* ---------- Linen & laundry ---------- */
   var LAU = { data: null, month: null };
-  var LSTAT = { 'Waiting for approval': 'pend', 'At laundry': 'conf', 'Return to check': 'pend', 'Part returned': 'conf', 'Returned': 'done', 'Cancelled': 'canc' };
+  /* green only when everything given came back and nothing extra (owner, 27 Dec 2026) */
+  var LSTAT = { 'Waiting for approval': 'lwait', 'At laundry': 'lout', 'Return to check': 'lwait', 'Part returned': 'lpart', 'Returned': 'lok', 'Cancelled': 'canc' };
+  function lOver(x) { return lSum(x.extra) > 0; }
+  function lCls(x) { return x.status === 'Returned' && lOver(x) ? 'lover' : LSTAT[x.status] || 'lwait'; }
+  function lStat(x) { return x.status === 'Returned' ? (lOver(x) ? 'Returned, with extra' : 'All received') : x.status; }
+  function lChip(cls, label, o) { return lSum(o) ? '<span class="lx ' + cls + '">' + label + ': ' + esc(lText(o)) + '</span>' : ''; }
+  function lGap(a, b) { var o = {}; Object.keys(a || {}).forEach(function (k) { var d = Number(a[k] || 0) - Number((b || {})[k] || 0); if (d > 0) o[k] = d; }); return o; } // what a has more than b
+  function lMarks(x) { // every count that does not match, on one list
+    var asked = lSum(x.asked) ? x.asked : null, open = x.returns.filter(function (r) { return !r.okAt; })[0], got = lSum(x.back) > 0;
+    return (got ? lChip('less', 'Not received yet', x.short) + lChip('more', 'Extra received', x.extra) : '') +
+      (asked ? lChip('less', 'Given less than listed', lGap(asked, x.items)) + lChip('more', 'Given more than listed', lGap(x.items, asked)) : '') +
+      (open ? lChip('less', 'Laundry did not bring', lGap(x.short, open.items)) + lChip('more', 'Laundry brought extra', lGap(open.items, x.short)) : '');
+  }
   function lText(n) { return Object.keys(n || {}).filter(function (k) { return n[k]; }).map(function (k) { return n[k] + ' × ' + k; }).join(', ') || 'nothing'; }
   function lSum(n) { return Object.keys(n || {}).reduce(function (a, k) { return a + Number(n[k] || 0); }, 0); }
   function lLaundryRole() { return S.me && S.me.role === 'Laundry'; }
@@ -2112,9 +2124,9 @@
     });
     function card(x) {
       var act = fd && x.status === 'Waiting for approval' ? 'Count and give' : fd && x.status === 'Return to check' ? 'Count and receive' : lr && (x.status === 'At laundry' || x.status === 'Part returned') ? 'Bring back' : '';
-      return '<button type="button" class="bl bl-btn" data-l="' + esc(x.id) + '"><span class="t"><b><span class="st-pill s-' + (LSTAT[x.status] || 'pend') + '">' + esc(x.status) + '</span> ' + esc(x.id) + '</b>' +
-        '<small>' + esc(tShort(x.outAt || x.at)) + ' · ' + esc(x.outBy ? 'given by ' + x.outBy : 'listed by ' + x.by) + ' · ' + lSum(x.items) + ' pieces' + (lSum(x.back) ? ' · ' + lSum(x.back) + ' back' : '') + (lSum(x.short) && x.outAt && lSum(x.back) ? ' · <b class="warn-t">' + lSum(x.short) + ' still out</b>' : '') + '</small>' +
-        '<small>' + esc(lText(x.items)) + '</small></span><span class="a">' + (act ? '<span class="pill gold">' + act + '</span>' : x.total != null && lSum(x.back) ? inr(x.total) + (x.paid ? '<small>paid</small>' : '') : '') + '</span></button>';
+      return '<button type="button" class="bl bl-btn lcard c-' + lCls(x) + '" data-l="' + esc(x.id) + '"><span class="t"><b><span class="st-pill s-' + lCls(x) + '">' + esc(lStat(x)) + '</span> ' + esc(x.id) + '</b>' +
+        '<small>' + esc(tShort(x.outAt || x.at)) + ' · ' + esc(x.outBy ? 'given by ' + x.outBy : 'listed by ' + x.by) + ' · ' + lSum(x.items) + ' pieces' + (lSum(x.back) ? ' · ' + lSum(x.back) + ' back' : '') + '' + '</small>' +
+        '<small>' + esc(lText(x.items)) + '</small>' + lMarks(x) + '</span><span class="a">' + (act ? '<span class="pill gold">' + act + '</span>' : x.total != null && lSum(x.back) ? inr(x.total) + (x.paid ? '<small>paid</small>' : '') : '') + '</span></button>';
     }
     var cols = lr ? [['laundry', 'With you now']] : [['store', 'Clean in store'], ['reuse', 'Kept for reuse'], ['rooms', 'In rooms'], ['dirty', 'Used, to wash'], ['laundry', 'At laundry']];
     var table = '<div class="tbl-wrap"><table class="tbl lin stack"><thead><tr><th>Item</th>' + cols.map(function (c) { return '<th class="r">' + c[1] + '</th>'; }).join('') + (lr ? '' : '<th class="r">Total</th>') + (d.linen[0] && d.linen[0].price != null ? '<th class="r">Laundry ₹ / piece</th>' : '') + '</tr></thead><tbody>' +
@@ -2192,17 +2204,17 @@
   /* one laundry list */
   function openLaundry(x) {
     var d = LAU.data, fd = d.can.approve, lr = lLaundryRole(), me = S.me.name, body = openSheet('Laundry ' + x.id);
-    var keys = {}; [x.items, x.back].forEach(function (o) { Object.keys(o || {}).forEach(function (k) { keys[k] = 1; }); });
-    var money = x.prices != null, open = x.returns.filter(function (r) { return !r.okAt; })[0];
-    var h = '<p class="kicker"><span class="st-pill s-' + (LSTAT[x.status] || 'pend') + '">' + esc(x.status) + '</span></p>' +
+    var keys = {}; [x.items, x.back, x.asked].forEach(function (o) { Object.keys(o || {}).forEach(function (k) { keys[k] = 1; }); });
+    var got = lSum(x.back) > 0, money = x.prices != null, open = x.returns.filter(function (r) { return !r.okAt; })[0];
+    var h = '<p class="kicker"><span class="st-pill s-' + lCls(x) + '">' + esc(lStat(x)) + '</span></p>' +
       '<dl class="facts"><div><dt>Listed</dt><dd>' + esc(tShort(x.at)) + '<small> · ' + esc(x.by) + '</small></dd></div><div><dt>Given out (approved)</dt><dd>' + (x.outAt ? esc(tShort(x.outAt)) + '<small> · ' + esc(x.outBy) + '</small>' : 'Not yet') + '</dd></div></dl>' +
       '<div class="tbl-wrap"><table class="tbl stack"><thead><tr><th>Item</th><th class="r">Given</th><th class="r">Back</th><th class="r">Still out</th>' + (money ? '<th class="r">₹ / piece</th><th class="r">Amount</th>' : '') + '</tr></thead><tbody>' +
-      Object.keys(keys).map(function (k) { var b = Number(x.back[k] || 0), pr = money ? Number(x.prices[k] != null ? x.prices[k] : 0) : 0;
-        return '<tr><td>' + esc(k) + '</td><td class="r">' + (x.items[k] || 0) + '</td><td class="r">' + b + '</td><td class="r">' + (x.short[k] && x.outAt ? '<b class="warn-t">' + x.short[k] + '</b>' : '') + '</td>' + (money ? '<td class="r">' + inr(pr) + '</td><td class="r">' + inr(b * pr) + '</td>' : '') + '</tr>'; }).join('') +
+      Object.keys(keys).map(function (k) { var b = Number(x.back[k] || 0), ask = lSum(x.asked) ? Number(x.asked[k] || 0) : null, giv = Number(x.items[k] || 0), ov = x.extra[k] || 0, sh = x.outAt && got ? x.short[k] || 0 : 0, pr = money ? Number(x.prices[k] != null ? x.prices[k] : 0) : 0;
+        return '<tr' + (ov ? ' class="lr-more"' : sh ? ' class="lr-less"' : '') + '><td>' + esc(k) + '</td><td class="r">' + giv + (ask != null && ask !== giv ? '<small class="lx ' + (giv > ask ? 'more' : 'less') + '">listed ' + ask + '</small>' : '') + '</td><td class="r">' + b + (ov ? '<small class="lx more">' + ov + ' extra</small>' : '') + '</td><td class="r">' + (x.short[k] && x.outAt ? '<b class="' + (sh ? 'lx less' : '') + '">' + x.short[k] + '</b>' : '') + '</td>' + (money ? '<td class="r">' + inr(pr) + '</td><td class="r">' + inr(b * pr) + '</td>' : '') + '</tr>'; }).join('') +
       (money ? '<tr><td colspan="5"><b>Bill</b> <small class="muted">pieces received back × price</small></td><td class="r"><b>' + inr(x.total) + '</b></td></tr>' : '') + '</tbody></table></div>' +
       x.returns.map(function (r, i) {
         return '<div class="note' + (r.okAt ? (r.exact ? ' ok' : ' gold') : '') + '"><b>Return ' + (i + 1) + (r.okAt ? (r.exact ? ' · checked, exact' : ' · checked, different from their list') : ' · waiting to be checked') + '</b>' +
-          'Listed ' + esc(tShort(r.at)) + ' by ' + esc(r.by) + ': ' + esc(lText(r.items)) + (r.okAt ? '<br>Counted ' + esc(tShort(r.okAt)) + ' by ' + esc(r.okBy) + ': ' + esc(lText(r.got)) : '') +
+          'Listed ' + esc(tShort(r.at)) + ' by ' + esc(r.by) + ': ' + esc(lText(r.items)) + (r.okAt ? '<br>Counted ' + esc(tShort(r.okAt)) + ' by ' + esc(r.okBy) + ': ' + esc(lText(r.got)) + (r.exact ? '' : '<br>' + lChip('less', 'Counted less than they listed', lGap(r.items, r.got)) + lChip('more', 'Counted more than they listed', lGap(r.got, r.items))) : '') +
           (r.okAt && fd ? '<br><button class="linkbtn" type="button" data-er="' + i + '">' + (rcp() ? 'Ask to change this count' : 'Change this count') + '</button>' : '') + '</div>';
       }).join('') +
       (x.note ? '<div class="note"><b>Note</b>' + esc(x.note) + '</div>' : '') +
@@ -2254,7 +2266,7 @@
       edit: rcp() ? 'Write the right numbers and why. A manager approves the change.' : 'Write the right numbers. The linen count and the bill are corrected, and the change is noted.' }[mode];
     body.innerHTML = '<p class="small">' + intro + '</p><div class="lcount">' + items.map(function (k, n) {
         var v = start && start[k] ? start[k] : '', r = ref && ref[k] ? ref[k] : 0, gh = n === 0 || grpOf[items[n - 1]] !== grpOf[k] ? '<p class="lc-grp">' + esc(grpOf[k]) + '</p>' : '';
-        return gh + '<label class="lc-row"><span>' + esc(k) + (ref ? '<small>' + (r ? r + ' ' + refName : '&nbsp;') + '</small>' : '') + '</span><span class="lc-q"><button type="button" data-d="-1" aria-label="Less">−</button><input class="input" type="number" inputmode="numeric" min="0" max="500" data-k="' + esc(k) + '" value="' + v + '" placeholder="0"><button type="button" data-d="1" aria-label="More">+</button></span></label>';
+        return gh + '<label class="lc-row" data-row="' + esc(k) + '"><span>' + esc(k) + '<em class="lx" hidden></em>' + (ref ? '<small>' + (r ? r + ' ' + refName : '&nbsp;') + '</small>' : '') + '</span><span class="lc-q"><button type="button" data-d="-1" aria-label="Less">−</button><input class="input" type="number" inputmode="numeric" min="0" max="500" data-k="' + esc(k) + '" value="' + v + '" placeholder="0"><button type="button" data-d="1" aria-label="More">+</button></span></label>';
       }).join('') + '</div>' +
       '<div class="calc" id="lsum"></div>' +
       (mode === 'list' || mode === 'return' ? field('Note', '<input class="input" id="lnote" maxlength="200" placeholder="Optional">') : '') +
@@ -2265,6 +2277,11 @@
     function vals() { var o = {}; $$('input[data-k]', body).forEach(function (i) { var n = Math.max(0, Math.round(Number(i.value) || 0)); if (n) o[i.dataset.k] = n; }); return o; }
     function sum() {
       var o = vals(), diff = ref ? Object.keys(Object.assign({}, ref, o)).filter(function (k) { return Number(o[k] || 0) !== Number(ref[k] || 0); }) : [];
+      if (ref && mode !== 'edit') $$('.lc-row', body).forEach(function (w) { // a count that does not match lights up while counting
+        var k = w.dataset.row, now = Number(o[k] || 0), was = Number(ref[k] || 0), over = mode === 'receive' ? Math.max(0, now - Number(x.short[k] || 0)) : Math.max(0, now - was), less = Math.max(0, was - now), more = Math.max(over, now - was), em = $('em', w);
+        w.classList.toggle('lr-more', more > 0); w.classList.toggle('lr-less', !more && less > 0);
+        em.hidden = !(more || less); em.className = 'lx ' + (more ? 'more' : 'less'); em.textContent = more ? more + (mode === 'give' ? ' more than listed' : over ? ' extra, not on what we gave' : ' more than they listed') : less + (mode === 'return' ? ' not brought yet' : ' less than listed');
+      });
       $('#lsum', body).innerHTML = '<b>' + lSum(o) + ' pieces</b>' + (ref && (mode === 'give' || mode === 'receive') ? (diff.length ? ' · <span class="warn-t">different from their list: ' + esc(diff.map(function (k) { return k + ' ' + (ref[k] || 0) + ' → ' + (o[k] || 0); }).join(', ')) + '</span>' : ' · same as their list') : '');
     }
     $$('.lc-q', body).forEach(function (w) { w.onclick = function (e) { var b = e.target.closest('button'); if (!b) return; e.preventDefault(); var i = $('input', w); i.value = Math.max(0, Math.min(500, (Number(i.value) || 0) + Number(b.dataset.d))) || ''; sum(); }; });
@@ -3877,7 +3894,7 @@
     var b = $('#rcpt-new', v); if (b) b.onclick = function () { openReceipt({}); };
     $$('[data-rcpt]', v).forEach(function (x) { x.onclick = function () { openReceipt({ id: RCPT.list[+x.dataset.rcpt].id }); }; });
   }
-  var BILLS = { list: null };
+  var BILLS = { list: null, q: '', found: null, seq: 0 };
   function viewBills(v) {
     if (!BILLS.list) {
       v.innerHTML = '<div><p class="kicker">Front desk</p><h1>Bills</h1></div><div class="loading">Loading bills…</div>';
@@ -3885,14 +3902,40 @@
       return;
     }
     var L = BILLS.list;
-    v.innerHTML = '<div class="hrow"><div><p class="kicker">Front desk · last ' + L.length + '</p><h1>Bills</h1></div><button class="btn btn-quiet" type="button" id="brf">Refresh</button></div>' + receiptsBox() + ownBox() +
-      (L.length ? '<div class="list">' + L.map(function (b, i) {
-        if (/^Cancelled/.test(b.status || '')) return '<div class="bl" style="opacity:.6"><span class="t"><b>' + esc(b.guest) + '</b><small>' + esc(b.no) + ' · ' + esc(b.status) + '</small></span></div>';
-        return '<button type="button" class="bl bl-btn" data-i="' + i + '"><span class="t"><b>' + esc(b.guest) + '</b><small>' + esc(b.no) + (b.rooms ? ' · Rooms ' + esc(b.rooms) : ' · Room ' + esc(b.room)) + ' · ' + esc(dShort(b.at)) + (b.status === 'Scheduled' ? ' · emails ' + whenText(b.sendAt) : b.status === 'Sent' ? ' · emailed' : b.status ? ' · ' + b.status.toLowerCase() : '') + '</small></span><span class="a">' + inr(b.total) + '</span></button>';
-      }).join('') + '</div>' : '<p class="small">No bills yet. A bill is made automatically when a guest checks out (from 13 Nov 2026 onwards). Open it here to view, send or edit it.</p>');
-    $('#brf', v).onclick = function () { BILLS.list = null; OWN.list = null; RCPT.list = null; render(); };
-    wireOwnBox(v); wireReceiptsBox(v);
-    $$('[data-i]', v).forEach(function (x) { x.onclick = function () { openBill({ stay: L[+x.dataset.i].stay, no: L[+x.dataset.i].no }); }; });
+    function rows(L) {
+      return '<div class="list">' + L.map(function (b, i) {
+        var w = b['with'] && b['with'].length ? '<small>Also in the room: ' + b['with'].map(mark).join(', ') + '</small>' : '';
+        if (/^Cancelled/.test(b.status || '')) return '<div class="bl" style="opacity:.6"><span class="t"><b>' + mark(b.guest) + '</b><small>' + esc(b.no) + ' · ' + esc(b.status) + '</small>' + w + '</span></div>';
+        return '<button type="button" class="bl bl-btn" data-i="' + i + '"><span class="t"><b>' + mark(b.guest) + '</b><small>' + esc(b.no) + (b.rooms ? ' · Rooms ' + esc(b.rooms) : ' · Room ' + esc(b.room)) + ' · ' + esc(dShort(b.at)) + (b.status === 'Scheduled' ? ' · emails ' + whenText(b.sendAt) : b.status === 'Sent' ? ' · emailed' : b.status ? ' · ' + b.status.toLowerCase() : '') + '</small>' + w + '</span><span class="a">' + inr(b.total) + '</span></button>';
+      }).join('') + '</div>';
+    }
+    function mark(t) { // the words searched for, highlighted
+      var q = BILLS.q.trim().split(/\s+/).filter(Boolean).sort(function (a, b) { return b.length - a.length; }).map(function (x) { return x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); });
+      if (!q.length) return esc(t);
+      return String(t || '').split(new RegExp('(' + q.join('|') + ')', 'i')).map(function (p, n) { return n % 2 ? '<mark class="hit">' + esc(p) + '</mark>' : esc(p); }).join('');
+    }
+    v.innerHTML = '<div class="hrow"><div><p class="kicker">Front desk</p><h1>Bills</h1></div><button class="btn btn-quiet" type="button" id="brf">Refresh</button></div>' +
+      '<input class="input" type="search" id="bq" autocomplete="off" placeholder="Search any guest’s name, phone, room or bill no." aria-label="Search bills" value="' + esc(BILLS.q) + '" style="margin:0 0 14px">' +
+      '<div id="b-found"></div><div id="b-all">' + receiptsBox() + ownBox() +
+      (L.length ? '<p class="small">Last ' + L.length + ' bills</p>' + rows(L) : '<p class="small">No bills yet. A bill is made automatically when a guest checks out (from 13 Nov 2026 onwards). Open it here to view, send or edit it.</p>') + '</div>';
+    function wire(box, L) { $$('[data-i]', box).forEach(function (x) { x.onclick = function () { openBill({ stay: L[+x.dataset.i].stay, no: L[+x.dataset.i].no }); }; }); }
+    function drawFound() {
+      var on = BILLS.q.trim().length > 0, F = $('#b-found', v), A = $('#b-all', v); A.hidden = on; F.hidden = !on; if (!on) { F.innerHTML = ''; return; }
+      if (!BILLS.found) { F.innerHTML = '<div class="loading">Searching…</div>'; return; }
+      var ql = BILLS.q.trim().toLowerCase(), rc = (RCPT.list || []).map(function (r, i) { return { r: r, i: i }; }).filter(function (o) { return (o.r.guest + ' ' + o.r.no).toLowerCase().indexOf(ql) >= 0; });
+      F.innerHTML = (BILLS.found.length ? '<p class="small">' + BILLS.found.length + ' bill' + (BILLS.found.length === 1 ? '' : 's') + ' found</p>' + rows(BILLS.found) : '<p class="note">No bill with this name. A guest who is still staying gets the bill at check-out.</p>') +
+        (rc.length ? '<div class="sec-h"><h2>Payment receipts</h2></div><div class="list">' + rc.map(function (o) { return '<button type="button" class="bl bl-btn" data-rcpt="' + o.i + '"><span class="t"><b>' + mark(o.r.guest || '—') + '</b><small>' + esc(o.r.no) + ' · ' + esc(dShort(o.r.at)) + '</small></span><span class="a">' + inr(o.r.paid) + '</span></button>'; }).join('') + '</div>' : '');
+      wire(F, BILLS.found); $$('[data-rcpt]', F).forEach(function (x) { x.onclick = function () { openReceipt({ id: RCPT.list[+x.dataset.rcpt].id }); }; });
+    }
+    $('#bq', v).oninput = function () {
+      BILLS.q = this.value; var me = ++BILLS.seq; BILLS.found = null; drawFound(); if (!BILLS.q.trim()) return;
+      setTimeout(function () {
+        if (me !== BILLS.seq) return;
+        api('deskBills', { q: BILLS.q }).then(function (r) { if (me !== BILLS.seq) return; BILLS.found = r.bills; if ($('#b-found', v)) drawFound(); }, function (e) { if (me === BILLS.seq) { BILLS.found = []; drawFound(); toast(errText(e)); } });
+      }, 350);
+    };
+    $('#brf', v).onclick = function () { BILLS.list = null; OWN.list = null; RCPT.list = null; BILLS.q = ''; BILLS.found = null; BILLS.seq++; render(); };
+    wireOwnBox(v); wireReceiptsBox(v); wire($('#b-all', v), L); drawFound();
   }
 
   /* ---------- Owner's own bills (Owner only): write any bill by hand, nothing is sent from the guest house number ---------- */
