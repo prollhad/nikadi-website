@@ -4954,5 +4954,40 @@
 "Это Экадаши. В этот день услуга не работает, выберите другой день.",
 "这天是爱卡达西日，代购服务暂停，请选择其他日期。",
 "Es Ekadashi. Nuestro servicio de cupones no funciona ese día, elija otro."
+],
+"The menu is different every day.": [
+"মেনু প্রতিদিন আলাদা।",
+"मेन्यू हर दिन अलग होता है।",
+"Меню каждый день разное.",
+"菜单每天不同。",
+"El menú cambia cada día."
+],
+"The 10 items that usually come: rice, dal, chapati, paneer sabji, mixed vegetable sabji, pakora, salad, papad, chutney and sweet rice.": [
+"সাধারণত যে ১০টি পদ থাকে: ভাত, ডাল, চাপাটি, পনির সবজি, মিক্সড সবজি, পকোড়া, স্যালাড, পাঁপড়, চাটনি ও পায়েস।",
+"आम तौर पर मिलने वाली 10 चीज़ें: चावल, दाल, चपाती, पनीर सब्ज़ी, मिक्स सब्ज़ी, पकौड़ा, सलाद, पापड़, चटनी और खीर।",
+"Обычно входят 10 блюд: рис, дал, чапати, сабджи с паниром, овощное сабджи, пакора, салат, пападам, чатни и сладкий рис.",
+"通常包含的10样：米饭、豆汤、薄饼、奶酪蔬菜、杂蔬、炸蔬菜、沙拉、脆饼、酸辣酱和甜米粥。",
+"Los 10 platos habituales: arroz, dal, chapati, sabji de paneer, sabji de verduras, pakora, ensalada, papad, chutney y arroz dulce."
+],
+"Special Lunch Thali": [
+"স্পেশাল লাঞ্চ থালি",
+"स्पेशल लंच थाली",
+"Особый обеденный тхали",
+"特色午餐套餐",
+"Thali especial de almuerzo"
+],
+"Time from reception": [
+"সময় রিসেপশনে জানুন",
+"समय रिसेप्शन से पूछें",
+"Время уточните на стойке",
+"时间询前台",
+"Horario en recepción"
+],
+"The coupons are sold by ISKCON Mayapur, and the thali at Vrinda’s Pizzeria by Vrinda’s Pizzeria. We buy them for you at your request. Prices and timings can change, so reception confirms them first.": [
+"কুপন বিক্রি করে ISKCON মায়াপুর, আর থালিটি বিক্রি করে Vrinda’s Pizzeria। আপনার অনুরোধে আমরা কিনে দিই। দাম ও সময় বদলাতে পারে, তাই রিসেপশন আগে নিশ্চিত করে।",
+"कूपन ISKCON मायापुर बेचता है, और थाली Vrinda’s Pizzeria बेचता है। आपके कहने पर हम ख़रीद देते हैं। कीमत और समय बदल सकते हैं, इसलिए रिसेप्शन पहले पुष्टि करता है।",
+"Купоны продаёт ISKCON Маяпур, а тхали продаёт Vrinda’s Pizzeria. Мы покупаем их по вашей просьбе. Цены и время могут меняться, поэтому стойка регистрации сначала их уточнит.",
+"餐券由 ISKCON Mayapur 出售，套餐由 Vrinda’s Pizzeria 出售。我们应您的要求代买。价格和时间可能变化，前台会先确认。",
+"Los cupones los vende ISKCON Mayapur, y el thali lo vende Vrinda’s Pizzeria. Los compramos a petición suya. Los precios y horarios pueden cambiar, por eso recepción los confirma primero."
 ]
 }
