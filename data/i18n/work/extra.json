@@ -4962,26 +4962,12 @@
 "菜单每天不同。",
 "El menú cambia cada día."
 ],
-"The 10 items that usually come: rice, dal, chapati, paneer sabji, mixed vegetable sabji, pakora, salad, papad, chutney and sweet rice.": [
-"সাধারণত যে ১০টি পদ থাকে: ভাত, ডাল, চাপাটি, পনির সবজি, মিক্সড সবজি, পকোড়া, স্যালাড, পাঁপড়, চাটনি ও পায়েস।",
-"आम तौर पर मिलने वाली 10 चीज़ें: चावल, दाल, चपाती, पनीर सब्ज़ी, मिक्स सब्ज़ी, पकौड़ा, सलाद, पापड़, चटनी और खीर।",
-"Обычно входят 10 блюд: рис, дал, чапати, сабджи с паниром, овощное сабджи, пакора, салат, пападам, чатни и сладкий рис.",
-"通常包含的10样：米饭、豆汤、薄饼、奶酪蔬菜、杂蔬、炸蔬菜、沙拉、脆饼、酸辣酱和甜米粥。",
-"Los 10 platos habituales: arroz, dal, chapati, sabji de paneer, sabji de verduras, pakora, ensalada, papad, chutney y arroz dulce."
-],
 "Special Lunch Thali": [
 "স্পেশাল লাঞ্চ থালি",
 "स्पेशल लंच थाली",
 "Особый обеденный тхали",
 "特色午餐套餐",
 "Thali especial de almuerzo"
-],
-"Time from reception": [
-"সময় রিসেপশনে জানুন",
-"समय रिसेप्शन से पूछें",
-"Время уточните на стойке",
-"时间询前台",
-"Horario en recepción"
 ],
 "The coupons are sold by ISKCON Mayapur, and the thali at Vrinda’s Pizzeria by Vrinda’s Pizzeria. We buy them for you at your request. Prices and timings can change, so reception confirms them first.": [
 "কুপন বিক্রি করে ISKCON মায়াপুর, আর থালিটি বিক্রি করে Vrinda’s Pizzeria। আপনার অনুরোধে আমরা কিনে দিই। দাম ও সময় বদলাতে পারে, তাই রিসেপশন আগে নিশ্চিত করে।",
@@ -5010,5 +4996,12 @@
 "Vrinda’s бесплатно доставляет в отель. Тарелки и ложки просто попросите на стойке регистрации.",
 "Vrinda’s 免费送到酒店。只需向前台索取盘子和勺子。",
 "Vrinda’s entrega gratis en el hotel. Solo pida platos y cucharas en recepción."
+],
+"The 10 items that usually come: rice, sambar, curry, palya (dry vegetable), chapati, raita, kosambari (dal salad), pakoda, papad and payasam (sweet).": [
+"সাধারণত যে ১০টি পদ থাকে: ভাত, সাম্বার, কারি, পাল্যা (শুকনো সবজি), চাপাটি, রায়তা, কোসাম্বরি (ডালের স্যালাড), পকোড়া, পাঁপড় ও পায়সম (মিষ্টি)।",
+"आम तौर पर मिलने वाली 10 चीज़ें: चावल, सांभर, करी, पल्या (सूखी सब्ज़ी), चपाती, रायता, कोसंबरी (दाल सलाद), पकौड़ा, पापड़ और पायसम (मिठाई)।",
+"Обычно входят 10 блюд: рис, самбар, карри, палья (сухие овощи), чапати, райта, косамбари (салат из дала), пакода, пападам и паясам (сладкое).",
+"通常包含的10样：米饭、桑巴汤、咖喱、干炒蔬菜（palya）、薄饼、酸奶酱、豆沙拉（kosambari）、炸蔬菜、脆饼和甜点（payasam）。",
+"Los 10 platos habituales: arroz, sambar, curry, palya (verdura salteada), chapati, raita, kosambari (ensalada de dal), pakoda, papad y payasam (dulce)."
 ]
 }

@@ -5472,7 +5472,7 @@ function deskCore(db, hooks) {
   var COUPONS = [['gada', 'Gada Prasadam Hall', [['lunch', 'Prasadam Lunch', '1:00 to 2:00 PM', 80], ['dinner', 'Prasadam Dinner', '8:30 to 9:30 PM', 50]]], ['gita', 'Gita Prasadam Hall', [['lunch', 'Prasadam Lunch', '1:00 to 1:30 PM', 70], ['dinner', 'Prasadam Dinner', '8:30 to 9:00 PM', 45]]],
     ['sulabh', 'Sulabh Prasadam Hall', [['lunch', 'Prasadam Lunch', '12:00 to 4:00 PM', 50]]], ['ishodyan', 'Ishodyan Bhavan Thali', [['lunch', 'Prasadam Lunch', '1:00 to 2:00 PM', 150], ['dinner', 'Prasadam Dinner', '8:30 to 9:00 PM', 100]]],
     ['prabhupada', 'Vamsi Prasadam Hall (Prabhupada Kitchen)', [['lunch', 'Prasadam Lunch', '1:00 to 2:00 PM', 150], ['special', 'Prabhupada Thali (Royal Thali)', '1:00 to 2:00 PM', 300], ['dinner', 'Prasadam Dinner', '7:45 to 9:00 PM', 80]]],
-    ['vrinda', 'Vrinda’s Pizzeria', [['thali', 'Special Lunch Thali', 'Time from reception', 250]]]]; // Vrinda’s: owner, 28 Dec; not an ISKCON coupon
+    ['vrinda', 'Vrinda’s Pizzeria', [['thali', 'Special Lunch Thali', '12:00 to 2:30 PM', 250]]]]; // Vrinda’s: owner, 28 Dec; not an ISKCON coupon
   /* Ekadashi: our coupon service is off (owner, 28 Dec 2026). 2027 from ISKCON Asansol's calendar, checked against the moon at Mayapur; Jan 2028 worked out the same way. Add 2028 at the end of 2027. */
   var EKADASHI = '2027-01-03 2027-01-19 2027-02-02 2027-02-17 2027-03-04 2027-03-19 2027-04-02 2027-04-17 2027-05-02 2027-05-16 2027-06-01 2027-06-15 2027-06-30 2027-07-14 2027-07-30 2027-08-13 2027-08-28 2027-09-12 2027-09-26 2027-10-11 2027-10-26 2027-11-10 2027-11-24 2027-12-09 2027-12-23 2028-01-08 2028-01-22'.split(' ');
   function couponList() {
