@@ -55,7 +55,9 @@
     too_early: 'This booking starts on a later date. If the guest came early, edit the booking dates first.', too_many_requests: 'Too many requests. Try again later.'
   };
   if ('serviceWorker' in navigator) { var hadSw = !!navigator.serviceWorker.controller, swReloaded = false;
-    navigator.serviceWorker.addEventListener('controllerchange', function () { if (hadSw && !swReloaded) { swReloaded = true; location.reload(); } }); } // show a new version straight away
+    navigator.serviceWorker.addEventListener('controllerchange', function () { if (!hadSw || swReloaded) return; swReloaded = true;
+      (function go() { if (window.NikadiID && NikadiID.busy()) return setTimeout(go, 3000); location.reload(); })(); }); } // never reload while an ID photo is being taken
+    // show a new version straight away
   function errText(c) { c = c && c.message || c; return ERR[c] || (/pdf|canvas|html2canvas/i.test(String(c)) ? ERR.pdf_tools_failed : ERR.server_error); }
 
   /* send less data: the server answers "same" when nothing changed since our last copy */
@@ -1939,7 +1941,7 @@
     wireSegs(body);
     $('#go', body).onclick = function () {
       submit(this, $('#err', body), 'deskPay', { id: s.id, amount: $('#f-amt', body).value.replace(/[^\d]/g, ''), method: segVal(body, 'method'), ref: $('#f-ref', body).value, note: $('#f-note', body).value },
-        function (res) { vibrate(); toast('Payment saved'); closeSheet(); drawStay(parentBody, res.stay); });
+        function (res) { vibrate(); toast(res.shared ? 'Saved: ' + res.shared.map(function (x) { return inr(x.amount) + ' to room ' + x.room; }).join(', ') : 'Payment saved'); closeSheet(); drawStay(parentBody, res.stay); });
     };
   }
 

@@ -1761,11 +1761,23 @@ function deskCore(db, hooks) {
     lockedOut(me, s);
     var amt = money(req.amount); if (!(amt > 0)) fail('invalid_amount');
     if (METHODS.indexOf(req.method) < 0) fail('method_required');
-    db.add('payments', { id: id('P'), at: stamp(), stay: s.id, room: s.room, amount: amt, method: req.method, note: text(req.note, 120) || (s.status === 'Checked out' ? 'Paid after check-out' : ''), by: me.name, booking: s.booking || '', ref: text(req.ref, 40) });
-    recompute(s);
-    afterChange(s, me, s.roomTotal);
-    ensureReceipt(s, me); // the payment receipt fills itself in
-    return { stay: stayView(s, me) };
+    /* One payment for several rooms of the same booking: this room takes what it still owes, the rest goes to the other rooms that still owe. */
+    var parts = [{ s: s, amt: amt }], over = amt - Math.max(0, Number(s.balance) || 0);
+    if (over > 0 && s.booking && s.status === 'In house') {
+      db.all('stays').forEach(function (x) {
+        var due = Number(x.balance) || 0; if (x.id === s.id || x.booking !== s.booking || x.status !== 'In house' || x.comp || !(due > 0) || !(over > 0)) return;
+        var a = Math.min(over, due); over -= a; parts[0].amt -= a; parts.push({ s: x, amt: a });
+      });
+      parts = parts.filter(function (p) { return p.amt > 0; });
+    }
+    var many = parts.length > 1 || parts[0].s !== s, whole = many ? 'Part of ₹' + amt + ' paid for rooms ' + parts.map(function (p) { return p.s.room; }).join(', ') : '';
+    parts.forEach(function (p) {
+      db.add('payments', { id: id('P'), at: stamp(), stay: p.s.id, room: p.s.room, amount: p.amt, method: req.method, note: text([text(req.note, 120), whole].filter(Boolean).join(' · '), 160) || (s.status === 'Checked out' ? 'Paid after check-out' : ''), by: me.name, booking: p.s.booking || '', ref: text(req.ref, 40) });
+      recompute(p.s);
+      afterChange(p.s, me, p.s.roomTotal);
+      ensureReceipt(p.s, me); // the payment receipt fills itself in
+    });
+    return { stay: stayView(s, me), shared: many ? parts.map(function (p) { return { room: p.s.room, amount: p.amt }; }) : null };
   };
 
   /* Give money back to a guest from a room bill (overpaid, item cancelled, …). Receptionists: needs approval. */
@@ -4979,7 +4991,16 @@ function deskCore(db, hooks) {
     return { booking: bookingView(b, me) };
   };
 
-  /* Guest arrives: one stay per room; the advance moves onto the room bills (split evenly). */
+  /* Share one amount over rooms by what each room costs: paid in full = every room gets exactly its own price; part paid = the same part of each room.
+     Whole rupees; anything above the total goes on the first room. */
+  function shareOut(amt, costs) {
+    var tot = costs.reduce(function (a, c) { return a + c; }, 0), use = Math.min(amt, tot), left = use;
+    var out = costs.map(function (c) { var x = tot > 0 ? Math.floor(use * c / tot) : 0; left -= x; return x; });
+    out.forEach(function (x, i) { var add = Math.min(left, costs[i] - x); if (add > 0) { out[i] += add; left -= add; } });
+    out[0] += left + (amt - use);
+    return out;
+  }
+  /* Guest arrives: one stay per room; the advance moves onto the room bills by each room's own price. */
   api.bookingCheckIn = function (req) {
     var me = auth(req); needMgr(me);
     var b = find('bookings', 'id', req.id) || fail('no_booking');
@@ -4990,7 +5011,7 @@ function deskCore(db, hooks) {
     rooms.forEach(function (n) { var r = room(n); if (r.status !== 'Ready') fail(r.status === 'Occupied' ? 'room_occupied' : 'room_not_clean'); });
     var cin = b.checkin < today() ? today() : b.checkin;
     if (dayNum(b.checkout) <= dayNum(cin)) fail('bad_dates');
-    var left = Number(b.advancePaid || 0) - Number(b.refunded || 0), each = Math.floor(left / rooms.length), guestsLeft = Number(b.guests);
+    var left = Number(b.advancePaid || 0) - Number(b.refunded || 0), guestsLeft = Number(b.guests);
     var made = [];
     memberSync(b);
     /* rooms of different types on the usual / member price: each room is billed at its own type's price */
@@ -5000,18 +5021,22 @@ function deskCore(db, hooks) {
     var noteMem = isMemNote(b.rateNote) ? ' · ' + b.rateNote : '';
     var nn0 = nightsBetween(cin, b.checkout), gr = rooms.map(function (n, i) { return Number(rateOf(i)) * nn0; }), grT = gr.reduce(function (a, x) { return a + x; }, 0), dLeft = b.discKind === 'amt' ? Math.min(Number(b.discount) || 0, grT) : 0, dAll = dLeft;
     var discFor = function (i) { if (b.discKind !== 'amt') return Number(b.discVal) || 0; var d = i === rooms.length - 1 ? dLeft : Math.min(dLeft, grT ? Math.floor(dAll * gr[i] / grT) : 0); dLeft -= d; return d; };
+    var made2 = [];
     rooms.forEach(function (n, i) {
       var g = Math.min(DESK_MAX_GUESTS, Math.max(1, Math.ceil(guestsLeft / (rooms.length - i)))); guestsLeft -= g;
       var s = db.add('stays', { id: id('S'), room: n, guest: b.guest, phone: b.phone, guests: g, checkin: cin, checkout: b.checkout, nights: nightsBetween(cin, b.checkout),
         rate: rateOf(i), discKind: b.discKind || '', discVal: discFor(i), rateNote: 'Booking ' + b.id + (rooms.length > 1 ? ' · ' + rooms.length + ' rooms' : '') + noteMem, status: 'In house', roomTotal: 0, extras: 0, paid: 0, balance: 0,
         notes: b.notes, inBy: me.name, inAt: stamp(), outBy: '', outAt: '', booking: b.id, comp: b.comp || '', compRef: b.comp ? b.compRef || '' : '', waOk: b.waOk === 'Yes' ? 'Yes' : 'No', waOffers: 'No' });
-      var share = i === 0 ? left - each * (rooms.length - 1) : each;
-      if (share > 0) db.add('payments', { id: id('P'), at: stamp(), stay: s.id, room: n, amount: share, method: FROM_ADV, note: 'Advance from booking ' + b.id, by: me.name, booking: b.id, ref: '' });
-      recompute(s);
+      recompute(s); made2.push(s);
       db.set('rooms', room(n), { status: 'Occupied', stay: s.id, updated: stamp(), by: me.name });
       freeWater(n, me.name, s.id);
       if (i === 0) welcomeMsgs(s);
       made.push(s.id);
+    });
+    if (left > 0) shareOut(left, made2.map(function (s) { return Math.max(0, Number(s.roomTotal) || 0); })).forEach(function (share, i) {
+      var s = made2[i]; if (!(share > 0)) return;
+      db.add('payments', { id: id('P'), at: stamp(), stay: s.id, room: s.room, amount: share, method: FROM_ADV, note: 'Advance from booking ' + b.id, by: me.name, booking: b.id, ref: '' });
+      recompute(s);
     });
     db.set('bookings', b, { status: 'Checked in', closedBy: me.name, closedAt: stamp(), closeNote: 'Checked in to room ' + rooms.join(', ') });
     return { stays: made, booking: bookingView(b, me) };

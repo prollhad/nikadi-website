@@ -1040,3 +1040,13 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 @media(max-width:700px){.ltbl th,.ltbl td{padding-left:8px;padding-right:8px}.ltbl th{letter-spacing:.06em}}
 
 .cpk{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0}.cpk h3{margin:0 0 4px;font-size:1.1rem}.cpr{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:9px 0;border-top:1px solid var(--line-soft,var(--line))}.cpr small{display:block;color:var(--muted)}.cpr .cpp{color:var(--gold-hi,#e0be7a)}.cpr .cpi{width:84px;padding:8px}.cpr .lc-q{gap:4px}.cpr .lc-q .input{width:46px;padding:8px 2px}.cpr.ed{grid-template-columns:78px minmax(0,1fr) 72px;gap:8px}.cpr.ed .input{padding:10px 8px;font-size:.92rem}.cpo{display:flex;gap:12px;align-items:center;justify-content:space-between}.cpo small{display:block;color:var(--muted)}
+
+/* camera inside the app (ID copies) */
+.idc-cam{position:fixed;inset:0;z-index:310;background:#000;color:#fff;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.idc-cam-top{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;font-size:1rem}
+.idc-cam-top .idc-x{width:44px;height:44px;border:0;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;font-size:1.1rem}
+.idc-cam-pic{flex:1;min-height:0;position:relative}.idc-cam-pic video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.idc-cam-pic p{position:absolute;inset:0;margin:0;display:flex;align-items:center;justify-content:center;color:#ddd}.idc-cam-pic p[hidden]{display:none}
+.idc-cam-bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:16px 16px 22px}
+.idc-cam-bar [data-c="file"]{justify-self:start;border:1px solid rgba(255,255,255,.4);border-radius:12px;background:none;color:#fff;font:inherit;font-size:.85rem;line-height:1.3;padding:9px 13px}
+.idc-shot{width:74px;height:74px;border-radius:50%;border:5px solid #fff;background:#e0be7a;box-shadow:inset 0 0 0 3px #000}.idc-shot:disabled{opacity:.35}

@@ -482,6 +482,12 @@
 "name": "Room.jpg",
 "src": "/img/confirm/room.jpg",
 "thumb": "/img/confirm/room.jpg"
+},
+{
+"cat": "Other",
+"name": "Vrindas Logo.webp",
+"src": "/img/vrindas-logo.webp",
+"thumb": "/img/vrindas-logo.webp"
 }
 ]
 }

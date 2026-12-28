@@ -19,7 +19,8 @@
   /* ---------------- image helpers ---------------- */
   function loadImage(src) { return new Promise(function (ok, bad) { var im = new Image(); im.onload = function () { ok(im); }; im.onerror = bad; im.src = src; }); }
   function fileToImage(file) {
-    return new Promise(function (ok, bad) { var fr = new FileReader(); fr.onload = function () { loadImage(fr.result).then(ok, bad); }; fr.onerror = bad; fr.readAsDataURL(file); });
+    var u = URL.createObjectURL(file); /* opened straight from the file: big phone photos do not fill the memory */
+    return loadImage(u).then(function (im) { setTimeout(function () { URL.revokeObjectURL(u); }, 30000); return im; }, function (e) { URL.revokeObjectURL(u); throw e; });
   }
   function canvasOf(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
   /* the original photo, limited to 2600 px on the long side (keeps detail, keeps memory sane on phones) */
@@ -28,6 +29,35 @@
     var c = canvasOf(Math.round((im.naturalWidth || im.width) * k), Math.round((im.naturalHeight || im.height) * k));
     c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
     return c;
+  }
+
+  /* ---------------- camera inside the app ----------------
+     Phones often close the app in the background while their own camera is open, and the photo is lost. So the camera opens here.
+     camera(name) → Promise of a canvas, 'file' (choose a photo or PDF), 'fail' (no camera / not allowed) or null (closed). */
+  var working = 0;
+  function camera(name) {
+    var md = navigator.mediaDevices; if (!md || !md.getUserMedia) return Promise.resolve('fail');
+    working++;
+    return new Promise(function (ok) {
+      var stream = null, over = false, ov = document.createElement('div'); ov.className = 'idc-cam';
+      ov.innerHTML = '<div class="idc-cam-top"><b></b><button type="button" class="idc-x" data-c="no" aria-label="Close">✕</button></div><div class="idc-cam-pic"><video playsinline muted autoplay></video><p>Opening the camera…</p></div>' +
+        '<div class="idc-cam-bar"><button type="button" data-c="file">Photo or PDF<br>from phone</button><button type="button" class="idc-shot" data-c="shot" aria-label="Take the photo" disabled></button><span></span></div>';
+      ov.querySelector('b').textContent = name; document.body.appendChild(ov);
+      var v = ov.querySelector('video'), msg = ov.querySelector('p'), shot = ov.querySelector('.idc-shot');
+      function done(r) { if (over) return; over = true; working--; if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); v.srcObject = null; ov.remove(); ok(r); }
+      ov.querySelector('[data-c="no"]').onclick = function () { done(null); };
+      ov.querySelector('[data-c="file"]').onclick = function () { done('file'); };
+      shot.onclick = function () {
+        if (!v.videoWidth) return;
+        try { var c = canvasOf(v.videoWidth, v.videoHeight); c.getContext('2d').drawImage(v, 0, 0); done(baseCanvas(c)); } catch (e) { done('fail'); }
+      };
+      v.onloadeddata = function () { msg.hidden = true; shot.disabled = false; };
+      md.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 2560 }, height: { ideal: 1440 } } }).then(function (s) {
+        if (over) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
+        stream = s; v.srcObject = s; var p = v.play(); if (p && p.catch) p.catch(function () {});
+        setTimeout(function () { if (!v.videoWidth) done('fail'); }, 8000);
+      }, function () { done('fail'); });
+    });
   }
 
   /* ---------------- find the card in the photo ----------------
@@ -349,7 +379,7 @@
     opt = opt || {};
     var token = {}; el._idc = token;
     function alive() { return el.isConnected && el._idc === token; }
-    var st = opt.stay || null;
+    var st = opt.stay || null, busyAt = {};
     var state = { kind: opt.kind || 'id', pages: { id: 1, pp: 1 }, slots: { id: [], pp: [] }, info: { guest: st ? st.guest : '', room: st ? String(st.room) : '', date: opt.today || '' } };
     /* show enough pages to hold every filled slot of this kind (each page holds LAYOUTS[kind].per slots) */
     function fitPages(kind) { var S = state.slots[kind], last = -1; for (var i = 0; i < S.length; i++) if (S[i]) last = i; state.pages[kind] = Math.max(state.pages[kind], Math.floor(last / LAYOUTS[kind].per) + 1, 1); }
@@ -386,7 +416,7 @@
         var start = p * L.per, slots = '';
         for (var j = 0; j < L.per; j++) {
           var i = start + j, name = slotName(state.kind, i), s = S[i];
-          slots += '<div class="idc-slot' + (s ? ' full' : '') + '" data-i="' + i + '" style="width:' + L.w + 'mm;height:' + L.h + 'mm" tabindex="0" role="button" aria-label="' + esc(name) + '">' +
+          slots += '<div class="idc-slot' + (s ? ' full' : '') + (busyAt[state.kind + i] ? ' busy' : '') + '" data-i="' + i + '" style="width:' + L.w + 'mm;height:' + L.h + 'mm" tabindex="0" role="button" aria-label="' + esc(name) + '">' +
             (s && s.out ? '<img alt="' + esc(name) + '" src="' + s.out + '">' : s ? '<span class="idc-ph"><small>' + (s.failed ? 'Could not open the saved copy' : 'Opening saved copy…') + '</small></span>' : '<span class="idc-ph"><b>' + esc(name) + '</b><small>Drop photo here or tap</small></span>') +
             '<span class="idc-tag">' + esc(name) + '</span>' +
             (st && s ? '<span class="idc-st ' + (s.saving ? 'ing' : s.saved ? 'ok' : 'bad') + '">' + (s.saving ? 'Saving…' : s.saved ? 'Saved ✓' : '<button type="button" data-retry="' + i + '">Not saved · retry</button>') + '</span>' : '') +
@@ -412,10 +442,8 @@
         pagesHTML(L, S) +
         '<div class="idc-addpage-wrap"><button class="btn btn-line" type="button" id="idc-addpage">+ Add another page</button>' +
         (state.pages[state.kind] > 1 && pageEmpty(state.pages[state.kind] - 1) ? '<button class="btn btn-quiet danger" type="button" id="idc-delpage">Remove empty page</button>' : '') +
-        '</div>' +
-        '<input type="file" accept="image/*,application/pdf,.pdf" id="idc-file" hidden>';
+        '</div>';
       fit();
-      var file = el.querySelector('#idc-file');
       el.querySelectorAll('[data-kind]').forEach(function (b) { b.onclick = function () { state.kind = b.dataset.kind; draw(); }; });
       if (!st) {
         var heads = function () { var np = state.pages[state.kind]; el.querySelectorAll('.idc-head span').forEach(function (x, p) { x.textContent = headText(p, np); }); };
@@ -436,7 +464,6 @@
         sl.ondragleave = function () { sl.classList.remove('over'); };
         sl.ondrop = function (e) { e.preventDefault(); sl.classList.remove('over'); var f = e.dataTransfer.files && e.dataTransfer.files[0]; if (f) take(i, f); };
       });
-      file.onchange = function () { if (file.files[0] && target >= 0) take(target, file.files[0]); file.value = ''; };
       el.querySelectorAll('[data-retry]').forEach(function (b) { b.onclick = function () { var i = +b.dataset.retry; store(state.kind, i, state.slots[state.kind][i]); }; });
     }
     /* paste a photo: goes into the first empty box */
@@ -449,7 +476,26 @@
     });
     /* a saved copy has no original photo on this device: use the saved picture itself for Adjust / rotate */
     var target = -1;
-    function pick(i) { var f = el.querySelector('#idc-file'); if (!f) return; target = i; f.click(); }
+    /* The file boxes live outside the page part that is redrawn, so a redraw while the phone's camera or gallery is open cannot lose the photo. */
+    document.querySelectorAll('.idc-in').forEach(function (x) { x.remove(); });
+    function fileBox(accept, cam) {
+      var f = document.createElement('input'); f.type = 'file'; f.accept = accept; f.className = 'idc-in'; f.hidden = true; if (cam) f.setAttribute('capture', 'environment');
+      f.onchange = function () { var x = f.files[0]; if (x && target >= 0 && alive()) take(target, x); f.value = ''; };
+      document.body.appendChild(f); return f;
+    }
+    var anyFile = fileBox('image/*,application/pdf,.pdf'), camFile = fileBox('image/*', true);
+    var phone = !!(root.matchMedia && root.matchMedia('(pointer: coarse)').matches);
+    function pick(i) {
+      target = i; if (!phone) { anyFile.click(); return; }
+      camera(slotName(state.kind, i)).then(function (r) {
+        if (!r || !alive()) return;
+        if (typeof r !== 'string') return take(i, r);
+        /* the phone only opens its gallery or camera from a tap, so ask with buttons */
+        var bad = r === 'fail', ov = overlay('<p><b>' + esc(slotName(state.kind, i)) + '</b></p>' + (bad ? '<p class="idc-pdf-help">The camera could not open here. Allow the camera for this app in the phone\'s settings, or use one of these:</p>' : '') +
+          '<div class="idc-adj-btns">' + (bad ? '<button class="btn btn-gold" type="button" data-a="cam">Use the phone\'s camera</button>' : '') + '<button class="btn ' + (bad ? 'btn-quiet' : 'btn-gold') + '" type="button" data-a="file">Choose photo or PDF</button><button class="btn btn-quiet" type="button" data-a="no">Cancel</button></div>');
+        ov.querySelectorAll('[data-a]').forEach(function (b) { b.onclick = function () { ov.remove(); if (b.dataset.a === 'cam') camFile.click(); if (b.dataset.a === 'file') anyFile.click(); }; });
+      });
+    }
     function removeSlot(kind, i) {
       var s = state.slots[kind][i];
       if (st && s && s.fid) opt.remove(s.fid).then(function () { if (opt.toast) opt.toast('Removed'); }, function () { if (opt.toast) opt.toast('Could not remove it'); });
@@ -511,7 +557,7 @@
         if (s.ver !== n) return; s.saving = false; s.saved = true; s.fid = r && r.id; if (state.slots[kind][i] === s) draw();
       }, function () { if (s.ver !== n) return; s.saving = false; s.saved = false; if (state.slots[kind][i] === s) draw(); if (opt.toast) opt.toast('Could not save the ID copy. Tap retry.'); });
     }
-    function busy(i, on) { var sl = el.querySelector('.idc-slot[data-i="' + i + '"]'); if (sl) sl.classList.toggle('busy', on); }
+    function busy(i, on, kind) { kind = kind || state.kind; if (!!busyAt[kind + i] !== on) working += on ? 1 : -1; busyAt[kind + i] = on; if (kind !== state.kind) return; var sl = el.querySelector('.idc-slot[data-i="' + i + '"]'); if (sl) sl.classList.toggle('busy', on); }
     /* ---------- PDF IDs (e-Aadhaar, scanned copies): open the PDF, pick the page, then crop like a photo ---------- */
     function isPdf(f) { return !!f && (f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '')); }
     var pdfjsP = null, lastPdf = null;
@@ -579,8 +625,8 @@
     function take(i, f) {
       var kind = state.kind, pdf = isPdf(f);
       busy(i, true);
-      (pdf ? pdfToCanvas(f) : fileToImage(f).then(baseCanvas)).then(function (src) {
-        setTimeout(function () {
+      (pdf ? pdfToCanvas(f) : f.getContext ? Promise.resolve(f) : fileToImage(f).then(baseCanvas)).then(function (src) {
+        setTimeout(function () { try {
           var L = LAYOUTS[kind], quad = null, cards = [];
           if (pdf) { try { cards = findCards(src); } catch (e) { cards = []; } }
           if (cards.length) quad = cards[0];
@@ -594,14 +640,14 @@
           var s1 = put(i, quad), both = false;
           /* e-Aadhaar: front and back on one page. Dropped on a "front" box with the "back" box free → fill both. */
           if (pdf && kind === 'id' && cards.length >= 2 && i % 2 === 0 && !state.slots[kind][i + 1]) { put(i + 1, cards[1]); both = true; }
-          draw(); store(kind, i, s1); if (both) store(kind, i + 1, state.slots[kind][i + 1]);
+          busy(i, false, kind); draw(); store(kind, i, s1); if (both) store(kind, i + 1, state.slots[kind][i + 1]);
           if (pdf && !cards.length && state.kind === kind) adjust(i); /* nothing card-shaped found: let staff set the corners */
           else if (both && opt.toast) opt.toast('Front and back taken from the PDF. Tap an ID to fix a corner.');
           else if (pdf && opt.toast) opt.toast('ID taken from the PDF. Tap it to fix a corner.');
           else if (!quad && opt.toast) opt.toast('Could not find the ID edges. Tap the ID → Crop again.');
-        }, 30);
+        } catch (e) { busy(i, false, kind); if (root.console) console.warn('ID copy', e); if (opt.toast) opt.toast('That photo could not be read. Please take it again.'); } }, 30);
       }, function (e) {
-        busy(i, false);
+        busy(i, false, kind);
         if (e && e.cancel) return;
         if (root.console) console.warn('ID copy: could not open file', e);
         if (opt.toast) opt.toast(pdf ? 'That PDF could not be opened' : 'That photo could not be opened');
@@ -839,5 +885,5 @@
     return capOpenPdf(file, base || '/staff/vendor/').then(function (doc) { var out = [], ch = Promise.resolve(); for (var i = 1; i <= Math.min(doc.numPages, 12); i++) (function (n) { ch = ch.then(function () { return capPage(doc, n, 1800).then(function (c) { out.push(c.toDataURL('image/jpeg', .82)); }); }); })(i); return ch.then(function () { return out; }); },
       function (e) { if (e && e.cancel) return []; throw e; });
   }
-  root.NikadiID = { mount: mount, detect: detect, render: render, baseCanvas: baseCanvas, LAYOUTS: LAYOUTS, capture: capture, pdfPages: pdfPages };
+  root.NikadiID = { busy: function () { return working > 0; }, mount: mount, detect: detect, render: render, baseCanvas: baseCanvas, LAYOUTS: LAYOUTS, capture: capture, pdfPages: pdfPages };
 })(window);

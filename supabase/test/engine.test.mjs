@@ -1009,6 +1009,18 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
     ok((await call('deskBookingUpdate', { token: ow, id: h3.id, guest: 'Real Name', phone: '9800077090', guests: 2, comp: '', rate: 3900, rooms: [hr.room], waOk: false })).error === 'wa_consent_needed', 'consent');
     const h4 = await call('deskBookingUpdate', { token: ow, id: h3.id, guest: 'Real Name', phone: '9800077090', guests: 2, comp: '', rate: 3900, rooms: [hr.room], waOk: true }); ok(h4.booking && !h4.booking.comp && h4.booking.total === 3900 && h4.booking.guest === 'REAL NAME', 'real guest ' + JSON.stringify(h4).slice(0, 200));
     const h5 = await call('deskBookingCheckIn', { token: ow, id: h3.id }); ok(h5.ok && (await call('deskStay', { token: ow, id: h5.stays[0] })).stay.rate === 3900, 'checked in'); } else ok(false, 'no ready room');
+  /* one payment for several rooms: every room gets its own price, never half and half */
+  { const rr = (await call('deskState', { token: ow })).rooms.filter(x => x.status === 'Ready' && !x.arriving), ra = rr[0], rb = rr.find(x => x.type !== rr[0].type);
+    if (ra && rb) { const go = async (paid, ph) => { const bk = await call('deskBookingCreate', { token: ow, waOk: true, guest: 'Split ' + 'ABC'[ph % 3], phone: '98000771' + ph, guests: 4, roomsNeeded: 2, rates: { [ra.type]: 3500, [rb.type]: 3000 }, roomTypes: { [ra.type]: 1, [rb.type]: 1 }, roomType: '1 ' + ra.type + ' + 1 ' + rb.type, checkin: td, checkout: D(1), rooms: [ra.room, rb.room] }); ok(bk.ok, 'made ' + JSON.stringify(bk).slice(0, 200));
+        ok((await call('deskBookingConfirm', { token: ow, id: bk.booking.id, amount: paid, method: 'UPI', ref: '77' + paid + ph, rooms: [ra.room, rb.room] })).ok, 'confirmed');
+        const c = await call('deskBookingCheckIn', { token: ow, id: bk.booking.id }); ok(c.ok, 'in ' + JSON.stringify(c)); return [bk.booking.id, ...(await Promise.all([0, 1].map(async k => (await call('deskStay', { token: ow, id: c.stays[k] })).stay)))]; };
+      const [b1, x, y] = await go(6500, 31); console.log('split', x.roomTotal, x.paid, y.roomTotal, y.paid); ok(x.roomTotal === 3500 && x.paid === 3500 && y.paid === 3000 && !x.balance && !y.balance, 'full payment fits each room');
+      ok((await call('deskUndoCheckin', { token: ow, booking: b1, reason: 'test' })).ok && (await call('deskBookingCancel', { token: ow, id: b1, reason: 'test', refund: 0 })).ok, 'undone');
+      const [, x2, y2] = await go(1300, 32); ok(x2.paid === 700 && y2.paid === 600, 'part payment by price ' + x2.paid + ' ' + y2.paid);
+      const p = await call('deskPay', { token: ow, id: x2.id, amount: 5200, method: 'UPI', ref: '778899' }), y3 = (await call('deskStay', { token: ow, id: y2.id })).stay;
+      ok(p.stay.balance === 0 && y3.balance === 0 && y3.paid === 3000 && p.shared.length === 2, 'one payment settles both rooms ' + JSON.stringify(p.shared));
+      const q = await call('deskPay', { token: ow, id: x2.id, amount: 100, method: 'Cash' }); ok(q.stay.balance === -100 && !q.shared, 'nothing owed elsewhere: stays on this room');
+      console.log('payment shared by room price: true'); } else console.log('payment shared: no rooms'); }
   console.log('hold rooms, rooms left: true');
   }
   {
