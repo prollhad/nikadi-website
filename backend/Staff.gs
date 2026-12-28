@@ -68,7 +68,7 @@ var DESK_WA = { welcome: 'nikadi_welcome', membership: 'nikadi_membership', book
 /* Expenses: categories in groups. 'shop' fills the shop / payee automatically. 'stock' links the purchase to a stock item. */
 var DESK_EXPENSE_CATS = [
   ['Utilities', [['Electricity bill', { shop: 'WBSEDCL (West Bengal State Electricity Distribution Co. Ltd., Govt. of West Bengal)' }], ['Drinking water purchase (jars)'], ['Water bill'], ['Gas cylinder (LPG)'], ['Internet / Wi-Fi'], ['Mobile recharge'], ['Generator / inverter fuel']]],
-  ['Guest supplies', [['Water bottles', { stock: 'Water bottle' }], ['Dental kits', { stock: 'Dental kit' }], ['Soap'], ['Shampoo sachets'], ['Toilet tissue paper', { stock: 'Toilet roll' }], ['Mosquito repellent'], ['Towels'], ['Bedsheets / pillow covers'], ['Slippers'], ['Morning kit', { stock: 'Morning kit' }]]],
+  ['Guest supplies', [['Water bottles', { stock: 'Water bottle' }], ['Dental kits', { stock: 'Dental kit' }], ['Soap'], ['Shampoo sachets'], ['Toilet tissue paper', { stock: 'Toilet roll' }], ['Mosquito repellent'], ['Towels'], ['Bedsheets / pillow covers'], ['Slippers'], ['Morning kit', { stock: 'Morning kit' }], ['Paper plates', { stock: 'Paper plates' }], ['Paper glass', { stock: 'Paper glass' }], ['Wooden spoon', { stock: 'Wooden spoon' }], ['Wooden fork', { stock: 'Wooden fork' }]]],
   ['Cleaning', [['Floor cleaning liquid'], ['Toilet cleaner'], ['Phenyl'], ['Broom'], ['Mop'], ['Bucket / mug'], ['Garbage bags'], ['Air freshener'], ['Detergent / washing powder'], ['Glass cleaner']]],
   ['Room items & repairs', [['Kettle'], ['Bulbs / electrical items'], ['Fan / AC repair'], ['Plumbing repair'], ['Furniture'], ['Mattress'], ['Painting / maintenance'], ['TV / remote / batteries']]],
   ['Staff', [['Staff salary'], ['Staff advance'], ['Staff food / tea']]],
@@ -146,7 +146,7 @@ var DESK_SCHEMA = {
     ['method', 'Method'], ['note', 'Note'], ['by', 'Taken by'], ['booking', 'Booking ID'], ['ref', 'Reference no.', 's'], ['voided', 'Voided']] },
   requests: { sheet: 'Approval requests', cols: [['id', 'Request ID'], ['at', 'Date', 't'], ['by', 'Requested by'], ['type', 'Type'], ['summary', 'What'],
     ['reason', 'Reason'], ['status', 'Status'], ['decidedBy', 'Decided by'], ['decidedAt', 'Decided at', 't'], ['decisionNote', 'Decision note'], ['payload', 'Details (system)', 's']] },
-  items: { sheet: 'Items', cols: [['item', 'Item'], ['price', 'Price (₹)', 'n'], ['track', 'Track stock'], ['stock', 'In stock', 'n'], ['low', 'Warn below', 'n'], ['active', 'Active'], ['sell', 'Sold to rooms'], ['hsn', 'HSN / SAC code', 's'], ['gst', 'GST %', 'n'], ['daily', 'Free daily per room', 's']] },
+  items: { sheet: 'Items', cols: [['item', 'Item'], ['price', 'Price (₹)', 'n'], ['track', 'Track stock'], ['stock', 'In stock', 'n'], ['low', 'Warn below', 'n'], ['active', 'Active'], ['sell', 'Sold to rooms'], ['hsn', 'HSN / SAC code', 's'], ['gst', 'GST %', 'n'], ['daily', 'Free daily per room', 's'], ['group', 'Folder']] },
   service: { sheet: 'Housekeeping log', lazy: true, cols: [['id', 'ID'], ['date', 'Date', 'd'], ['room', 'Room', 'n'], ['stay', 'Stay ID'], ['items', 'Given'], ['by', 'Done by'], ['at', 'Time', 't'], ['charges', 'Charge IDs (system)', 's'], ['undone', 'Undone']] },
   bills: { sheet: 'Bills', cols: [['id', 'Bill link ID', 's'], ['no', 'Invoice no.'], ['at', 'Date', 't'], ['stay', 'Stay ID'], ['room', 'Room', 'n'], ['stays', 'All stay IDs on this bill', 's'], ['rooms', 'All rooms on this bill', 's'], ['guest', 'Guest name'],
     ['phone', 'Phone', 's'], ['email', 'Email'], ['total', 'Total (₹)', 'n'], ['by', 'Made by'], ['sent', 'Emailed'], ['data', 'Bill (system)', 's'], ['sendAt', 'Email at', 't'], ['status', 'Email status'], ['pdf', 'PDF saved'], ['edited', 'Last changed'], ['wa', 'WhatsApp']] },
@@ -434,6 +434,7 @@ function deskCore(db, hooks) {
     if (s.expires < stamp()) fail('session_expired');
     var person = find('staff', 'name', s.name);
     if (!person || !yes(person.active) || person.role !== s.role) fail('not_logged_in');
+    applyLists();
     var me = { name: s.name, role: s.role, roles: [s.role] };
     if (person.role2 && person.role2 !== person.role && ROLES.indexOf(person.role2) >= 0) { // two roles: one at a time, switched in the app (owner, 8 Dec 2026)
       var two = [person.role, person.role2].sort(function (a, b) { return ROLES.indexOf(a) - ROLES.indexOf(b); });
@@ -1504,6 +1505,34 @@ function deskCore(db, hooks) {
     if (it) { if (it.sell !== 'Yes' || it.active !== 'Yes') db.set('items', it, { sell: 'Yes', active: 'Yes' }); }
     else db.add('items', { item: 'Toilet roll', price: 0, track: 'Yes', stock: 0, low: 20, active: 'Yes', sell: 'Yes' });
   }
+  /* one-time: use-and-throw plates, glasses, spoons, forks (owner, 28 Dec 2026). Folder "Others" in Stock, free for the guest, counted. */
+  var THROWAWAY = ['Paper plates', 'Paper glass', 'Wooden spoon', 'Wooden fork'];
+  function ensureThrowaway() {
+    if (cfgGet('throwaway') === '1') return;
+    cfgSet('throwaway', '1');
+    THROWAWAY.forEach(function (n) { if (!find('items', 'item', n)) db.add('items', { item: n, price: 0, track: 'Yes', stock: 0, low: 20, active: 'Yes', sell: 'Yes', group: 'Others' }); });
+  }
+  /* Others: what is gone today and this month (stock log, without counts and purchases), what each room has now, and the last ones given */
+  function othersView() {
+    var names = {}, t = today(), m = t.slice(0, 7), out = { gone: {}, rooms: [], recent: [] };
+    db.all('items').forEach(function (i) { if (i.group === 'Others') { names[i.item] = 1; out.gone[i.item] = { today: 0, month: 0 }; } });
+    db.all('stocklog').forEach(function (l) {
+      if (!names[l.item] || String(l.at).slice(0, 7) !== m) return; var n = Number(l.change) || 0, why = String(l.reason);
+      if (/^(Counted: |Expense removed)/.test(why) || (n > 0 && !/^(Charge removed|Charge corrected|Check-in reversed)/.test(why))) return;
+      out.gone[l.item].month -= n; if (String(l.at).slice(0, 10) === t) out.gone[l.item].today -= n;
+    });
+    var cs = db.all('charges').filter(function (c) { return names[c.item] && !c.removed; });
+    db.all('rooms').forEach(function (r) {
+      if (r.status !== 'Occupied' || !r.stay) return; var q = {}, any = false;
+      cs.forEach(function (c) { if (c.stay === r.stay) { q[c.item] = (q[c.item] || 0) + Number(c.qty); any = true; } });
+      if (any) out.rooms.push({ room: r.room, items: q });
+    });
+    out.rooms.sort(function (a, b) { return a.room - b.room; });
+    var by = {};
+    cs.slice(-160).forEach(function (c) { var k = c.stay + '|' + c.at + '|' + c.by; if (!by[k]) { by[k] = { at: c.at, room: c.room, by: c.by, items: {} }; out.recent.push(by[k]); } by[k].items[c.item] = (by[k].items[c.item] || 0) + Number(c.qty); });
+    out.recent = out.recent.slice(-20).reverse();
+    return out;
+  }
   /* one-time price changes asked by the owner (28 Nov 2026): extra mattress ₹500 → ₹1,000 */
   function priceFix() {
     if (cfgGet('priceFix') === '2026-11-28') return;
@@ -1515,7 +1544,7 @@ function deskCore(db, hooks) {
   api.state = function (req) {
     var me = auth(req), mgr = isMgr(me), t = today();
     me.perm = me.role === 'Owner' ? PERM_AREAS.slice() : perms(me).slice(); delete me._perm; // the app shows only these pages
-    ensureToiletPaper(); priceFix(); holdsTidy();
+    ensureToiletPaper(); ensureThrowaway(); priceFix(); holdsTidy();
     if (me.role === 'Laundry') return { me: me, today: t, now: stamp(), rooms: [], items: [], toBuy: [], stocklog: [], arrivals: [], hk: { stay: [], out: [] }, methods: METHODS, pending: 0, approvals: 0, myRequests: 0, waNew: 0,
       laundryNew: db.all('laundry').filter(function (x) { return x.status === 'At laundry' || x.status === 'Part returned'; }).length + clothTodo(me) };
     var stays = {};
@@ -1541,7 +1570,7 @@ function deskCore(db, hooks) {
     }).sort(function (a, b) { return a.room - b.room; });
     var items = db.all('items').filter(function (i) { return yes(i.active); }).map(function (i) {
       var df = dailyFree().filter(function (d) { return d.item === i.item; })[0];
-      var o = { item: i.item, track: yes(i.track), stock: i.stock, low: i.low, sell: sellable(i) };
+      var o = { item: i.item, track: yes(i.track), stock: i.stock, low: i.low, sell: sellable(i), group: i.group || '' };
       o.daily = df ? df.qty : 0;
       if (mgr) o.price = i.price;
       o.charged = Number(i.price) > 0; // staff don't see prices, but must know what goes on the bill (owner, 8 Dec 2026)
@@ -1557,7 +1586,7 @@ function deskCore(db, hooks) {
       laundryOpen: laundryPending(me), couponsOpen: isMgr(me) ? couponsOpen() : [],
       laundryNew: (mgr ? db.all('laundry').filter(function (x) { return x.status === 'Waiting for approval' || x.status === 'Return to check'; }).length : 0) + clothTodo(me),
       myRequests: me.role === 'Receptionist' ? reqs.filter(function (r) { return r.status === 'Pending' && r.by === me.name; }).length : 0,
-      stocklog: db.all('stocklog').slice(-15).reverse(),
+      stocklog: db.all('stocklog').slice(-15).reverse(), others: othersView(),
       linen: linenAll().filter(function (i) { return yes(i.active); }).map(function (i) { return linenView(i, me); }), linenGroups: DESK_LINEN_GROUPS,
       toBuy: items.filter(function (i) { return i.track && Number(i.stock) < Number(i.low); }).map(function (i) { return { item: i.item, stock: i.stock, low: i.low, buy: Math.max(1, Number(i.low) * 2 - Number(i.stock)) }; }),
       pending: bks.filter(function (b) { return b.status === 'Pending'; }).length,
@@ -1697,6 +1726,17 @@ function deskCore(db, hooks) {
       r = room(req.room);
       if (r.status !== 'Occupied' || !r.stay) fail('room_not_occupied');
       s = stay(r.stay);
+    }
+    if (req.items) { // several use-and-throw things at once: { 'Paper plates': 2, 'Wooden spoon': 2 }
+      var list = Object.keys(req.items).map(function (k) { var i = item(k), n = Math.round(Number(req.items[k])); if (i.group !== 'Others' || !yes(i.active)) fail('no_item'); if (!(n >= 0 && n <= 50)) fail('bad_qty'); return { it: i, n: n }; }).filter(function (x) { return x.n > 0; });
+      if (!list.length) fail('nothing_chosen');
+      list.forEach(function (x) {
+        var pr = s.comp || req.free ? 0 : Number(x.it.price) || 0;
+        db.add('charges', { id: id('C'), at: stamp(), stay: s.id, room: r.room, item: x.it.item, qty: x.n, price: pr, total: pr * x.n, free: pr ? 'No' : 'Yes', note: text(req.note, 120), by: me.name, removed: '' });
+        moveStock(x.it, -x.n, pr ? 'Charged to room' : 'Free to room', r.room, me.name);
+      });
+      recompute(s); afterChange(s, me, s.roomTotal);
+      return { room: r.room, given: list.map(function (x) { return { item: x.it.item, qty: x.n, left: x.it.stock }; }) };
     }
     var it = item(req.item);
     var open = mgr || DESK_OPEN_PRICE.indexOf(it.item) >= 0;
@@ -2009,6 +2049,44 @@ function deskCore(db, hooks) {
 
   /* ================= Expenses and commission (front desk: Owner, Manager, Receptionist) =================
      Reception can add entries and fix their own entries the same day; a Manager or the Owner can change or remove any entry. */
+  /* ---- lists the owner edits in the app (28 Dec 2026): free-stay names, commission types, expense types, simple housekeeping ticks.
+     Kept in config 'lists'; anything not edited uses the list in this file. */
+  var LISTS0 = { hosts: DESK_COMP_HOSTS, types: DESK_COMMISSION_TYPES, cats: DESK_EXPENSE_CATS, stay: DESK_HK_STAY, out: DESK_HK_OUT };
+  function listsGet() { try { return JSON.parse(cfgGet('lists') || '{}') || {}; } catch (e) { return {}; } }
+  function catOpts(name) { for (var g = 0; g < LISTS0.cats.length; g++) for (var i = 0; i < LISTS0.cats[g][1].length; i++) if (LISTS0.cats[g][1][i][0] === name) return LISTS0.cats[g][1][i][1] || null; return null; }
+  function ticks(base, own) {
+    if (!own) return base;
+    var out = base.filter(function (l) { return l[2] || own.indexOf(l[1]) >= 0; }), have = out.map(function (l) { return l[1]; });
+    own.forEach(function (n) { if (have.indexOf(n) < 0) { var h = 7; for (var i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) >>> 0; out.push(['own_' + h.toString(36), n]); } });
+    return out;
+  }
+  function applyLists() {
+    var L = listsGet();
+    DESK_COMP_HOSTS = L.hosts || LISTS0.hosts; DESK_COMMISSION_TYPES = L.types || LISTS0.types;
+    DESK_EXPENSE_CATS = L.cats ? LISTS0.cats.map(function (g) { return [g[0], (L.cats[g[0]] || g[1].map(function (c) { return c[0]; })).map(function (n) { var o = catOpts(n); return o ? [n, o] : [n]; })]; }) : LISTS0.cats;
+    DESK_HK_STAY = ticks(LISTS0.stay, L.stay); DESK_HK_OUT = ticks(LISTS0.out, L.out);
+  }
+  function listsView() {
+    var simple = function (l) { return l.filter(function (x) { return !x[2]; }).map(function (x) { return x[1]; }); }, cats = {};
+    DESK_EXPENSE_CATS.forEach(function (g) { cats[g[0]] = g[1].map(function (c) { return c[0]; }); });
+    return { hosts: DESK_COMP_HOSTS, types: DESK_COMMISSION_TYPES, cats: cats, stay: simple(DESK_HK_STAY), out: simple(DESK_HK_OUT),
+      itemsOff: db.all('items').filter(function (i) { return !yes(i.active); }).map(function (i) { return i.item; }) };
+  }
+  api.lists = function (req) {
+    var me = auth(req); needOwner(me);
+    if (!req.key) return { lists: listsView() };
+    if (['hosts', 'types', 'cats', 'stay', 'out'].indexOf(req.key) < 0) fail('bad_mode');
+    var clean = function (a, min) {
+      var seenN = {}, o = (Array.isArray(a) ? a : []).map(function (x) { return text(x, 60); }).filter(function (x) { var k = x.toLowerCase(); if (!x || seenN[k]) return false; seenN[k] = 1; return true; });
+      if (o.length < min) fail('list_empty'); return o.slice(0, 60);
+    };
+    var L = listsGet(), v;
+    if (req.key === 'cats') { v = {}; LISTS0.cats.forEach(function (g) { v[g[0]] = clean((req.value || {})[g[0]], 1); }); }
+    else v = clean(req.value, 1);
+    if (req.key === 'types' && v.indexOf('Other') < 0) v.push('Other'); // the app falls back on it
+    L[req.key] = v; cfgSet('lists', JSON.stringify(L)); applyLists();
+    return { lists: listsView() };
+  };
   function catInfo(name) {
     for (var g = 0; g < DESK_EXPENSE_CATS.length; g++) for (var i = 0; i < DESK_EXPENSE_CATS[g][1].length; i++) {
       var c = DESK_EXPENSE_CATS[g][1][i]; if (c[0] === name) return { group: DESK_EXPENSE_CATS[g][0], opts: c[1] || {} };
@@ -2038,7 +2116,8 @@ function deskCore(db, hooks) {
     if (old && me.role !== 'Owner' && old.by !== me.name) fail('not_allowed'); // shown, not editable
     if (old && (old.removed || !canFix(me, old))) fail('not_allowed');
     var date = isYmd(req.date) ? req.date : today(); if (date > today()) fail('date_future');
-    var info = catInfo(String(req.category || '')) || fail('category_required');
+    var oldX = req.id ? find('expenses', 'id', req.id) : null; // an old entry keeps its type even when that type was taken off the list
+    var info = catInfo(String(req.category || '')) || (oldX && oldX.category === req.category ? { group: oldX.group, opts: {} } : null) || fail('category_required');
     var amt = money(req.amount); if (!(amt > 0)) fail('invalid_amount');
     if (METHODS.indexOf(req.method) < 0) fail('method_required');
     var p = { date: date, group: info.group, category: req.category, item: text(req.item, 120) || req.category, qty: Math.max(0, Math.round(Number(req.qty) || 0)), amount: amt,
@@ -3702,17 +3781,30 @@ function deskCore(db, hooks) {
     return api.permGet(req);
   };
 
+  var NAMED_ITEMS = ['Water bottle', 'Dental kit', 'Morning kit (free)', 'Morning kit', 'Extra mattress', DESK_LATE_ITEM, DESK_LATE_FULL_ITEM, DESK_FINE_ITEM, 'Laundry'];
   api.itemSave = function (req) {
     var me = auth(req); needOwner(me);
     var name = text(req.item, 40); if (!name) fail('name_required');
     var price = money(req.price); if (isNaN(price)) fail('invalid_amount');
     var low = Math.max(0, Math.round(Number(req.low || 0)));
     var old = req.original ? find('items', 'item', req.original) : null;
-    if (!old && find('items', 'item', name)) fail('name_taken');
+    if ((!old || old.item !== name) && find('items', 'item', name)) fail('name_taken');
+    if (old && old.item !== name) {
+      if (NAMED_ITEMS.indexOf(old.item) >= 0) fail('name_locked'); // the app gives these by name (free water, kits, late check-out…)
+      db.all('charges').forEach(function (c) { if (c.item === old.item && !c.removed) { var s0 = find('stays', 'id', c.stay); if (s0 && s0.status === 'In house') db.set('charges', c, { item: name }); } });
+      db.all('stocklog').forEach(function (l) { if (l.item === old.item && String(l.at).slice(0, 7) === today().slice(0, 7)) db.set('stocklog', l, { item: name }); });
+    }
+    if (old && req.active === false && NAMED_ITEMS.indexOf(old.item) >= 0) fail('name_locked');
     var p = { item: name, price: price, track: req.track ? 'Yes' : 'No', low: low, active: req.active === false ? 'No' : 'Yes', sell: req.sell === false ? 'No' : 'Yes' };
     if (req.daily != null && req.daily !== '') p.daily = String(Math.max(0, Math.min(20, Math.round(Number(req.daily) || 0))));
-    if (old) db.set('items', old, p); else { p.stock = 0; db.add('items', p); }
+    if (req.group != null) p.group = req.group === 'Others' ? 'Others' : '';
+    if (old) db.set('items', old, p); else { p.stock = 0; db.add('items', p); if (req.stock > 0 && yes(p.track)) moveStock(find('items', 'item', name), Math.min(100000, Math.round(Number(req.stock)) || 0), 'Stock added', '', me.name); }
     return {};
+  };
+
+  api.itemBack = function (req) {
+    var me = auth(req); needOwner(me);
+    var it = find('items', 'item', String(req.item || '')) || fail('no_item'); db.set('items', it, { active: 'Yes' }); return {};
   };
 
   /* ================= Bookings ================= */

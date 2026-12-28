@@ -507,6 +507,38 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
   console.log('toilet roll', tp && tp.sell);
   if (!tp || !tp.sell) throw new Error('toilet roll not in Add item');
 }
+{ // use-and-throw plates, glasses, spoons, forks: several at once, stock, which room
+  const o0 = await call('deskState', { token: tok }), four = o0.items.filter(i => i.group === 'Others').map(i => i.item);
+  if (four.join() !== 'Paper plates,Paper glass,Wooden spoon,Wooden fork') throw new Error('others ' + four);
+  for (const i of four) await call('deskStock', { token: tok, item: i, mode: 'add', qty: 100 });
+  const rm = o0.rooms.find(r => r.status === 'Occupied' && r.stay), before = (await call('deskStay', { token: tok, id: rm.stay.id })).stay;
+  const g = await call('deskCharge', { token: tok, room: rm.room, items: { 'Paper plates': 2, 'Wooden spoon': 2, 'Paper glass': 3, 'Wooden fork': 0 } });
+  const none = await call('deskCharge', { token: tok, room: rm.room, items: { 'Paper plates': 0 } }), wrong = await call('deskCharge', { token: tok, room: rm.room, items: { 'Water bottle': 2 } });
+  await call('deskStock', { token: tok, item: 'Paper plates', mode: 'take', qty: 5 });
+  const o1 = await call('deskState', { token: tok }), left = k => o1.items.find(i => i.item === k).stock, af = (await call('deskStay', { token: tok, id: rm.stay.id })).stay, mine = o1.others.rooms.find(r => r.room === rm.room);
+  console.log('others', JSON.stringify(g.given), left('Paper plates'), JSON.stringify(o1.others.gone), JSON.stringify(mine), none.error, wrong.error);
+  if (!g.ok || left('Paper plates') !== 93 || left('Paper glass') !== 97 || left('Wooden fork') !== 100 || o1.others.gone['Paper plates'].month !== 7 || mine.items['Paper plates'] !== 2 || mine.items['Wooden fork'] || none.error !== 'nothing_chosen' || wrong.error !== 'no_item' || af.balance !== before.balance) throw new Error('others broken');
+  const ch = af.charges.find(c => c.item === 'Paper plates'); const rmv = await call('deskEditCharge', { token: tok, id: ch.id, remove: true, reason: 'test' });
+  const o2 = await call('deskState', { token: tok }); console.log('removed', rmv.ok || rmv.error, o2.others.gone['Paper plates'].month, o2.items.find(i => i.item === 'Paper plates').stock);
+  if (rmv.ok && o2.others.gone['Paper plates'].month !== 5) throw new Error('others not given back');
+}
+{ // lists and items the owner edits in the app
+  const L0 = (await call('deskLists', { token: tok })).lists, bad = await call('deskLists', { token: tok, key: 'hosts', value: [] });
+  const c2 = JSON.parse(JSON.stringify(L0.cats)); c2['Cleaning'] = ['Phenyl', 'Room freshener refill'];
+  const a = await call('deskLists', { token: tok, key: 'cats', value: c2 }), ex = await call('deskExpenseSave', { token: tok, date: (await call('deskState', { token: tok })).today, category: 'Room freshener refill', amount: 120, method: 'Cash' });
+  const gone = await call('deskExpenseSave', { token: tok, date: (await call('deskState', { token: tok })).today, category: 'Broom', amount: 10, method: 'Cash' });
+  await call('deskLists', { token: tok, key: 'stay', value: [...L0.stay.slice(1), 'Balcony cleaned'] }); await call('deskLists', { token: tok, key: 'hosts', value: [...L0.hosts, 'New Host'] });
+  const s1 = await call('deskState', { token: tok }), hs = s1.hk.stay.map(l => l[1]);
+  console.log('lists', bad.error, a.ok, ex.ok || ex.error, gone.error, hs.includes('Balcony cleaned'), !hs.includes(L0.stay[0]), hs.includes('Water bottles'), s1.compHosts.includes('New Host'));
+  if (bad.error !== 'list_empty' || !ex.ok || gone.error !== 'category_required' || !hs.includes('Balcony cleaned') || hs.includes(L0.stay[0]) || !hs.includes('Water bottles') || !s1.compHosts.includes('New Host')) throw new Error('lists broken');
+  await call('deskLists', { token: tok, key: 'cats', value: L0.cats }); await call('deskLists', { token: tok, key: 'stay', value: L0.stay }); await call('deskLists', { token: tok, key: 'hosts', value: L0.hosts });
+  const n1 = await call('deskItemSave', { token: tok, item: 'Paper bowl', price: 0, group: 'Others', track: true, sell: true, low: 5, stock: 30 }), rn = await call('deskItemSave', { token: tok, original: 'Paper bowl', item: 'Leaf bowl', price: 0, group: 'Others', track: true, sell: true, low: 5 });
+  const lock = await call('deskItemSave', { token: tok, original: 'Water bottle', item: 'Bisleri', price: 20, track: true, sell: true }), it1 = (await call('deskState', { token: tok })).items.find(i => i.item === 'Leaf bowl');
+  await call('deskItemSave', { token: tok, original: 'Leaf bowl', item: 'Leaf bowl', price: 0, group: 'Others', track: true, sell: true, low: 5, active: false }); const off = (await call('deskLists', { token: tok })).lists.itemsOff; await call('deskItemBack', { token: tok, item: 'Leaf bowl' });
+  const bk = (await call('deskState', { token: tok })).items.find(i => i.item === 'Leaf bowl');
+  console.log('items', n1.ok, rn.ok, lock.error, JSON.stringify(it1), off.join(), !!bk);
+  if (!n1.ok || !rn.ok || lock.error !== 'name_locked' || it1.stock !== 30 || it1.group !== 'Others' || !off.includes('Leaf bowl') || !bk) throw new Error('item edit broken');
+}
 { // website "Our team": owner switches staff on; directors and other jobs refused; public list has no private details
   const ph = 'data:image/jpeg;base64,' + 'A'.repeat(400);
   const d = await call('deskEmployeeSave', { token: tok, name: 'Web Director', job: 'Director', director: true });

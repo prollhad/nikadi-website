@@ -45,7 +45,7 @@
     ref_required: 'Enter the UPI or bank transaction reference number.', booking_closed: 'This booking is already closed.', not_cancelled: 'This booking is not cancelled.', close_kind: 'Choose who cancelled.', close_date: 'The date cannot be in the future, or before the booking was made.', not_confirmed_ns: 'This booking was never confirmed, so it cannot be a no-show.', stay_over: 'The booked dates are over, so this booking cannot be opened again. Make a new booking instead.', no_booking: 'Booking not found.',
     not_arrival_day: 'A booking can be marked as no-show only on or after its check-in date.',
     reason_required: 'Please write the reason. The manager sees it.', refund_too_much: 'That is more than the guest has paid.',
-    no_payment: 'This payment cannot be changed.', no_request: 'Request not found.', request_done: 'Someone already decided this request.',
+    nothing_chosen: 'Choose how many first.', list_empty: 'Keep at least one line in each list.', name_locked: 'The app uses this item by its name (free water, kits, late check-out…), so it cannot be renamed or removed. You can change its price and stock.', no_payment: 'This payment cannot be changed.', no_request: 'Request not found.', request_done: 'Someone already decided this request.',
     refund_from_room: 'The guest has checked in: refund from their room bill instead.',
     not_checked_in: 'This booking is not checked in.', undo_some_left: 'One of this booking\'s rooms has already checked out, so the check-in can no longer be reversed.',
     undo_has_money: 'Money has been taken in the room. Correct or refund that payment first, then reverse the check-in.', undo_has_items: 'Something is on the room\'s bill. Remove those items first, then reverse the check-in.',
@@ -1369,6 +1369,7 @@
           (r.done ? '<button class="btn btn-quiet sm" type="button" data-undo="' + r.room + '">Undo</button>' : '<button class="btn btn-ok" type="button" data-done="' + r.room + '">Checklist</button>') + '</div>';
       }).join('') + '</div>' : '<p class="small">No rooms need daily housekeeping today. Rooms are on this list from the guest\'s 2nd day until the day before they leave (the first day gets the free check-in water).</p>') +
       (function () { var other = d.rooms.filter(function (r) { return !r.due; }); return other.length ? '<p class="small">Not on today\'s list: ' + other.map(function (r) { return 'Room ' + r.room + (r.firstDay ? ' (arrived today)' : r.leaves ? ' (leaves today)' : ''); }).join(', ') + '.</p>' : ''; })();
+    v.insertAdjacentHTML('beforeend', listLink('stay', 'Edit the checklist: guest staying') + listLink('out', 'Edit the checklist: after check-out')); wireLists(v);
     $('#hrf', v).onclick = function () { HK.data = null; render(); };
     $('#hex', v).onclick = function () { openExtra(0); };
     $('#hrl', v).onclick = function () { openRoomLinen(0); };
@@ -1573,6 +1574,7 @@
       (list.length ? '<div class="list">' + list.map(function (e, i) {
         return '<button type="button" class="bl bl-btn" data-x="' + i + '"><span class="t"><b>' + esc(e.category) + (e.item && e.item !== e.category ? ' · ' + esc(e.item) : '') + '</b><small>' + esc(dShort(e.date)) + (e.shop ? ' · ' + esc(e.shop) : '') + ' · ' + esc(e.method) + (e.photos ? ' · 📎 ' + e.photos : ' · no bill photo') + (e.stockQty ? ' · +' + e.stockQty + ' to stock' : '') + (owner() && e.by === S.me.name ? (e.shared ? ' · shown to staff' : ' · only you') : '') + '</small></span><span class="a">' + inr(e.amount) + '</span></button>';
       }).join('') + '</div>' : '<p class="small">No expenses ' + (EXP.cat ? 'in ' + esc(EXP.cat) + ' ' : '') + 'for ' + esc(monthName(d.month)) + ' yet.</p>');
+    v.insertAdjacentHTML('beforeend', listLink('cats', 'Edit the expense types')); wireLists(v);
     $('#xadd', v).onclick = function () { openExpense(null); };
     $('#xprev', v).onclick = function () { EXP.month = monthShift(EXP.month, -1); EXP.data = null; render(); };
     $('#xnext', v).onclick = function () { EXP.month = monthShift(EXP.month, 1); EXP.data = null; render(); };
@@ -1585,7 +1587,7 @@
     var opts = d.cats.map(function (g) { return '<optgroup label="' + esc(g[0]) + '">' + g[1].map(function (c) { return '<option' + (e && e.category === c[0] ? ' selected' : '') + ' data-shop="' + esc((c[1] && c[1].shop) || '') + '" data-stock="' + esc((c[1] && c[1].stock) || '') + '">' + esc(c[0]) + '</option>'; }).join('') + '</optgroup>'; }).join('');
     body.innerHTML = (e && !fixable ? '<div class="note"><b>Read only</b>Only a manager or the owner can change this entry (or the person who entered it, the same day).</div>' : '') +
       field('Date', '<input class="input" id="x-date" type="date" max="' + esc(S.st.today) + '" value="' + esc(e ? e.date : S.st.today) + '">', true) +
-      field('What kind of expense', '<select class="input" id="x-cat">' + (e ? '' : '<option value="" disabled selected>Choose…</option>') + opts + '</select>', true) +
+      field('What kind of expense', '<select class="input" id="x-cat">' + (e ? opts.indexOf(' selected') < 0 ? '<option selected>' + esc(e.category) + '</option>' : '' : '<option value="" disabled selected>Choose…</option>') + opts + '</select>', true) +
       field('Details (what exactly)', '<input class="input" id="x-item" maxlength="120" placeholder="e.g. 2 bottles Lizol 1 L, November electricity" value="' + esc(e && e.item !== e.category ? e.item : '') + '">') +
       '<div class="two">' + field('Quantity', '<input class="input" id="x-qty" inputmode="numeric" value="' + esc(e && e.qty ? e.qty : '') + '" placeholder="optional">') +
       field('Amount paid (₹)', '<input class="input" id="x-amt" inputmode="numeric" value="' + esc(e ? e.amount : '') + '">', true) + '</div>' +
@@ -1669,6 +1671,7 @@
       (d.people.length ? '<div class="panel"><div class="sec-h"><h2>Drivers and brokers</h2><span class="small">all time</span></div><div class="list">' + d.people.map(function (p1) {
         return '<div class="bl"><span class="t"><b>' + esc(p1.name) + ' · ' + esc(p1.type) + '</b><small><a href="tel:' + esc(nkPhoneTel(p1.phone)) + '">' + esc(nkPhoneShow(p1.phone)) + '</a>' + (p1.vehicle ? ' · ' + esc(p1.vehicle) : '') + ' · ' + p1.times + ' time' + (p1.times > 1 ? 's' : '') + ' · last ' + esc(dShort(p1.last)) + '</small></span><span class="a">' + inr(p1.total) + '</span></div>';
       }).join('') + '</div></div>' : '');
+    v.insertAdjacentHTML('beforeend', listLink('types', 'Edit the types (driver, broker…)')); wireLists(v);
     $('#kadd', v).onclick = function () { openCommission(null); };
     $('#kprev', v).onclick = function () { COM.month = monthShift(COM.month, -1); COM.data = null; render(); };
     $('#knext', v).onclick = function () { COM.month = monthShift(COM.month, 1); COM.data = null; render(); };
@@ -2121,7 +2124,8 @@
     var occ = S.st.rooms.filter(function (r) { return r.status === 'Occupied' && r.stay; });
     if (!occ.some(function (r) { return r.room === S.addRoom; })) S.addRoom = occ.length === 1 ? occ[0].room : null;
     var items = S.st.items.filter(function (i) { return i.sell; });
-    if (!items.some(function (i) { return i.item === S.addItem; })) S.addItem = items.length ? items[0].item : null;
+    var OTH = '@others', oth = items.filter(function (i) { return i.group === 'Others'; }); items = items.filter(function (i) { return i.group !== 'Others'; });
+    if (!(S.addItem === OTH && oth.length) && !items.some(function (i) { return i.item === S.addItem; })) S.addItem = items.length ? items[0].item : null;
     v.innerHTML = '<div><p class="kicker">Goes on the room bill</p><h1 style="font-size:2rem">Add item</h1></div>' +
       (occ.length ? '<div class="field"><span class="label">1 · Room</span><div class="pick" id="rooms">' + occ.map(function (r) {
         return '<button type="button" data-room="' + r.room + '" aria-pressed="' + (r.room === S.addRoom) + '">' + r.room + '<small>' + esc(r.stay.guest.split(' ')[0]) + '</small></button>';
@@ -2130,9 +2134,12 @@
         var zero = i.charged != null ? !i.charged : !Number(i.price), sub = zero ? 'Not on the bill' : mgr() ? inr(i.price) : '';
         if (i.track) sub += (sub ? ' · ' : '') + i.stock + ' in stock';
         return '<button type="button" data-item="' + esc(i.item) + '" aria-pressed="' + (i.item === S.addItem) + '"><b>' + esc(i.item) + (zero ? freeTag() : '') + '</b><span>' + esc(sub || 'Tap to choose') + '</span></button>';
-      }).join('') + '</div></div>' +
+      }).join('') + (oth.length ? '<button type="button" data-item="' + OTH + '" aria-pressed="' + (S.addItem === OTH) + '"><b>Plates, glasses, spoons, forks' + freeTag() + '</b><span>Use and throw · choose several together</span></button>' : '') + '</div></div>' +
       '<p class="small add-lin">Pillows, bed cover, bed runner, towels, extra mattress set and other bedding are free and kept in stock: <button class="linkbtn" type="button" id="addLin">Bedding &amp; towels →</button></p>' +
-      '<div class="field"><span class="label">3 · How many</span>' + stepper('q', 1, 1, 50) + '</div>' +
+      (owner() ? '<p class="small">Something missing? <button class="linkbtn" type="button" id="addNew">+ New item</button> · <button class="linkbtn" type="button" id="addEdit">Edit items and prices</button></p>' : '') +
+      '<div class="field" id="many" hidden><span class="label">3 · How many of each</span><div class="oth-pick">' + oth.map(function (i, k) {
+        return '<div><span><b>' + esc(i.item) + '</b><small class="small">' + i.stock + ' left</small></span>' + stepper('oq' + k, 0, 0, 50) + '</div>'; }).join('') + '</div></div>' +
+      '<div class="field" id="one"><span class="label">3 · How many</span>' + stepper('q', 1, 1, 50) + '</div>' +
       '<div id="late"></div>' +
       field('Price each (₹)', '<input class="input" id="price" inputmode="numeric">') +
       '<label class="toggle"><span>Free (no charge to guest)</span><input type="checkbox" id="free"></label>' +
@@ -2142,7 +2149,8 @@
     function canPrice() { return mgr() || OPEN.indexOf(S.addItem) >= 0; }
     function setPrice() {
       var p = $('#price', v), it = items.filter(function (i) { return i.item === S.addItem; })[0], lb = $('#late', v);
-      p.closest('.field').hidden = !canPrice(); p.value = it ? it.price : '';
+      var isO = S.addItem === OTH; $('#many', v).hidden = !isO; $('#one', v).hidden = isO; $('#free', v).closest('.toggle').hidden = isO;
+      p.closest('.field').hidden = isO || !canPrice(); p.value = it ? it.price : '';
       var rm = occ.filter(function (r) { return r.room === S.addRoom; })[0], rate = rm && rm.stay ? rm.stay.rate : 0;
       if (S.addItem !== 'Late checkout') { lb.innerHTML = ''; return; }
       var t = lateTiers(rate);
@@ -2157,10 +2165,20 @@
     if (rr) rr.onclick = function (e) { var b = e.target.closest('button'); if (!b) return; S.addRoom = Number(b.dataset.room); $$('button', rr).forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); if (S.addItem === 'Late checkout') setPrice(); };
     $('#items', v).onclick = function (e) { var b = e.target.closest('button'); if (!b) return; S.addItem = b.dataset.item; $$('#items button', v).forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); setPrice(); };
     wireSteppers(v);
+    if ($('#addNew', v)) { $('#addNew', v).onclick = function () { editItem(null, ''); }; $('#addEdit', v).onclick = openPrices; }
     $('#addLin', v).onclick = function () { openExtra(S.addRoom || 0, function () { refresh(); }); };
     $('#go', v).onclick = function () {
       var err = $('#err', v);
       if (!S.addRoom) { err.textContent = 'Choose the room first.'; return; }
+      if (S.addItem === OTH) {
+        var many = {}; oth.forEach(function (i, k) { var n = Number($('#oq' + k, v).textContent); if (n > 0) many[i.item] = n; });
+        if (!Object.keys(many).length) { err.textContent = 'Choose how many plates, glasses, spoons or forks.'; return; }
+        submit(this, err, 'deskCharge', { room: S.addRoom, items: many, note: $('#note', v).value.trim() }, function (r) {
+          vibrate(); toast(r.given.map(function (g) { return g.qty + ' × ' + g.item; }).join(', ') + ' → Room ' + r.room);
+          oth.forEach(function (i, k) { $('#oq' + k, v).textContent = '0'; }); $('#note', v).value = ''; refresh();
+        });
+        return;
+      }
       var it0 = items.filter(function (i) { return i.item === S.addItem; })[0];
       var tb = $('#tier button[aria-pressed="true"]', v), nt = $('#note', v).value.trim();
       var d = { room: S.addRoom, item: S.addItem, qty: Number($('#q', v).textContent), free: $('#free', v).checked || !!(it0 && (it0.charged != null ? !it0.charged : !Number(it0.price))), note: tb ? tb.dataset.n + (nt ? ' · ' + nt : '') : nt };
@@ -2691,7 +2709,27 @@
     if ($('#ri-new', v)) $('#ri-new', v).onclick = function () { openLinenList(); };
   }
   function viewStock(v) {
-    var tracked = S.st.items.filter(function (i) { return i.track; });
+    var tracked = S.st.items.filter(function (i) { return i.track; }), oth = tracked.filter(function (i) { return i.group === 'Others'; }), O = S.st.others || { gone: {}, rooms: [], recent: [] };
+    function card(i) {
+      var low = i.low > 0 && i.stock < i.low, g = i.group === 'Others' && O.gone[i.item];
+      return '<div class="sk' + (low ? ' low' : '') + '"><div><h3>' + esc(i.item) + '</h3><p class="small">' + (g ? '<b>' + g.today + '</b> gone today · <b>' + g.month + '</b> this month' : i.sell ? 'Sold to rooms' : 'Supply') + (i.low ? ' · warn below ' + i.low : '') + '</p></div>' +
+        '<div class="num">' + i.stock + '<small>' + (g ? 'left' : 'in stock') + '</small></div>' + (low ? '<p class="warn">Running low. Order more.</p>' : '') +
+        '<div class="sk-btns"><button class="btn btn-quiet" type="button" data-mode="take" data-item="' + esc(i.item) + '">Take out</button>' +
+        (mgr() ? '<button class="btn ' + (low ? 'btn-gold' : 'btn-line') + '" type="button" data-mode="add" data-item="' + esc(i.item) + '">Add stock</button><button class="btn btn-quiet" type="button" data-mode="count" data-item="' + esc(i.item) + '">Set count</button>' : '') +
+        (owner() ? '<button class="btn btn-quiet" type="button" data-edit="' + esc(i.item) + '">Edit</button>' : '') + '</div></div>';
+    }
+    function newBtn(g) { return owner() ? '<button class="btn btn-line" type="button" data-new="' + g + '">+ New item</button>' : ''; }
+    function othersBox() {
+      if (!oth.length) return '';
+      return '<div class="sec-h" id="oth-h"><h2>Others</h2><span class="small">use and throw</span></div><div class="stock">' + oth.map(card).join('') + '</div>' + newBtn('Others') +
+        '<div class="sec-h"><h2>In which room</h2><span class="small">guests staying now</span></div>' +
+        (O.rooms.length ? '<div class="tbl-wrap"><table class="tbl stack"><thead><tr><th>Room</th>' + oth.map(function (i) { return '<th class="r">' + esc(i.item) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+          O.rooms.map(function (r) { return '<tr><td><b>Room ' + r.room + '</b></td>' + oth.map(function (i) { return '<td class="r">' + (r.items[i.item] || '–') + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>'
+          : '<div class="empty">No plates, glasses, spoons or forks given to the rooms staying now.</div>') +
+        (O.recent.length ? '<details class="panel folder"><summary><h2>Last given</h2><span class="small">date, room and who gave it</span></summary><div class="list">' + O.recent.map(function (x) {
+          return '<div class="bl"><span class="t">Room ' + esc(x.room) + ' · ' + esc(Object.keys(x.items).map(function (k) { return x.items[k] + ' × ' + k; }).join(', ')) + '</span><span class="d">' + esc(tShort(x.at)) + ' · ' + esc(x.by) + '</span></div>'; }).join('') + '</div></details>' : '') +
+        '<button class="btn btn-gold" type="button" id="oth-give">Give to a room</button>';
+    }
     var tabsH = '<div class="seg narrow" id="stv"><button type="button" data-v="supplies" aria-pressed="' + (STK.view === 'supplies') + '">Supplies</button><button type="button" data-v="room" aria-pressed="' + (STK.view === 'room') + '">Room items (bedding &amp; towels)</button></div>';
     if (STK.view === 'room') {
       v.innerHTML = '<div class="hrow"><div><p class="kicker">Storage</p><h1 style="font-size:2rem">Stock</h1></div><button class="refresh" id="rf" type="button">Refresh</button></div>' + tabsH;
@@ -2707,14 +2745,7 @@
         }).join('') + '</div>' + (mgr() ? '<p class="small">When it arrives, tap <b>Add stock</b> on the item below.</p>' : '<p class="small">Tell reception what needs buying.</p>') + '</div>'
         : '<div class="note ok"><b>Nothing to buy</b>Every counted item is above its warning level.</div>') +
       '<div class="sec-h"><h2>In storage</h2></div>' +
-      '<div class="stock">' + (tracked.length ? tracked.map(function (i) {
-        var low = i.low > 0 && i.stock < i.low;
-        return '<div class="sk' + (low ? ' low' : '') + '"><div><h3>' + esc(i.item) + '</h3><p class="small">' + (i.sell ? 'Sold to rooms' : 'Supply') + (i.low ? ' · warn below ' + i.low : '') + '</p></div>' +
-          '<div class="num">' + i.stock + '<small>in stock</small></div>' + (low ? '<p class="warn">Running low. Order more.</p>' : '') +
-          '<div class="sk-btns"><button class="btn btn-quiet" type="button" data-mode="take" data-item="' + esc(i.item) + '">Take out</button>' +
-          (mgr() ? '<button class="btn ' + (low ? 'btn-gold' : 'btn-line') + '" type="button" data-mode="add" data-item="' + esc(i.item) + '">Add stock</button><button class="btn btn-quiet" type="button" data-mode="count" data-item="' + esc(i.item) + '">Set count</button>' : '') +
-          '</div></div>';
-      }).join('') : '<div class="empty">No items are counted yet.</div>') + '</div>' +
+      '<div class="stock">' + (tracked.length ? tracked.filter(function (i) { return i.group !== 'Others'; }).map(card).join('') : '<div class="empty">No items are counted yet.</div>') + '</div>' + newBtn('') + '<div id="i-off"></div>' + othersBox() +
       '<div class="sec-h"><h2>Recent movements</h2></div><div class="list">' + (S.st.stocklog.length ? S.st.stocklog.map(function (l) {
         return '<div class="bl"><span class="t">' + esc(l.item) + ' <span class="' + (l.change > 0 ? 'chg-plus' : 'chg-minus') + '">' + (l.change > 0 ? '+' : '') + l.change + '</span></span>' +
           '<span class="d">' + esc(tShort(l.at)) + ' · ' + esc(l.by) + ' · ' + esc(l.reason) + (l.room ? ' · Room ' + esc(l.room) : '') + '</span><span class="a">' + l.left + ' left</span></div>';
@@ -2722,6 +2753,10 @@
       '<p class="small">Items added to a room are taken from stock automatically.</p>';
     $('#rf', v).onclick = function () { refresh(this); };
     $('#stv', v).onclick = function (e) { var b = e.target.closest('button'); if (b) { STK.view = b.dataset.v; render(); } };
+    $$('[data-edit]', v).forEach(function (b) { b.onclick = function () { editItem(S.st.items.filter(function (i) { return i.item === b.dataset.edit; })[0]); }; });
+    $$('[data-new]', v).forEach(function (b) { b.onclick = function () { editItem(null, b.dataset.new); }; });
+    hiddenItems($('#i-off', v));
+    if ($('#oth-give', v)) $('#oth-give', v).onclick = function () { S.addItem = '@others'; openAdd(null); };
     $$('[data-mode]', v).forEach(function (b) { b.onclick = function () { openStock(b.dataset.item, b.dataset.mode); }; });
   }
 
@@ -2809,6 +2844,10 @@
     if (!owner()) { S.tab = 'rooms'; return render(); }
     v.innerHTML = '<div><p class="kicker">Owner only</p><h1>Settings</h1></div>' +
       '<div class="btns"><button class="btn btn-line" type="button" id="team">Team & PINs</button><button class="btn btn-line" type="button" id="prices">Items & prices</button><button class="btn btn-line" type="button" id="wa">WhatsApp</button><button class="btn btn-line" type="button" id="perm">Who can see what</button></div>' +
+      '<div class="panel"><div class="sec-h"><h2>Edit the lists</h2></div><p class="small">Change these yourself. It is saved on the server at once and everyone\'s app shows it.</p><div class="list">' +
+      '<div class="bl tap" id="l-items"><span class="t">Items, prices and stock folders</span><span class="d">Water, kits, plates, spoons… what can be added to a room</span></div>' +
+      Object.keys(LISTS).map(function (k) { return '<div class="bl tap" data-list="' + k + '"><span class="t">' + esc(LISTS[k][0]) + '</span><span class="d">' + esc(LISTS[k][1]) + '</span></div>'; }).join('') +
+      '<div class="bl tap" id="l-linen"><span class="t">Bedding, towels and mattresses</span><span class="d">Add, rename or delete room items</span></div></div></div>' +
       '<div class="panel"><div class="sec-h"><h2>Cancellation policy</h2></div><div class="note">' + esc(S.st.policy.text) + '</div>' +
       '<p class="small">This text appears on the website booking form, in the house rules, in the WhatsApp confirmation and on every booking in this app.</p></div>' +
       '<div class="panel"><div class="sec-h"><h2>WhatsApp from the system</h2></div><div id="wauto" class="calc">Checking…</div>' +
@@ -2824,7 +2863,7 @@
     api('deskWaAuto', {}).then(waDraw, function () { $('#wauto', v).textContent = 'Could not check.'; });
     $('#wbot-t', v).onclick = function () { var b = this; busy(b, true); api('deskWaAuto', { bot: !b.dataset.on }).then(function (r) { busy(b, false); waDraw(r); toast(r.bot ? 'Assistant on' : 'Assistant off'); }, function (e) { busy(b, false); toast(errText(e)); }); };
     $('#wauto-t', v).onclick = function () { var b = this, on = !b.dataset.on; if (on && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Sure? Only after Meta approved the new templates. Tap again'; return; } busy(b, true); api('deskWaAuto', { on: on }).then(function (r) { busy(b, false); delete b.dataset.sure; waDraw(r); toast(r.on ? 'Messages we start: on' : 'Messages we start: paused'); }, function (e) { busy(b, false); toast(errText(e)); }); };
-    $('#team', v).onclick = openTeam; $('#prices', v).onclick = openPrices; $('#wa', v).onclick = openWhatsApp; $('#perm', v).onclick = openPerms;
+    $('#team', v).onclick = openTeam; $('#prices', v).onclick = openPrices; $('#l-items', v).onclick = openPrices; $('#l-linen', v).onclick = function () { openLinenList(); }; wireLists(v); $('#wa', v).onclick = openWhatsApp; $('#perm', v).onclick = openPerms;
   }
   /* Owner: connect the guest house WhatsApp number (Meta WhatsApp Cloud API) for automatic messages. */
   function openWhatsApp() {
@@ -4391,7 +4430,7 @@
   var CL = { rows: null, who: '', more: true, people: [] };
   var CL_ACT = { deskCheckIn: 'Check-in', deskCheckOut: 'Check-out', deskUpdateStay: 'Edit stay', deskCharge: 'Item added', deskEditCharge: 'Item changed', deskPay: 'Payment', deskRefund: 'Refund', deskVoidPayment: 'Payment cancelled',
     deskPayAmount: 'Payment amount changed', deskBookingSave: 'Booking', deskBookingConfirm: 'Booking confirmed', deskBookingCancel: 'Booking cancelled', deskBookingCloseEdit: 'Cancellation changed', deskBookingReopen: 'Cancellation reversed', deskBookingUpdate: 'Booking changed', deskRoomStatus: 'Room status', deskServiceDone: 'Housekeeping',
-    deskStock: 'Stock', deskExpenseSave: 'Expense', deskCommissionSave: 'Commission', deskIdSave: 'ID copy', deskItemSave: 'Item / price', deskStaffSave: 'Team', deskApprove: 'Approval', deskKit: 'Free kit', deskBillEdit: 'Bill edited',
+    deskStock: 'Stock', deskExpenseSave: 'Expense', deskCommissionSave: 'Commission', deskIdSave: 'ID copy', deskItemSave: 'Item / price', deskItemBack: 'Item brought back', deskStaffSave: 'Team', deskApprove: 'Approval', deskKit: 'Free kit', deskBillEdit: 'Bill edited',
     deskOwnBillSave: 'Own bill', timer: 'Automatic (timer)', 'whatsapp-webhook': 'WhatsApp bot', join: 'Member joined (website)', book: 'Booking (website)' };
   function clAct(a) { return CL_ACT[a] || String(a || '').replace(/^desk/, '').replace(/([a-z])([A-Z])/g, '$1 $2') || 'Change'; }
   function clVal(v) { if (v && typeof v === 'object') return v.$d ? String(v.$d).slice(0, 16).replace('T', ' ') : JSON.stringify(v).slice(0, 60); v = String(v == null ? '' : v); return v.length > 60 ? v.slice(0, 60) + '…' : v; }
@@ -4694,30 +4733,73 @@
     var body = openSheet('Items & prices');
     function draw() {
       body.innerHTML = '<div class="list">' + S.st.items.map(function (i, k) {
-        return '<div class="bl tap" data-k="' + k + '"><span class="t">' + esc(i.item) + '</span><span class="d">' + (i.sell ? 'Sold to rooms' : 'Supply, not sold') + ' · ' + (i.track ? 'stock counted, warn below ' + i.low : 'not counted') + '</span><span class="a">' + (i.sell ? inr(i.price) : '—') + '</span></div>';
-      }).join('') + '</div><button class="btn btn-gold" type="button" id="add">Add an item</button><p class="small">Add laundry and other services here later. To count supplies such as soap or toilet rolls, add them with “Can be added to a room bill” switched off.</p>';
-      $$('[data-k]', body).forEach(function (b) { b.onclick = function () { editItem(S.st.items[Number(b.dataset.k)]); }; });
-      $('#add', body).onclick = function () { editItem(null); };
-    }
-    function editItem(it) {
-      var b2 = openSheet(it ? it.item : 'Add an item');
-      b2.innerHTML = field('Item name', '<input class="input" id="i-name" maxlength="40" value="' + esc(it ? it.item : '') + '">', true) +
-        field('Price (₹)', '<input class="input" id="i-price" inputmode="numeric" value="' + (it ? it.price : '') + '">', true) +
-        '<label class="toggle"><span>Can be added to a room bill</span><input type="checkbox" id="i-sell"' + (!it || it.sell ? ' checked' : '') + '></label>' +
-        '<label class="toggle"><span>Count this item in stock</span><input type="checkbox" id="i-track"' + (it && it.track ? ' checked' : '') + '></label>' +
-        field('Warn when stock is below', '<input class="input" id="i-low" inputmode="numeric" value="' + (it ? it.low : 0) + '">') +
-        field('Free daily per staying room (housekeeping gives this every day from the 2nd day; 0 = none)', '<input class="input" id="i-daily" inputmode="numeric" value="' + (it ? it.daily || 0 : 0) + '">') +
-        (it ? '<label class="toggle"><span>Show this item</span><input type="checkbox" id="i-act" checked></label>' : '') +
-        '<p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" id="go" type="button">Save</button>';
-      $('#go', b2).onclick = function () {
-        var act = $('#i-act', b2);
-        submit(this, $('#err', b2), 'deskItemSave', { original: it ? it.item : '', item: $('#i-name', b2).value, price: $('#i-price', b2).value.replace(/\D/g, ''),
-          track: $('#i-track', b2).checked, sell: $('#i-sell', b2).checked, low: $('#i-low', b2).value.replace(/\D/g, ''), daily: $('#i-daily', b2).value.replace(/\D/g, '') || '0', active: act ? act.checked : true },
-          function () { toast('Saved'); closeSheet(); refresh().then(draw); });
-      };
+        return '<div class="bl tap" data-k="' + k + '"><span class="t">' + esc(i.item) + '</span><span class="d">' + (i.group ? esc(i.group) + ' · ' : '') + (i.sell ? 'Can be added to rooms' : 'Supply, not added to rooms') + ' · ' + (i.track ? 'stock counted, warn below ' + i.low : 'not counted') + '</span><span class="a">' + (i.sell ? (Number(i.price) ? inr(i.price) : 'Free') : '—') + '</span></div>';
+      }).join('') + '</div><button class="btn btn-gold" type="button" id="add">+ New item</button><div id="i-off"></div>';
+      $$('[data-k]', body).forEach(function (b) { b.onclick = function () { editItem(S.st.items[Number(b.dataset.k)], '', draw); }; });
+      $('#add', body).onclick = function () { editItem(null, '', draw); };
+      hiddenItems($('#i-off', body), draw);
     }
     draw();
   }
+  /* items switched off: tap one to bring it back */
+  function hiddenItems(box, done) {
+    if (!box || !owner()) return;
+    api('deskLists').then(function (r) {
+      var l = r.lists.itemsOff; if (!box.isConnected || !l.length) return;
+      box.innerHTML = '<p class="small">Removed items (tap to bring back): ' + l.map(function (n) { return '<button class="linkbtn" type="button" data-off="' + esc(n) + '">' + esc(n) + '</button>'; }).join(' · ') + '</p>';
+      $$('[data-off]', box).forEach(function (b) { b.onclick = function () { busy(b, true); api('deskItemBack', { item: b.dataset.off }).then(function () { toast(b.dataset.off + ' is back'); refresh().then(done); }, function (e) { busy(b, false); toast(errText(e)); }); }; });
+    }, function () {});
+  }
+  /* new item, or change one: used from Stock, Add item and Settings */
+  function editItem(it, group, done) {
+    var b2 = openSheet(it ? it.item : 'New item'), g = it ? it.group || '' : group || '';
+    b2.innerHTML = field('Item name', '<input class="input" id="i-name" maxlength="40" value="' + esc(it ? it.item : '') + '"' + (it ? '' : ' placeholder="e.g. Paper bowl"') + '>', true) +
+      '<div class="field"><span>Folder in Stock</span>' + seg('i-g', ['Supplies', 'Others'], g === 'Others' ? 'Others' : 'Supplies') + '<small class="small">Others: use-and-throw things like plates and spoons, chosen several together in Add item.</small></div>' +
+      field('Price for the guest (₹, 0 = free)', '<input class="input" id="i-price" inputmode="numeric" value="' + (it ? it.price : 0) + '">', true) +
+      '<label class="toggle"><span>Can be added to a room</span><input type="checkbox" id="i-sell"' + (!it || it.sell ? ' checked' : '') + '></label>' +
+      '<label class="toggle"><span>Count this item in stock</span><input type="checkbox" id="i-track"' + (!it || it.track ? ' checked' : '') + '></label>' +
+      (it ? '' : field('How many do you have now', '<input class="input" id="i-st" inputmode="numeric" placeholder="0">')) +
+      field('Warn when stock is below', '<input class="input" id="i-low" inputmode="numeric" value="' + (it ? it.low : 0) + '">') +
+      field('Free every day for each staying room (housekeeping gives it from the 2nd day; 0 = none)', '<input class="input" id="i-daily" inputmode="numeric" value="' + (it ? it.daily || 0 : 0) + '">') +
+      '<p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" id="go" type="button">Save</button>' +
+      (it ? '<button class="btn btn-quiet sm danger" type="button" id="i-del">Remove this item</button><p class="small">Old bills and records keep it. You can bring it back any time.</p>' : '');
+    wireSegs(b2);
+    function send(btn, active) {
+      submit(btn, $('#err', b2), 'deskItemSave', { original: it ? it.item : '', item: active ? $('#i-name', b2).value : it.item, price: $('#i-price', b2).value.replace(/\D/g, '') || '0', group: segVal(b2, 'i-g'),
+        track: $('#i-track', b2).checked, sell: $('#i-sell', b2).checked, low: $('#i-low', b2).value.replace(/\D/g, ''), daily: $('#i-daily', b2).value.replace(/\D/g, '') || '0', active: active, stock: it ? 0 : Number($('#i-st', b2).value.replace(/\D/g, '')) || 0 },
+        function () { toast(active ? 'Saved' : it.item + ' removed'); closeSheet(); refresh().then(function () { if (done) done(); }); });
+    }
+    $('#go', b2).onclick = function () { send(this, true); };
+    if ($('#i-del', b2)) $('#i-del', b2).onclick = function () { if (this.dataset.sure !== '1') { this.dataset.sure = '1'; this.textContent = 'Sure? Tap again to remove'; return; } send(this, false); };
+  }
+
+  /* ---------- Lists the owner edits (kept on the server; everyone's app gets them at once) ---------- */
+  var LISTS = {
+    cats: ['Expense types', 'The kinds of expense in “Add expense”.'], types: ['Commission: who is it', 'The choices when you add a commission.'],
+    stay: ['Housekeeping ticks: guest staying', 'Lines staff must tick for a room where the guest stays on.'], out: ['Housekeeping ticks: after check-out', 'Lines staff must tick when a room is cleaned after check-out.'],
+    hosts: ['Free stay: whose guest', 'The names to choose from for a free stay.']
+  };
+  function editList(key, done) {
+    var body = openSheet(LISTS[key][0]); body.innerHTML = '<div class="loading">Loading…</div>';
+    api('deskLists').then(function (r) {
+      var v = r.lists[key], groups = key === 'cats' ? Object.keys(v) : [''];
+      function row(n) { return '<div class="le-row"><input class="input" maxlength="60" value="' + esc(n) + '"><button type="button" class="btn btn-quiet" data-del aria-label="Remove">✕</button></div>'; }
+      body.innerHTML = '<p class="small">' + LISTS[key][1] + ' Change a name, tap ✕ to take one out, or add your own. Old entries stay as they are.' + (key === 'stay' || key === 'out' ? ' Water, towels, bedding and kits also count stock, so they always stay in the checklist.' : '') + '</p>' +
+        groups.map(function (g, k) { return '<div class="le" data-g="' + k + '">' + (g ? '<h3>' + esc(g) + '</h3>' : '') + '<div class="le-in">' + (g ? v[g] : v).map(row).join('') + '</div><button type="button" class="linkbtn" data-add>+ Add</button></div>'; }).join('') +
+        '<p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" type="button" id="go">Save</button>';
+      body.onclick = function (e) {
+        if (e.target.closest('[data-del]')) e.target.closest('.le-row').remove();
+        if (e.target.closest('[data-add]')) { var box = $('.le-in', e.target.closest('.le')); box.insertAdjacentHTML('beforeend', row('')); $('input', box.lastElementChild).focus(); }
+      };
+      $('#go', body).onclick = function () {
+        var get = function (k) { return $$('.le[data-g="' + k + '"] input', body).map(function (i) { return i.value.trim(); }).filter(Boolean); }, val = key === 'cats' ? {} : get(0);
+        if (key === 'cats') groups.forEach(function (g, k) { val[g] = get(k); });
+        submit(this, $('#err', body), 'deskLists', { key: key, value: val }, function () { toast('Saved for everyone'); closeSheet(); EXP.data = null; COM.data = null; refresh().then(function () { if (done) done(); }); });
+      };
+    }, function (e) { body.innerHTML = '<p class="err">' + esc(errText(e)) + '</p>'; });
+  }
+  function listLink(key, label) { return owner() ? '<p class="small"><button class="linkbtn" type="button" data-list="' + key + '">' + label + '</button></p>' : ''; }
+  function wireLists(v) { $$('[data-list]', v).forEach(function (b) { b.onclick = function () { editList(b.dataset.list, function () { if (S.tab !== 'settings') render(); }); }; }); }
 
   /* ---------- boot ---------- */
   if (S.token && S.me) start(); else renderLogin();
