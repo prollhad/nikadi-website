@@ -1761,11 +1761,11 @@ function deskCore(db, hooks) {
     lockedOut(me, s);
     var amt = money(req.amount); if (!(amt > 0)) fail('invalid_amount');
     if (METHODS.indexOf(req.method) < 0) fail('method_required');
-    /* One payment for several rooms of the same booking: this room takes what it still owes, the rest goes to the other rooms that still owe. */
+    /* One payment for one guest's several rooms (same rule as one bill; separate-bill rooms are left alone): this room takes what it still owes, the rest goes to the other rooms that still owe. */
     var parts = [{ s: s, amt: amt }], over = amt - Math.max(0, Number(s.balance) || 0);
-    if (over > 0 && s.booking && s.status === 'In house') {
-      db.all('stays').forEach(function (x) {
-        var due = Number(x.balance) || 0; if (x.id === s.id || x.booking !== s.booking || x.status !== 'In house' || x.comp || !(due > 0) || !(over > 0)) return;
+    if (over > 0 && s.status === 'In house') {
+      partyOf(s).forEach(function (x) {
+        var due = Number(x.balance) || 0; if (x.id === s.id || x.status !== 'In house' || !(due > 0) || !(over > 0)) return;
         var a = Math.min(over, due); over -= a; parts[0].amt -= a; parts.push({ s: x, amt: a });
       });
       parts = parts.filter(function (p) { return p.amt > 0; });
