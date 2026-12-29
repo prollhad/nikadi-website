@@ -1062,9 +1062,13 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .gst-info{border-left:2px solid var(--line);padding:6px 0 6px 12px;margin:-4px 0 12px}.gst-info.ok{border-color:#7cc792;color:#a9e2b8}.gst-info.warn{border-color:#e0a24a;color:#f0c88a}.gst-info.wait{border-color:var(--gold)}
 .billx>.field{margin-bottom:14px}
 #mat{display:grid;gap:16px}#mat:empty{display:none}#m-pick{margin-top:8px}
-/* room tile taking turns: now ↔ next guest */
+/* rooms now ↔ who arrives today: one button */
+.flip-b{position:relative;display:grid;grid-template-columns:1fr 1fr;align-items:center;width:100%;min-height:48px;margin:0 0 12px;padding:4px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--muted);font:inherit;font-weight:500;cursor:pointer;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.flip-b i{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:999px;background:var(--leave);transition:transform .28s ease,background .28s}
+.flip-b.on i{transform:translateX(100%);background:var(--arr)}
+.flip-b span{position:relative;text-align:center;transition:color .2s}
+.flip-b:not(.on) span:nth-of-type(1),.flip-b.on span:nth-of-type(2){color:#14100b}
 @keyframes tileturn{from{opacity:.25}to{opacity:1}}.tile.turn{animation:tileturn .7s ease}
-.tile[data-flip]::after{content:"⇄";position:absolute;top:10px;right:11px;color:var(--k);font-size:.9rem;opacity:.8}
 /* the next guest: name on its own lines, the guest count always readable */
 .tile[data-flip].k-arr .g{display:block;-webkit-line-clamp:none}.tile[data-flip].k-arr .g small{white-space:normal}
-@media (prefers-reduced-motion:reduce){.tile.turn{animation:none}}
+@media (prefers-reduced-motion:reduce){.tile.turn{animation:none}.flip-b i{transition:none}}

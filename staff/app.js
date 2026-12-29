@@ -778,18 +778,11 @@
   document.addEventListener('visibilitychange', function () { if (!document.hidden && S.token && S.st && !busyTyping()) refresh(); });
 
   /* ---------- Rooms tab ---------- */
-  /* A room that is still taken or not clean, with the next guest already booked: the tile takes turns every 10 seconds
-     (Leaves today / Needs cleaning ↔ Arriving today). All tiles change together, by the clock. */
-  var FLIP = {}, FLIP_MS = 10000, flipNow = -1;
-  function flipPhase() { return Math.floor(Date.now() / FLIP_MS) % 2; }
+  /* A room that is still taken or not clean, with the next guest booked for today: a Leaving / Arriving swipe button turns these tiles
+     from "Leaves today / Needs cleaning" to "Arriving today" and back. */
+  var FLIP = {}, flipOn = false;
+  function flipPhase() { return flipOn ? 1 : 0; }
   function tileFace(f) { return '<span class="g">' + f.g + '</span><span class="st"><span>' + f.label + '</span>' + f.bal + '</span>'; }
-  setInterval(function () {
-    var p = flipPhase(); if (p === flipNow) return; flipNow = p;
-    $$('.tile[data-flip]').forEach(function (t) {
-      var f = (FLIP[t.dataset.room] || [])[p]; if (!f) return;
-      flipTo(t, f); t.classList.add('turn');
-    });
-  }, 500);
   function flipTo(t, f) { t.className = 'tile k-' + f.k; $('.g', t).remove(); $('.st', t).remove(); t.insertAdjacentHTML('beforeend', tileFace(f)); }
   function flipFit(v) { // both sides get the same height, so the board never jumps
     $$('.tile[data-flip]', v).forEach(function (t) {
@@ -800,6 +793,7 @@
   function viewRooms(v) {
     var rooms = S.st.rooms, c = { ready: 0, occ: 0, out: 0, dirty: 0, arr: 0, dummy: 0 }, D = S.st.dummy || { on: false, rooms: [] };
     var isDummy = function (r) { return D.on && D.rooms.indexOf(Number(r.room)) >= 0 && kind(r) === 'ready'; };
+    var nNext = rooms.filter(function (r) { return r.next; }).length;
     rooms.forEach(function (r) { c[isDummy(r) ? 'dummy' : kind(r)]++; });
     v.innerHTML = '<div class="hrow"><div><p class="kicker">' + esc(dShort(S.st.today)) + ' · ' + rooms.length + ' rooms</p><h1>Rooms</h1></div>' +
       '<div class="upd">Updated ' + esc(tShort(S.st.now).split(', ')[1] || '') + '<button class="refresh" id="rf" type="button">Refresh</button>' +
@@ -807,6 +801,7 @@
       '<div class="counts"><div class="count c-ready"><b>' + (c.ready + c.arr) + '</b><span>Ready</span></div><div class="count c-occ"><b>' + (c.occ + c.out + c.dummy) + '</b><span>Occupied</span></div>' +
       '<div class="count c-out"><b>' + c.out + '</b><span>Leave today</span></div><div class="count c-dirty"><b>' + c.dirty + '</b><span>To clean</span></div>' +
       (mgr() ? '<button type="button" class="dummy-t' + (D.on ? ' on' : '') + '" id="dmy" aria-pressed="' + D.on + '"><i></i><span>Dummy</span><small>' + (D.on ? 'on' : 'off') + '</small></button>' : '') + '</div>' +
+      (nNext ? '<button type="button" role="switch" class="flip-b' + (flipOn ? ' on' : '') + '" id="flp" aria-checked="' + flipOn + '" aria-label="Show arriving guests"><i></i><span>Leaving</span><span>Arriving · ' + rooms.filter(function (r) { return r.next || r.arriving; }).length + '</span></button>' : '') +
       '<div class="board">' + rooms.map(function (r) {
         var k = kind(r), s = r.stay;
         if (isDummy(r)) return '<button type="button" class="tile k-dummy" data-room="' + r.room + '" data-dummy="1" aria-label="Room ' + r.room + ', booked">' +
@@ -818,7 +813,7 @@
         if (r.service) bal += '<span class="hk-tag ' + (r.service.done ? 'done' : '') + '">' + (r.service.done ? '✓ Serviced' : 'Housekeeping') + '</span>';
         var face = { k: k, g: g, label: KLABEL[k], bal: bal }, nx = r.next, two = '';
         if (nx) {
-          var lab = nx.comp === HOLD ? 'On hold next' : 'Arriving ' + nx.when;
+          var lab = nx.comp === HOLD ? 'On hold next' : 'Arriving today';
           FLIP[r.room] = [face, { k: 'arr', g: (nx.guest ? esc(nx.guest) : 'Next guest') + '<small>' + (nx.guests ? nx.guests + (nx.guests > 1 ? ' guests' : ' guest') + ' · ' : '') + (nx.late ? 'was due earlier' : nx.comp && nx.comp !== HOLD ? 'free stay' : 'booked') + '</small>', label: lab, bal: '' }];
           face = FLIP[r.room][flipPhase()]; two = ', then ' + lab + (nx.guest ? ': ' + nx.guest : '');
         } else delete FLIP[r.room];
@@ -827,6 +822,20 @@
       }).join('') + '</div>' +
       '<div class="legend"><span class="k-ready"><i></i>Ready for guests</span><span class="k-arr"><i></i>Booked, arriving today</span><span class="k-occ"><i></i>Guest staying</span><span class="k-out"><i></i>Leaves today</span><span class="k-dirty"><i></i>Needs cleaning</span></div>';
     flipFit(v);
+    if ($('#flp', v)) (function (b) { // tap a side, or swipe across
+      var x0 = null, swiped = false;
+      var set = function (on) {
+        if (on === flipOn) return; flipOn = on; b.classList.toggle('on', on); b.setAttribute('aria-checked', on);
+        $$('.tile[data-flip]', v).forEach(function (t) { flipTo(t, FLIP[t.dataset.room][flipPhase()]); t.classList.add('turn'); });
+      };
+      b.onpointerdown = function (e) { x0 = e.clientX; swiped = false; try { b.setPointerCapture(e.pointerId); } catch (x) { } };
+      b.onpointermove = function (e) { if (x0 === null) return; var d = e.clientX - x0; if (Math.abs(d) > 24) { swiped = true; set(d > 0); x0 = e.clientX; } };
+      b.onpointerup = b.onpointercancel = function () { x0 = null; };
+      b.onclick = function (e) {
+        if (swiped) { swiped = false; return; }
+        var r = b.getBoundingClientRect(); set(e.detail ? e.clientX > r.left + r.width / 2 : !flipOn); // keyboard: just switch
+      };
+    })($('#flp', v));
     $('#rf').onclick = function () { refresh(this); };
     if ($('#addi')) $('#addi').onclick = function () { openAdd(null); };
     $$('.tile', v).forEach(function (t) { t.onclick = function () {
