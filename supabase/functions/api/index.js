@@ -3611,13 +3611,20 @@ function deskCore(db, hooks) {
     db.all('bookings').forEach(function (b) {
       if (b.status === 'Confirmed' && b.checkin <= t && b.checkout > t) roomList(b.rooms).forEach(function (n) { arriving[n] = b; });
     });
+    /* who comes next into a room that is not free yet: today first, else tomorrow (the tile takes turns, owner 30 Dec 2026) */
+    var nextIn = {}, tm = addDays(t, 1);
+    db.all('bookings').forEach(function (b) {
+      if (b.status !== 'Confirmed' || b.checkin > tm || b.checkout <= t) return;
+      roomList(b.rooms).forEach(function (n) { var x = nextIn[n], late = b.checkin < t ? 1 : 0; if (!x || late < x.late || (late === x.late && b.checkin < x.b.checkin)) nextIn[n] = { b: b, late: late }; });
+    });
     var seeGuest = can(me, 'guest');
     var rooms = db.all('rooms').map(function (r) {
       var o = { room: r.room, type: r.type, beds: r.beds, status: r.status, updated: r.updated, by: r.by };
       var ab = arriving[r.room];
       if (ab && !(r.stay && stays[r.stay])) o.arriving = { id: ab.id, guest: !seeGuest ? '' : mgr ? ab.guest : String(ab.guest || '').split(/\s+/)[0], late: ab.checkin < t, comp: ab.comp || '' };
       if (mgr) o.rate = r.type ? rateNow(r.type, t) : r.rate;
-      var s = r.stay && stays[r.stay];
+      var s = r.stay && stays[r.stay], nx = nextIn[r.room] && nextIn[r.room].b;
+      if (nx && (r.status === 'Needs cleaning' || (s && s.checkout <= tm))) o.next = { guest: !seeGuest ? '' : mgr ? nx.guest : String(nx.guest || '').split(/\s+/)[0], guests: nx.guests, when: nx.checkin > t ? 'tomorrow' : 'today', late: nx.checkin < t, comp: nx.comp || '' };
       if (s) {
         o.stay = { id: s.id, guest: !seeGuest ? '' : mgr ? s.guest : String(s.guest || '').split(/\s+/)[0], guests: s.guests, checkin: s.checkin, checkout: s.checkout,
           leavesToday: s.checkout <= t, comp: s.comp || '', rate: Number(s.rate) || 0 }; // rate: for the late check-out step 'full room price'

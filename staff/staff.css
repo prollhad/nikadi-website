@@ -1062,3 +1062,9 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .gst-info{border-left:2px solid var(--line);padding:6px 0 6px 12px;margin:-4px 0 12px}.gst-info.ok{border-color:#7cc792;color:#a9e2b8}.gst-info.warn{border-color:#e0a24a;color:#f0c88a}.gst-info.wait{border-color:var(--gold)}
 .billx>.field{margin-bottom:14px}
 #mat{display:grid;gap:16px}#mat:empty{display:none}#m-pick{margin-top:8px}
+/* room tile taking turns: now ↔ next guest */
+@keyframes tileturn{from{opacity:.25}to{opacity:1}}.tile.turn{animation:tileturn .7s ease}
+.tile[data-flip]::after{content:"⇄";position:absolute;top:10px;right:11px;color:var(--k);font-size:.9rem;opacity:.8}
+/* the next guest: name on its own lines, the guest count always readable */
+.tile[data-flip].k-arr .g{display:block;-webkit-line-clamp:none}.tile[data-flip].k-arr .g small{white-space:normal}
+@media (prefers-reduced-motion:reduce){.tile.turn{animation:none}}

@@ -778,6 +778,25 @@
   document.addEventListener('visibilitychange', function () { if (!document.hidden && S.token && S.st && !busyTyping()) refresh(); });
 
   /* ---------- Rooms tab ---------- */
+  /* A room that is still taken or not clean, with the next guest already booked: the tile takes turns every 10 seconds
+     (Leaves today / Needs cleaning ↔ Arriving today). All tiles change together, by the clock. */
+  var FLIP = {}, FLIP_MS = 10000, flipNow = -1;
+  function flipPhase() { return Math.floor(Date.now() / FLIP_MS) % 2; }
+  function tileFace(f) { return '<span class="g">' + f.g + '</span><span class="st"><span>' + f.label + '</span>' + f.bal + '</span>'; }
+  setInterval(function () {
+    var p = flipPhase(); if (p === flipNow) return; flipNow = p;
+    $$('.tile[data-flip]').forEach(function (t) {
+      var f = (FLIP[t.dataset.room] || [])[p]; if (!f) return;
+      flipTo(t, f); t.classList.add('turn');
+    });
+  }, 500);
+  function flipTo(t, f) { t.className = 'tile k-' + f.k; $('.g', t).remove(); $('.st', t).remove(); t.insertAdjacentHTML('beforeend', tileFace(f)); }
+  function flipFit(v) { // both sides get the same height, so the board never jumps
+    $$('.tile[data-flip]', v).forEach(function (t) {
+      var F = FLIP[t.dataset.room], p = flipPhase(), box = t.style; box.alignSelf = 'start';
+      var h = t.offsetHeight; flipTo(t, F[1 - p]); h = Math.max(h, t.offsetHeight); flipTo(t, F[p]); box.alignSelf = ''; box.minHeight = h + 'px';
+    });
+  }
   function viewRooms(v) {
     var rooms = S.st.rooms, c = { ready: 0, occ: 0, out: 0, dirty: 0, arr: 0, dummy: 0 }, D = S.st.dummy || { on: false, rooms: [] };
     var isDummy = function (r) { return D.on && D.rooms.indexOf(Number(r.room)) >= 0 && kind(r) === 'ready'; };
@@ -797,10 +816,17 @@
           : k === 'dirty' ? '<small>' + esc(r.by ? 'Since ' + tShort(r.updated) : 'Clean before next guest') + '</small>' : '<small>' + esc(r.beds) + '</small>';
         var bal = s && s.comp ? '<span class="bal comp">Free · ' + esc(s.comp) + '</span>' : mgr() && s && s.balance > 0 ? '<span class="bal">' + inr(s.balance) + ' due</span>' : '';
         if (r.service) bal += '<span class="hk-tag ' + (r.service.done ? 'done' : '') + '">' + (r.service.done ? '✓ Serviced' : 'Housekeeping') + '</span>';
-        return '<button type="button" class="tile k-' + k + '" data-room="' + r.room + '" aria-label="Room ' + r.room + ', ' + KLABEL[k] + '">' +
-          '<span class="n">' + r.room + '</span><span class="ty">' + esc(r.type) + '</span><span class="g">' + g + '</span><span class="st"><span>' + KLABEL[k] + '</span>' + bal + '</span></button>';
+        var face = { k: k, g: g, label: KLABEL[k], bal: bal }, nx = r.next, two = '';
+        if (nx) {
+          var lab = nx.comp === HOLD ? 'On hold next' : 'Arriving ' + nx.when;
+          FLIP[r.room] = [face, { k: 'arr', g: (nx.guest ? esc(nx.guest) : 'Next guest') + '<small>' + (nx.guests ? nx.guests + (nx.guests > 1 ? ' guests' : ' guest') + ' · ' : '') + (nx.late ? 'was due earlier' : nx.comp && nx.comp !== HOLD ? 'free stay' : 'booked') + '</small>', label: lab, bal: '' }];
+          face = FLIP[r.room][flipPhase()]; two = ', then ' + lab + (nx.guest ? ': ' + nx.guest : '');
+        } else delete FLIP[r.room];
+        return '<button type="button" class="tile k-' + face.k + '"' + (nx ? ' data-flip="1"' : '') + ' data-room="' + r.room + '" aria-label="Room ' + r.room + ', ' + KLABEL[k] + esc(two) + '">' +
+          '<span class="n">' + r.room + '</span><span class="ty">' + esc(r.type) + '</span>' + tileFace(face) + '</button>';
       }).join('') + '</div>' +
       '<div class="legend"><span class="k-ready"><i></i>Ready for guests</span><span class="k-arr"><i></i>Booked, arriving today</span><span class="k-occ"><i></i>Guest staying</span><span class="k-out"><i></i>Leaves today</span><span class="k-dirty"><i></i>Needs cleaning</span></div>';
+    flipFit(v);
     $('#rf').onclick = function () { refresh(this); };
     if ($('#addi')) $('#addi').onclick = function () { openAdd(null); };
     $$('.tile', v).forEach(function (t) { t.onclick = function () {
