@@ -1057,3 +1057,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 #oth-give{margin-top:4px}
 .le{display:grid;gap:8px;margin-bottom:18px;justify-items:start}.le h3{font-size:1.1rem}.le-in{display:grid;gap:8px;width:100%}.le-row{display:grid;grid-template-columns:1fr 52px;gap:8px}.le-row .btn{padding:0;min-height:46px}
 .btn[data-new]{width:auto;justify-self:start;margin-top:10px}
+/* GST number → company */
+.gst-in{text-transform:uppercase;letter-spacing:.06em}.gst-in::placeholder{text-transform:none;letter-spacing:0}
+.gst-info{border-left:2px solid var(--line);padding:6px 0 6px 12px;margin:-4px 0 12px}.gst-info.ok{border-color:#7cc792;color:#a9e2b8}.gst-info.warn{border-color:#e0a24a;color:#f0c88a}.gst-info.wait{border-color:var(--gold)}
+.billx>.field{margin-bottom:14px}

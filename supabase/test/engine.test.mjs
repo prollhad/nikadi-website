@@ -34,6 +34,9 @@ globalThis.fetch = async (url, init) => {
     return new Response(JSON.stringify({ ok: true, result: res }), { headers: { 'content-type': 'application/json' } }); }
   if (String(url).includes('/storage/v1/object/files/claims/')) { const k = String(url).split('/claims/')[1]; calls.claims = calls.claims || {}; if (calls.claims[k]) return new Response('{"statusCode":"409","error":"Duplicate","message":"The resource already exists"}', { status: 400 }); calls.claims[k] = 1; return new Response('{}'); }
   calls.fetch.push(url);
+  if (String(url).includes('gstinapi.in')) { calls.gst = (calls.gst || 0) + 1; const g = String(url).split('/').pop(); if (init.headers['x-api-key'] !== 'gak_test_key_1234') return new Response('{"success":false}', { status: 401 });
+    if (g.startsWith('19AAACI1681G1Z')) return new Response(JSON.stringify({ success: true, credits_remaining: 74, data: { legal_name: 'TEST COMPANY LIMITED', trade_name: 'TEST SHOP', status: 'Active', address: '1, Park Street, Kolkata', pincode: '700016' } }), { headers: { 'content-type': 'application/json' } });
+    return new Response('{"success":false,"error":"not found"}', { status: 404, headers: { 'content-type': 'application/json' } }); }
   return new Response(JSON.stringify({ id: 'wamid.TEST' }), { headers: { 'content-type': 'application/json' } });
 };
 const M = await import('/home/claude/nikadi-website/supabase/functions/api/index.js');
@@ -538,6 +541,16 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
   const bk = (await call('deskState', { token: tok })).items.find(i => i.item === 'Leaf bowl');
   console.log('items', n1.ok, rn.ok, lock.error, JSON.stringify(it1), off.join(), !!bk);
   if (!n1.ok || !rn.ok || lock.error !== 'name_locked' || it1.stock !== 30 || it1.group !== 'Others' || !off.includes('Leaf bowl') || !bk) throw new Error('item edit broken');
+}
+{ // GST number: check digit, lookup, kept, saved on a guest who is staying, on the bill
+  const chk = g14 => { const c = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'; let t = 0; for (let i = 0; i < 14; i++) { const n = c.indexOf(g14[i]) * (i % 2 ? 2 : 1); t += Math.floor(n / 36) + n % 36; } return g14 + c[(36 - t % 36) % 36]; };
+  if (chk('19AAHCN7789F1Z') !== '19AAHCN7789F1ZR') throw new Error('check digit method wrong');
+  const G = chk('19AAACI1681G1Z'), look = g => call('deskGstLookup', { token: tok, gstin: g });
+  const off = await look(G), typo = await look(G.slice(0, 14) + (G[14] === 'A' ? 'B' : 'A')), key = await call('deskGstKey', { token: tok, gstApiKey: 'gak_test_key_1234' });
+  const f1 = await look(G), n1 = calls.gst, f2 = await look(G), nf = await look(chk('27AAACI1681G1Z')), st = (await call('deskState', { token: tok })).rooms.find(r => r.status === 'Occupied' && r.stay && !r.stay.comp);
+  const up = await call('deskUpdateStay', { token: tok, id: st.stay.id, gstin: G, company: f1.found && f1.found.name, address: f1.found && f1.found.address });
+  console.log('gst', G, off.why, off.state, typo.error, key.hasKey, JSON.stringify(f1.found), n1, calls.gst, nf.why, up.ok, up.stay && up.stay.gstin, up.stay && up.stay.address, JSON.stringify(key).includes('gak_'));
+  if (off.why !== 'gst_no_key' || typo.error !== 'gst_typo' || !f1.found || f1.found.name !== 'TEST COMPANY LIMITED' || f2.found.name !== f1.found.name || calls.gst !== n1 + 1 || nf.why !== 'gst_not_found' || up.stay.gstin !== G || up.stay.company !== 'TEST COMPANY LIMITED' || !/700016/.test(up.stay.address) || JSON.stringify(key).includes('gak_')) throw new Error('gst broken');
 }
 { // website "Our team": owner switches staff on; directors and other jobs refused; public list has no private details
   const ph = 'data:image/jpeg;base64,' + 'A'.repeat(400);

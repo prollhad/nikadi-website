@@ -586,7 +586,7 @@ function deskCore(db, hooks) {
     var mem = s.status === 'In house' ? memberOf(s.phone) : null;
     if (mem) v.member = { name: mem.name, tier: mem.tier, tierKey: mem.tierKey, discount: mem.discount, onsite: mem.onsite, email: mgr ? mem.email || '' : '' };
     if (mgr) {
-      v.phone = s.phone; v.rate = s.rate; v.rateNote = s.rateNote; v.notes = s.notes; v.email = s.email || ''; v.companions = companionsOut(s.companions); v.gstin = s.gstin || ''; v.company = s.company || ''; v.bill = s.bill || ''; v.title = s.title || '';
+      v.phone = s.phone; v.rate = s.rate; v.rateNote = s.rateNote; v.notes = s.notes; v.email = s.email || ''; v.companions = companionsOut(s.companions); v.gstin = s.gstin || ''; v.company = s.company || ''; v.address = s.address || ''; v.bill = s.bill || ''; v.title = s.title || '';
       v.discKind = s.discKind || ''; v.discVal = Number(s.discVal) || 0; v.discount = Number(s.discount) || 0; v.discText = v.discount ? discText(s) : '';
       v.roomTotal = s.roomTotal; v.extras = s.extras; v.paid = s.paid; v.balance = s.balance;
       v.payments = paymentsOf(s.id).map(function (p) { return { id: p.id, at: p.at, amount: p.amount, method: p.method, note: p.note, by: p.by, ref: p.ref }; }).reverse();
@@ -1414,13 +1414,21 @@ function deskCore(db, hooks) {
     var p = {};
     if (req.email != null) { p.email = text(req.email, 80); if (p.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.email)) fail('invalid_email'); }
     if (req.gstin != null) { p.gstin = text(req.gstin, 15).toUpperCase(); if (p.gstin && !/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/.test(p.gstin)) fail('invalid_gstin'); }
-    if (req.company != null) p.company = text(req.company, 80);
-    if (req.address != null) p.address = text(req.address, 160);
+    if (req.company != null) p.company = text(req.company, 120);
+    if (req.address != null) p.address = text(req.address, 240);
     if (req.name != null) { p.guest = personName(req.name, 80); if (!p.guest) fail('name_required'); }
     if (req.title != null) { p.title = String(req.title); if (['', 'Mr.', 'Ms.', 'Mrs.', 'Dr.'].indexOf(p.title) < 0) fail('bad_title'); }
     if (Object.keys(p).length) db.set('stays', s, p);
     return Object.keys(p).length > 0;
   }
+  /* ---- GST number → company name and address (owner, 29 Dec 2026). Every number is looked up once and kept for 60 days, so repeat guests cost nothing. ---- */
+  var GST_STATES = { '01': 'Jammu and Kashmir', '02': 'Himachal Pradesh', '03': 'Punjab', '04': 'Chandigarh', '05': 'Uttarakhand', '06': 'Haryana', '07': 'Delhi', '08': 'Rajasthan', '09': 'Uttar Pradesh', '10': 'Bihar', '11': 'Sikkim', '12': 'Arunachal Pradesh', '13': 'Nagaland', '14': 'Manipur', '15': 'Mizoram', '16': 'Tripura', '17': 'Meghalaya', '18': 'Assam', '19': 'West Bengal', '20': 'Jharkhand', '21': 'Odisha', '22': 'Chhattisgarh', '23': 'Madhya Pradesh', '24': 'Gujarat', '26': 'Dadra and Nagar Haveli and Daman and Diu', '27': 'Maharashtra', '29': 'Karnataka', '30': 'Goa', '31': 'Lakshadweep', '32': 'Kerala', '33': 'Tamil Nadu', '34': 'Puducherry', '35': 'Andaman and Nicobar Islands', '36': 'Telangana', '37': 'Andhra Pradesh', '38': 'Ladakh' };
+  function gstCheck(g) { // the 15th character is worked out from the first 14: finds typing mistakes without asking anyone
+    var c = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', t = 0;
+    for (var i = 0; i < 14; i++) { var n = c.indexOf(g[i]) * (i % 2 ? 2 : 1); t += Math.floor(n / 36) + n % 36; }
+    return c[(36 - t % 36) % 36] === g[14];
+  }
+  function gstOwn(g) { var l = db.all('stays').filter(function (x) { return x.gstin === g && x.company; }), x = l[l.length - 1]; return x ? { gstin: g, name: x.company, other: '', address: x.address || '', status: '', state: GST_STATES[g.slice(0, 2)] || '', from: 'before' } : null; }
   function checkedOut(req) { var s = stay(req.id); if (s.status !== 'Checked out') fail('not_checked_out'); return s; }
 
   /* ---- staff attendance (log-in / log-out with location) ---- */
@@ -1703,6 +1711,9 @@ function deskCore(db, hooks) {
       p.room = to.room;
       p.notes = text((p.notes != null ? p.notes : s.notes) + ' · Moved from room ' + from.room + ' on ' + today(), 300);
     }
+    var bf = {}; ['gstin', 'company', 'address', 'email'].forEach(function (k) { if (req[k] != null) bf[k] = req[k]; });
+    if (!s.comp && Object.keys(bf).length) billFields(s, bf); // company / GST details added while the guest is staying
+    if (!s.comp && bf.gstin != null && String(s.gstin || '')) partyOf(s).forEach(function (o) { if (o.id !== s.id && o.status === 'In house' && !o.gstin) billFields(o, { gstin: s.gstin, company: s.company || '', address: s.address || '' }); }); // one bill for several rooms: the same company on all of them
     db.set('stays', s, p);
     recompute(s);
     afterChange(s, me, rt0);
@@ -3802,6 +3813,31 @@ function deskCore(db, hooks) {
     return {};
   };
 
+  api.gstLookup = function (req) {
+    var me = auth(req); needMgr(me);
+    var g = String(req.gstin || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+    if (!/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/.test(g)) fail('invalid_gstin');
+    if (!gstCheck(g)) fail('gst_typo');
+    var kept = null; try { kept = JSON.parse(cfgGet('gst:' + g) || 'null'); } catch (e) {}
+    if (kept && dayNum(today()) - dayNum(kept.day) < 60) return { found: kept.v };
+    var own = gstOwn(g), info = hooks.gstInfo ? hooks.gstInfo() : {};
+    if (!info.hasKey) return own ? { found: own } : { found: null, why: 'gst_no_key', state: GST_STATES[g.slice(0, 2)] || '', owner: me.role === 'Owner' };
+    var r; try { r = hooks.gstFetch(g); } catch (e) { if (String(e && e.message) === '__NK_WAIT__') throw e; r = { code: 0 }; }
+    if (!r.data) return own ? { found: own } : { found: null, why: r.code === 404 ? 'gst_not_found' : r.code === 402 ? 'gst_no_credit' : r.code === 401 || r.code === 403 ? 'gst_bad_key' : 'gst_down', state: GST_STATES[g.slice(0, 2)] || '' };
+    var d = r.data, legal = text(d.legal_name, 120), trade = text(d.trade_name, 120), person = g[5] === 'P'; // a person's own business: its shop name is what the bill needs
+    var name = person ? trade || legal : legal || trade, other = name === legal ? trade : legal, ad = String(d.address || ''), st = GST_STATES[g.slice(0, 2)] || '';
+    [st, String(d.pincode || '')].forEach(function (x) { if (x && ad.toLowerCase().indexOf(x.toLowerCase()) < 0) ad += (ad ? ', ' : '') + x; });
+    var v = { gstin: g, name: name, other: other && other.toLowerCase() !== name.toLowerCase() ? other : '', address: text(ad, 240), status: text(d.status, 30), state: st, from: 'gst' };
+    cfgSet('gst:' + g, JSON.stringify({ day: today(), v: v }));
+    return { found: v };
+  };
+  /* Owner: the lookup key. Saved privately, never shown again. */
+  api.gstKey = function (req) {
+    var me = auth(req); needOwner(me);
+    if (!hooks.gstInfo) fail('not_available');
+    if (req.gstApiKey != null) { var k = String(req.gstApiKey).trim(); if (k && !/^[A-Za-z0-9_\-]{12,200}$/.test(k)) fail('gst_bad_key'); hooks.gstSave(k); }
+    return hooks.gstInfo();
+  };
   api.itemBack = function (req) {
     var me = auth(req); needOwner(me);
     var it = find('items', 'item', String(req.item || '')) || fail('no_item'); db.set('items', it, { active: 'Yes' }); return {};
@@ -5353,6 +5389,7 @@ function deskCore(db, hooks) {
     });
     var tax = order.map(function (k) {
       var g = by[k], taxable = r2(g.total / (1 + g.gst / 100)), t = r2(g.total - taxable), c = r2(t / 2);
+      if (String(d.date || '').slice(0, 10) >= '2026-12-30') { c = r2(g.total / (1 + g.gst / 100) * g.gst / 200); t = r2(2 * c); taxable = r2(g.total - t); } // CGST and SGST exactly equal, to the paisa; earlier invoices stay as they were
       return { hsn: g.hsn, gst: g.gst, taxable: taxable, cgst: c, sgst: r2(t - c), tax: t, total: g.total };
     });
     var roundOff = r2(d.roundOff || 0); // rupee rounding of the laundry GST
@@ -5365,6 +5402,9 @@ function deskCore(db, hooks) {
       paid: paid, refunded: refunded, due: r2(total - paid + refunded) };
   }
 
+  /* the state a GST number belongs to: its first two digits */
+  var STATES = { '01': 'Jammu and Kashmir', '02': 'Himachal Pradesh', '03': 'Punjab', '04': 'Chandigarh', '05': 'Uttarakhand', '06': 'Haryana', '07': 'Delhi', '08': 'Rajasthan', '09': 'Uttar Pradesh', '10': 'Bihar', '11': 'Sikkim', '12': 'Arunachal Pradesh', '13': 'Nagaland', '14': 'Manipur', '15': 'Mizoram', '16': 'Tripura', '17': 'Meghalaya', '18': 'Assam', '19': 'West Bengal', '20': 'Jharkhand', '21': 'Odisha', '22': 'Chhattisgarh', '23': 'Madhya Pradesh', '24': 'Gujarat', '26': 'Dadra and Nagar Haveli and Daman and Diu', '27': 'Maharashtra', '29': 'Karnataka', '30': 'Goa', '31': 'Lakshadweep', '32': 'Kerala', '33': 'Tamil Nadu', '34': 'Puducherry', '35': 'Andaman and Nicobar Islands', '36': 'Telangana', '37': 'Andhra Pradesh', '38': 'Ladakh' };
+  function gstState(g) { var c = String(g || '').slice(0, 2); return STATES[c] ? STATES[c] + ' (Code ' + c + ')' : ''; }
   function kv(k, v) { return v === '' || v == null ? '' : '<tr><th>' + k + '</th><td class="colon">:</td><td>' + v + '</td></tr>'; }
 
   /* things we bought for the guest: shop price only, outside the invoice */
@@ -5454,7 +5494,7 @@ function deskCore(db, hooks) {
         '<div class="party"><div class="lbl">Billed to</div><div class="who">' + esc(g.company || fullName(g)) + '</div>' +
           (g.company ? '<div>Guest: ' + esc(fullName(g)) + '</div>' : '') + (g.address ? '<div>' + esc(g.address) + '</div>' : '') +
           (g.phone ? '<div>Mobile: ' + esc(g.phone) + '</div>' : '') + (g.email ? '<div>Email: ' + esc(g.email) + '</div>' : '') +
-          '<table class="kv sm">' + kv('Customer GSTIN', g.gstin ? '<span class="mono">' + esc(g.gstin) + '</span>' : 'Unregistered') +
+          '<table class="kv sm">' + kv('Customer GSTIN', g.gstin ? '<span class="mono">' + esc(g.gstin) + '</span>' : 'Unregistered') + (g.gstin ? kv('Customer State', gstState(g.gstin)) : '') +
           kv('Place of Supply', HOTEL.stateCode + ' (' + HOTEL.state + ')') + '</table></div>' +
         '<div class="party"><div class="lbl">Supplier</div><div class="who">' + HOTEL.company + '</div><div>' + HOTEL.name + '</div>' +
           HOTEL.address.map(function (l) { return '<div>' + l + '</div>'; }).join('') +
@@ -6084,7 +6124,7 @@ function deskHandle_(req) {
     onStayChange: typeof memberStayAdjust_ === 'function' ? memberStayAdjust_ : null,
     onCheckoutUndo: typeof memberCheckoutUndo_ === 'function' ? memberCheckoutUndo_ : null,
     newId: function () { return Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '').slice(0, 8); },
-    waReady: deskWaReady_, waInfo: deskWaInfo_, waSave: deskWaSave_, waSend: deskWaSend_, claim: typeof nkClaim_ === 'function' ? nkClaim_ : null,
+    waReady: deskWaReady_, waInfo: deskWaInfo_, waSave: deskWaSave_, gstInfo: deskGstInfo_, gstSave: deskGstSave_, gstFetch: deskGstFetch_, waSend: deskWaSend_, claim: typeof nkClaim_ === 'function' ? nkClaim_ : null,
     savePhoto: deskSavePhoto_, getPhoto: deskGetPhoto_, stayFolder: deskStayFolder_, trashFile: deskTrash_,
     changeLog: typeof nkChangeLog_ === 'function' && typeof CTX !== 'undefined' && CTX ? nkChangeLog_ : null,
     sendBill: deskSendBill_, ownBillFile: deskOwnBillFile_, laundryFile: deskLaundryFile_, alert: typeof nkAlert_ === 'function' ? nkAlert_ : null, waReply: typeof waStaffReply_ === 'function' && typeof ycReady_ === 'function' && ycReady_() ? waStaffReply_ : null });
@@ -6160,6 +6200,16 @@ function deskWaSave_(o) {
   if (o.clear) { p.deleteProperty('WA_PHONE_ID'); p.deleteProperty('WA_TOKEN'); return; }
   if (o.phoneId) { if (!/^\d{6,30}$/.test(o.phoneId)) throw new Error('bad_phone_id'); p.setProperty('WA_PHONE_ID', o.phoneId); }
   if (o.token) { if (o.token.length < 40) throw new Error('bad_token'); p.setProperty('WA_TOKEN', o.token); }
+}
+/* GST number → company name and address (gstinapi.in). The key is the owner's, kept in the private settings, never sent back to the app. */
+function deskGstInfo_() { var p = PropertiesService.getScriptProperties(); return { hasKey: !!p.getProperty('GST_API_KEY'), left: p.getProperty('GST_LEFT') || '' }; }
+function deskGstSave_(key) { var p = PropertiesService.getScriptProperties(); p.deleteProperty('GST_LEFT'); if (key) p.setProperty('GST_API_KEY', key); else p.deleteProperty('GST_API_KEY'); }
+function deskGstFetch_(gstin) {
+  var p = PropertiesService.getScriptProperties();
+  var r = UrlFetchApp.fetch('https://www.gstinapi.in/v1/gstin/' + gstin, { headers: { 'x-api-key': p.getProperty('GST_API_KEY') }, muteHttpExceptions: true }), j = {};
+  try { j = JSON.parse(r.getContentText()); } catch (e) {}
+  if (j.credits_remaining != null) p.setProperty('GST_LEFT', String(j.credits_remaining));
+  return { code: r.getResponseCode(), data: j.success && j.data || null };
 }
 function deskWaCall_(path, opts) {
   var w = deskWaProps_();

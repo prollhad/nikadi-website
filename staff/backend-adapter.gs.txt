@@ -207,7 +207,7 @@ function deskHandle_(req) {
     onStayChange: typeof memberStayAdjust_ === 'function' ? memberStayAdjust_ : null,
     onCheckoutUndo: typeof memberCheckoutUndo_ === 'function' ? memberCheckoutUndo_ : null,
     newId: function () { return Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '').slice(0, 8); },
-    waReady: deskWaReady_, waInfo: deskWaInfo_, waSave: deskWaSave_, waSend: deskWaSend_, claim: typeof nkClaim_ === 'function' ? nkClaim_ : null,
+    waReady: deskWaReady_, waInfo: deskWaInfo_, waSave: deskWaSave_, gstInfo: deskGstInfo_, gstSave: deskGstSave_, gstFetch: deskGstFetch_, waSend: deskWaSend_, claim: typeof nkClaim_ === 'function' ? nkClaim_ : null,
     savePhoto: deskSavePhoto_, getPhoto: deskGetPhoto_, stayFolder: deskStayFolder_, trashFile: deskTrash_,
     changeLog: typeof nkChangeLog_ === 'function' && typeof CTX !== 'undefined' && CTX ? nkChangeLog_ : null,
     sendBill: deskSendBill_, ownBillFile: deskOwnBillFile_, laundryFile: deskLaundryFile_, alert: typeof nkAlert_ === 'function' ? nkAlert_ : null, waReply: typeof waStaffReply_ === 'function' && typeof ycReady_ === 'function' && ycReady_() ? waStaffReply_ : null });
@@ -283,6 +283,16 @@ function deskWaSave_(o) {
   if (o.clear) { p.deleteProperty('WA_PHONE_ID'); p.deleteProperty('WA_TOKEN'); return; }
   if (o.phoneId) { if (!/^\d{6,30}$/.test(o.phoneId)) throw new Error('bad_phone_id'); p.setProperty('WA_PHONE_ID', o.phoneId); }
   if (o.token) { if (o.token.length < 40) throw new Error('bad_token'); p.setProperty('WA_TOKEN', o.token); }
+}
+/* GST number → company name and address (gstinapi.in). The key is the owner's, kept in the private settings, never sent back to the app. */
+function deskGstInfo_() { var p = PropertiesService.getScriptProperties(); return { hasKey: !!p.getProperty('GST_API_KEY'), left: p.getProperty('GST_LEFT') || '' }; }
+function deskGstSave_(key) { var p = PropertiesService.getScriptProperties(); p.deleteProperty('GST_LEFT'); if (key) p.setProperty('GST_API_KEY', key); else p.deleteProperty('GST_API_KEY'); }
+function deskGstFetch_(gstin) {
+  var p = PropertiesService.getScriptProperties();
+  var r = UrlFetchApp.fetch('https://www.gstinapi.in/v1/gstin/' + gstin, { headers: { 'x-api-key': p.getProperty('GST_API_KEY') }, muteHttpExceptions: true }), j = {};
+  try { j = JSON.parse(r.getContentText()); } catch (e) {}
+  if (j.credits_remaining != null) p.setProperty('GST_LEFT', String(j.credits_remaining));
+  return { code: r.getResponseCode(), data: j.success && j.data || null };
 }
 function deskWaCall_(path, opts) {
   var w = deskWaProps_();

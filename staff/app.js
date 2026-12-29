@@ -24,7 +24,7 @@
     wa_not_connected: 'WhatsApp is not connected yet (Settings → WhatsApp).', bad_phone_id: 'The phone number ID should be only digits.', bad_token: 'That access token looks too short. Copy the whole token.',
     bill_locked: 'This guest has checked out. Only a manager or the owner can change the bill now.', checkout_future: 'The check-out date can\'t be in the future for a guest who already left.',
     pdf_tools_failed: 'Could not make the PDF. Check the internet connection and try again.', bad_pdf: 'The PDF could not be sent. Please try again.', bad_title: 'Choose Mr., Ms., Mrs., Dr. or Name only.',
-    invalid_gstin: 'That GSTIN does not look right (15 characters, like 19ABCDE1234F1Z5).', invalid_email: 'That email address does not look right.', not_checked_out: 'The guest has not checked out yet.',
+    invalid_gstin: 'That GST number does not look right (15 characters, like 19ABCDE1234F1Z5).', gst_typo: 'One character in this GST number is wrong. Check it again with the guest.', gst_bad_key: 'That key does not look right. Copy the whole key again.', invalid_email: 'That email address does not look right.', not_checked_out: 'The guest has not checked out yet.',
     no_bill: 'Bill not found.', email_unavailable: 'Email is not set up yet.',
     wrong_pin: 'Wrong PIN. Please try again.', too_many_attempts: 'Too many wrong PINs. Wait 15 minutes and try again.',
     not_logged_in: 'Please log in again.', session_expired: 'Please log in again.', not_allowed: 'Only reception or the owner can do this.',
@@ -1766,6 +1766,38 @@
       };
     });
   }
+  /* Company bill: GST number first; the name and address come by themselves */
+  function gstBox(p, v) {
+    return field('GST number', '<input class="input gst-in" id="' + p + '-gst" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" value="' + esc(v.gstin || '') + '" placeholder="Type or paste the 15 characters">') +
+      '<div class="gst-info small" id="' + p + '-gi" role="status">Only for a company bill. The company name and address come by themselves.</div>' +
+      field('Company / billing name', '<input class="input" id="' + p + '-co" maxlength="120" value="' + esc(v.company || '') + '">') +
+      field('Company address', '<textarea class="input" id="' + p + '-ad" rows="2" maxlength="240">' + esc(v.address || '') + '</textarea>');
+  }
+  function gstVals(p, body) { return { gstin: $('#' + p + '-gst', body).value.trim().toUpperCase(), company: $('#' + p + '-co', body).value.trim(), address: $('#' + p + '-ad', body).value.trim() }; }
+  function gstMiss(v) { return !v.gstin ? '' : v.gstin.length !== 15 ? 'The GST number needs 15 characters.' : !v.company ? 'Write the company name for the GST bill.' : !v.address ? 'Write the company address for the GST bill.' : ''; } // a GST invoice needs all three
+  var GST_WHY = { gst_not_found: 'This number is not registered. Check it with the guest.', gst_no_credit: 'The GST lookups are used up. Write the name and address by hand, and tell the owner.', gst_bad_key: 'The GST lookup key is not working. Write the name and address by hand, and tell the owner.', gst_down: 'The GST service is not answering just now. Write the name and address by hand, or try again in a minute.' };
+  function wireGst(p, body) {
+    var g = $('#' + p + '-gst', body), box = $('#' + p + '-gi', body), co = $('#' + p + '-co', body), ad = $('#' + p + '-ad', body), last = g.value.trim().toUpperCase(), run = 0;
+    function say(html, cls) { box.className = 'gst-info small' + (cls ? ' ' + cls : ''); box.innerHTML = html; }
+    function look(v) {
+      var n = ++run; say('Searching the GST records…', 'wait');
+      api('deskGstLookup', { gstin: v }).then(function (r) {
+        if (n !== run || !box.isConnected) return; var f = r.found;
+        if (!f) { say((r.state ? '<b>Valid GST number · ' + esc(r.state) + '.</b> ' : '') + (r.why === 'gst_no_key' ? 'Write the company name and address below. ' + (r.owner ? 'To fill them by themselves, turn on “GST lookup” in Settings.' : '') : esc(GST_WHY[r.why] || GST_WHY.gst_down) + ' <button class="linkbtn" type="button" data-again>Try again</button>'), 'warn'); var ag = $('[data-again]', box); if (ag) ag.onclick = function () { look(v); }; return; }
+        co.value = f.name; if (f.address) ad.value = f.address; $$('.err', body).forEach(function (x) { x.textContent = ''; });
+        var off = f.status && !/^active$/i.test(f.status);
+        say('<b>' + (off ? '⚠ GST registration: ' + esc(f.status) : '✓ Found' + (f.status ? ' · Active' : '')) + (f.state ? ' · ' + esc(f.state) : '') + '</b>' + (f.from === 'before' ? ' From an earlier bill here.' : '') + (off ? ' Ask the guest: the company may not be able to use this bill for GST.' : '') + (f.other ? '<br>Also registered as: <button class="linkbtn" type="button" data-other>' + esc(f.other) + '</button> (tap to use this name)' : ''), off ? 'warn' : 'ok');
+        var o = $('[data-other]', box); if (o) o.onclick = function () { var was = co.value; co.value = o.textContent; o.textContent = was; };
+      }, function (e) { if (n === run && box.isConnected) say(esc(errText(e)), 'warn'); });
+    }
+    g.addEventListener('input', function () {
+      var v = g.value.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 15); if (g.value !== v) g.value = v;
+      if (v === last) return; last = v; run++;
+      if (!v) return say('Only for a company bill. The company name and address come by themselves.');
+      if (v.length < 15) return say(v.length + ' of 15 characters');
+      look(v);
+    });
+  }
   function submit(btn, errEl, action, data, done) {
     errEl.textContent = ''; busy(btn, true);
     api(action, data).then(function (r) {
@@ -1965,7 +1997,9 @@
       field('Move to another room', '<select class="input" id="f-room"><option value="">Stay in room ' + s.room + '</option>' + free.map(function (r) { return '<option value="' + r.room + '">Room ' + r.room + ' · ' + esc(r.type) + '</option>'; }).join('') + '</select>') +
       '<div class="field" id="f-fromw" hidden><span>Room ' + s.room + ' after the move</span>' + seg('fromst', ['Needs cleaning', 'Back to ready'], 'Needs cleaning') + '<small class="small">Back to ready: the guest did not use it, nothing changes there.</small></div>' +
       field('Notes', '<textarea class="input" id="f-notes" rows="2" maxlength="300">' + esc(s.notes || '') + '</textarea>') +
+      (s.comp ? '' : '<details class="billx" open><summary>Company bill (GST)</summary>' + gstBox('f', s) + field('Email for the bill', '<input class="input" id="f-mail" type="email" inputmode="email" autocomplete="off" maxlength="80" value="' + esc(s.email || '') + '" placeholder="Optional">') + '</details>') +
       '<p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" id="go" type="button">Save changes</button>';
+    if (!s.comp) wireGst('f', body);
     function calc() {
       var n = nights($('#f-in', body).value, $('#f-out', body).value), rate = Number($('#f-rate', body).value.replace(/\D/g, '')) || 0;
       $('#calc', body).innerHTML = n > 0 ? (s.comp ? n + (n > 1 ? ' nights' : ' night') + ' · free stay' : n + (n > 1 ? ' nights' : ' night') + ' × ' + inr(rate) + ' = <b>' + inr(n * rate) + '</b>' + discLine(discRead(body), n * rate)) : 'Check-out must be after check-in';
@@ -1980,7 +2014,8 @@
     $('#go', body).onclick = function () {
       var d = { id: s.id, companions: compVal(body), guest: $('#f-guest', body).value, phone: nkPhoneVal('f-phone', body), guests: Number($('#f-guests', body).textContent),
         checkin: $('#f-in', body).value, checkout: $('#f-out', body).value, rate: $('#f-rate', body).value.replace(/[^\d]/g, ''), rateNote: $('#f-rnote', body).value, notes: $('#f-notes', body).value };
-      if (s.comp) { delete d.rate; delete d.rateNote; d.compRef = $('#f-cref', body).value; } else Object.assign(d, discRead(body));
+      if (!s.comp && gstMiss(gstVals('f', body))) { $('#err', body).textContent = gstMiss(gstVals('f', body)); vibrate(); return; }
+      if (s.comp) { delete d.rate; delete d.rateNote; d.compRef = $('#f-cref', body).value; } else Object.assign(d, discRead(body), gstVals('f', body), { email: $('#f-mail', body).value.trim() });
       var wok2 = waConsentVal(body, d.phone); if (wok2 != null) { d.waOk = wok2; d.waOffers = wok2 && segVal(body, 'waoff') === 'Yes'; }
       if ($('#f-why', body)) d.reason = $('#f-why', body).value;
       if ($('#f-room', body).value) { d.room = Number($('#f-room', body).value); d.fromReady = segVal(body, 'fromst') === 'Back to ready'; }
@@ -2018,8 +2053,7 @@
       '<div class="field"><span>Greet the guest as</span>' + titleSeg('b-title', s.title || '') + '</div>' +
       '<details class="billx"' + (s.gstin || s.company ? ' open' : '') + '><summary>Bill details · email, company, GSTIN</summary>' +
       field('Guest email (the PDF bill is emailed 12 hours after check-out)', '<input class="input" id="b-mail" type="email" inputmode="email" autocomplete="off" maxlength="80" value="' + esc(s.email || (s.member && s.member.email) || '') + '" placeholder="Optional">') +
-      field('Company / billing name', '<input class="input" id="b-co" maxlength="80" value="' + esc(s.company || '') + '" placeholder="Only if the bill should be in a company name">') +
-      field('Guest GSTIN', '<input class="input" id="b-gst" maxlength="15" autocomplete="off" style="text-transform:uppercase" value="' + esc(s.gstin || '') + '" placeholder="Only for business guests">') + '</details>' +
+      gstBox('b', s) + '</details>' +
       '<p class="err" id="err" role="alert"></p><div id="conf"></div>' +
       '<button class="btn btn-gold big-cta" id="go" type="button">Check out and make bill</button>' +
       '<p class="small">After check-out the room turns red until someone marks it as cleaned.</p>';
@@ -2031,14 +2065,15 @@
         '<div class="bl due"><span class="t">' + (b > 0 ? 'Collect now' : b < 0 ? 'Refund to guest' : 'Fully paid') + '</span><span class="a">' + inr(Math.abs(b)) + '</span></div>';
       $('#conf', body).innerHTML = ''; var g = $('#go', body); if (g) g.hidden = false;
     }
-    wireSteppers(body, sum); sum(); wireOutBought(s, body);
+    wireSteppers(body, sum); sum(); wireOutBought(s, body); wireGst('b', body);
     wireTitleSeg(body);
-    function billArgs() { return { sendEmail: false, title: titleVal(body, 'b-title'), email: $('#b-mail', body).value.trim(), company: $('#b-co', body).value.trim(), gstin: $('#b-gst', body).value.trim().toUpperCase() }; }
+    function billArgs() { return { sendEmail: false, title: titleVal(body, 'b-title'), email: $('#b-mail', body).value.trim(), company: gstVals('b', body).company, gstin: gstVals('b', body).gstin, address: gstVals('b', body).address }; }
     function outDone(res) { vibrate(); toast('Checked out. Room ' + s.room + ' needs cleaning.'); after(2); if (res && res.bill) setTimeout(function () { openBill(res.bill, { emailed: res.emailed, auto: true }); }, 350); }
     function doOut(btn) {
       submit(btn, $('#err', body), 'deskCheckOut', Object.assign({ id: s.id, nights: Number($('#f-n', body).textContent) }, billArgs()), outDone);
     }
     $('#go', body).onclick = function () {
+      var ms = gstMiss(gstVals('b', body)); $('#err', body).textContent = ms; if (ms) { vibrate(); return; }
       var b = bal(), btn = this;
       if (b === 0) return doOut(btn);
       $('#conf', body).innerHTML = '<div class="conf">' + (b > 0 ? inr(b) + ' is still due. Take the payment first, or check out anyway?' : 'The guest has paid ' + inr(-b) + ' more than the bill. Refund it first, or check out and refund later?') +
@@ -2844,6 +2879,8 @@
     if (!owner()) { S.tab = 'rooms'; return render(); }
     v.innerHTML = '<div><p class="kicker">Owner only</p><h1>Settings</h1></div>' +
       '<div class="btns"><button class="btn btn-line" type="button" id="team">Team & PINs</button><button class="btn btn-line" type="button" id="prices">Items & prices</button><button class="btn btn-line" type="button" id="wa">WhatsApp</button><button class="btn btn-line" type="button" id="perm">Who can see what</button></div>' +
+      '<div class="panel" id="gstp"><div class="sec-h"><h2>GST lookup</h2></div><p class="small">Write a guest\'s GST number and the company name and address come by themselves. It needs a free key from gstinapi.in.</p><div id="gst-st" class="calc">Checking…</div>' +
+      field('Key from gstinapi.in', '<input class="input" id="gst-k" type="password" autocomplete="off" placeholder="Paste the key here">') + '<p class="err" id="gst-e" role="alert"></p><button class="btn btn-line" type="button" id="gst-s">Save the key</button></div>' +
       '<div class="panel"><div class="sec-h"><h2>Edit the lists</h2></div><p class="small">Change these yourself. It is saved on the server at once and everyone\'s app shows it.</p><div class="list">' +
       '<div class="bl tap" id="l-items"><span class="t">Items, prices and stock folders</span><span class="d">Water, kits, plates, spoons… what can be added to a room</span></div>' +
       Object.keys(LISTS).map(function (k) { return '<div class="bl tap" data-list="' + k + '"><span class="t">' + esc(LISTS[k][0]) + '</span><span class="d">' + esc(LISTS[k][1]) + '</span></div>'; }).join('') +
@@ -2860,6 +2897,9 @@
       a.textContent = r.bot ? 'Turn assistant off' : 'Turn assistant on'; a.dataset.on = r.bot ? '1' : '';
       b.textContent = r.on ? 'Pause messages we start' : 'Start sending welcome / booking / bill'; b.dataset.on = r.on ? '1' : '';
     }
+    function gstDraw(g) { $('#gst-st', v).innerHTML = g.hasKey ? '<b>On.</b>' + (g.left !== '' ? ' ' + esc(g.left) + ' lookups left.' : ' Try it with a GST number in any stay.') : '<b>Off.</b> The name and address are written by hand.'; }
+    api('deskGstKey').then(gstDraw, function () { $('#gst-st', v).textContent = 'Could not check.'; });
+    $('#gst-s', v).onclick = function () { var k = $('#gst-k', v); if (!k.value.trim()) { $('#gst-e', v).textContent = 'Paste the key first.'; return; } submit(this, $('#gst-e', v), 'deskGstKey', { gstApiKey: k.value.trim() }, function (g) { k.value = ''; gstDraw(g); toast('GST lookup is on'); }); };
     api('deskWaAuto', {}).then(waDraw, function () { $('#wauto', v).textContent = 'Could not check.'; });
     $('#wbot-t', v).onclick = function () { var b = this; busy(b, true); api('deskWaAuto', { bot: !b.dataset.on }).then(function (r) { busy(b, false); waDraw(r); toast(r.bot ? 'Assistant on' : 'Assistant off'); }, function (e) { busy(b, false); toast(errText(e)); }); };
     $('#wauto-t', v).onclick = function () { var b = this, on = !b.dataset.on; if (on && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Sure? Only after Meta approved the new templates. Tap again'; return; } busy(b, true); api('deskWaAuto', { on: on }).then(function (r) { busy(b, false); delete b.dataset.sure; waDraw(r); toast(r.on ? 'Messages we start: on' : 'Messages we start: paused'); }, function (e) { busy(b, false); toast(errText(e)); }); };
@@ -4032,9 +4072,7 @@
             '<div class="field"><span>Greet the guest as</span>' + titleSeg('bt', b.title || '') + '</div>' +
             field('Guest name', '<input class="input" id="bn" maxlength="80" value="' + esc(b.name || d.guest.name) + '">') +
             field('Email', '<input class="input" id="be" type="email" inputmode="email" maxlength="80" value="' + esc(b.email || '') + '">') +
-            field('Address (optional)', '<input class="input" id="ba" maxlength="160" value="' + esc(b.address || '') + '">') +
-            field('Company / billing name', '<input class="input" id="bc" maxlength="80" value="' + esc(b.company || '') + '">') +
-            field('Guest GSTIN', '<input class="input" id="bg" maxlength="15" style="text-transform:uppercase" value="' + esc(b.gstin || '') + '">') +
+            gstBox('bx', b) +
             '<p class="err" id="uerr" role="alert"></p><button class="btn btn-gold" type="button" id="bu">Save changes</button>' +
             '<p class="small">The invoice number and QR code stay the same. ' + (b.status === 'Sent' ? 'The guest already has the earlier bill: use “Email now” to send the new one.' : 'The changed bill is the one that gets emailed.') + ' Room, items and payment changes also update stock, sales, member points and the guest\'s stay history.</p></details>'
           : '<p class="small">Only a manager or the owner can change this bill or its email.</p>') +
@@ -4084,10 +4122,11 @@
       if ((bn = $('#bnow', body))) bn.onclick = function () { sched('now', this); };
       if ((bn = $('#bstop', body))) bn.onclick = function () { sched('stop', this); };
       if ((bn = $('#bres', body))) bn.onclick = function () { sched('resume', this); };
+      if ($('#bx-gst', body)) wireGst('bx', body);
       if ((bn = $('#bu', body))) bn.onclick = function () {
-        var x = this; busy(x, true); $('#uerr', body).textContent = '';
-        api('deskBill', { id: b.stay, title: titleVal(body, 'bt'), name: $('#bn', body).value.trim(), email: $('#be', body).value.trim(), address: $('#ba', body).value.trim(),
-          company: $('#bc', body).value.trim(), gstin: $('#bg', body).value.trim().toUpperCase() })
+        var x = this, ms = gstMiss(gstVals('bx', body)); $('#uerr', body).textContent = ms; if (ms) return; busy(x, true);
+        api('deskBill', { id: b.stay, title: titleVal(body, 'bt'), name: $('#bn', body).value.trim(), email: $('#be', body).value.trim(), address: gstVals('bx', body).address,
+          company: gstVals('bx', body).company, gstin: gstVals('bx', body).gstin })
           .then(function () { return refresh(b, 'Guest details saved.'); }, function (e) { busy(x, false); $('#uerr', body).textContent = errText(e); });
       };
     }
