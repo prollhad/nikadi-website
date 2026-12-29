@@ -3195,15 +3195,16 @@
     }, function (err) { s.disabled = false; toast(errText(err)); });
   });
   function dayPanel(c, d) {
+    var out = {}; if (d === c.today) (S.st.rooms || []).forEach(function (r) { if (r.stay && r.stay.leavesToday) out[r.room] = 1; }); // free tonight, but the guest has not left yet
     var rows = c.rooms.map(function (r) { return { r: r, x: nightOf(c, r.room, d) }; });
     var occ = rows.filter(function (o) { return o.x && o.x.kind !== 'booked'; }).length, bk = rows.filter(function (o) { return o.x && o.x.kind === 'booked'; }).length, fr = rows.length - occ - bk;
     return '<div class="panel' + (isFS(d) ? ' fs-panel' : '') + '" id="daypanel"><div class="sec-h"><h2>Night of ' + esc(dLong(d)) + '</h2><span class="small">' + (d === c.today ? 'tonight' : '') + (isFS(d) ? (d === c.today ? ' · ' : '') + '<span class="htag h-fs">' + WD[new Date(d + 'T00:00:00Z').getUTCDay()] + ' night</span>' : '') + '</span></div>' + holBox(hols(d), 'On this date') +
-      '<div class="counts"><div class="count c-ready"><b>' + fr + '</b><span>Free</span></div><div class="count c-arr"><b>' + bk + '</b><span>Booked</span></div><div class="count c-occ"><b>' + occ + '</b><span>' + (d < c.today ? 'Stayed' : 'Occupied') + '</span></div><div class="count"><b>' + rows.length + '</b><span>Rooms</span></div></div>' +
+      '<div class="counts"><div class="count c-ready"><b>' + fr + '</b><span>Free</span></div><div class="count c-arr"><b>' + bk + '</b><span>Booked</span></div><div class="count c-occ"><b>' + occ + '</b><span>' + (d < c.today ? 'Stayed' : 'Staying') + '</span></div><div class="count"><b>' + rows.length + '</b><span>Rooms</span></div></div>' +
       '<div class="list daylist">' + rows.map(function (o) {
         var x = o.x, k = x ? (x.comp === HOLD ? 'hold' : x.kind === 'booked' ? 'arr' : x.kind === 'past' ? 'past' : 'occ') : (d === c.today && o.r.status === 'Needs cleaning' ? 'dirty' : 'ready');
-        var label = x ? (x.kind === 'booked' ? (x.comp === HOLD ? 'On hold' : x.comp ? 'Reserved · free' : 'Booked') : x.kind === 'past' ? 'Stayed' : 'Occupied') : (k === 'dirty' ? 'Free · to clean' : 'Free');
+        var label = x ? (x.kind === 'booked' ? (x.comp === HOLD ? 'On hold' : x.comp ? 'Reserved · free' : 'Booked') : x.kind === 'past' ? 'Stayed' : 'Staying') : (k === 'dirty' ? 'Free · to clean' : 'Free');
         return '<div class="bl' + (x || mgr() ? ' tap' : '') + ' k-' + k + '"' + (x ? ' data-bar="1" data-kind="' + x.kind + '" data-id="' + esc(x.id) + '"' : mgr() ? ' data-new="' + o.r.room + '"' : '') + '>' +
-          '<span class="t"><i class="dot"></i>Room ' + o.r.room + ' · ' + esc(o.r.type.replace('Deluxe ', '')) + '</span><span class="d">' + (x ? esc(x.guest) + ' · ' + esc(dShort(x.from)) + ' to ' + esc(dShort(x.to)) : esc(o.r.beds)) + '</span><span class="a">' + label + '</span></div>';
+          '<span class="t"><i class="dot"></i>Room ' + o.r.room + ' · ' + esc(o.r.type.replace('Deluxe ', '')) + '</span><span class="d">' + (x ? esc(x.guest) + ' · ' + esc(dShort(x.from)) + ' to ' + esc(dShort(x.to)) : esc(o.r.beds) + (out[o.r.room] ? ' · after today’s check-out' : '')) + '</span><span class="a">' + label + '</span></div>';
       }).join('') + '</div></div>';
   }
   document.addEventListener('click', function (e) {

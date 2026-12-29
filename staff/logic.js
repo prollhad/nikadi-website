@@ -5401,7 +5401,7 @@ function deskCore(db, hooks) {
     function nm(g) { return !can(me, 'guest') ? '' : mgr ? g : String(g || '').split(/\s+/)[0]; }
     var bars = [];
     db.all('stays').forEach(function (s) {
-      var end = s.status === 'In house' && s.checkout <= today() ? addDays(today(), 1) : s.checkout;
+      var end = s.status === 'In house' && s.checkout < today() ? today() : s.checkout; // a guest leaving today does not hold tonight (owner, 30 Dec 2026)
       if ((s.status === 'In house' || s.status === 'Checked out') && overlaps(s.checkin, end, from, to))
         bars.push({ room: Number(s.room), kind: s.status === 'In house' ? 'stay' : 'past', id: s.id, guest: nm(s.guest), guests: s.guests, from: s.checkin, to: end });
     });
