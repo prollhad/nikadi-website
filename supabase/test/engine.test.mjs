@@ -286,12 +286,12 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
 }
 { // expenses: owner sees all, others only their own
   const rcp = await call('deskLogin', { pin: '2222' });
-  const mine = await call('deskExpenseSave', { token: rcp.token, category: 'Phenyl', amount: 55, method: 'Cash', item: 'Phenyl test' });
-  const own = await call('deskExpenseSave', { token: tok, category: 'Phenyl', amount: 77, method: 'Cash', item: 'Owner test' });
+  const mine = await call('deskExpenseSave', { token: rcp.token, pot: 'Reception cash', category: 'Phenyl', amount: 55, method: 'Cash', item: 'Phenyl test' });
+  const own = await call('deskExpenseSave', { token: tok, pot: 'Reception cash', category: 'Phenyl', amount: 77, method: 'Cash', item: 'Owner test' });
   const lr = await call('deskExpenses', { token: rcp.token }), lo = await call('deskExpenses', { token: tok });
   const peek = await call('deskExpensePhoto', { token: rcp.token, id: own.expense && own.expense.id });
-  const sh = await call('deskExpenseSave', { token: tok, id: own.expense.id, category: 'Phenyl', amount: 77, method: 'Cash', item: 'Owner test', shared: true });
-  const lr2 = await call('deskExpenses', { token: rcp.token }), ed = await call('deskExpenseSave', { token: rcp.token, id: own.expense.id, category: 'Phenyl', amount: 1, method: 'Cash' });
+  const sh = await call('deskExpenseSave', { token: tok, pot: 'Reception cash', id: own.expense.id, category: 'Phenyl', amount: 77, method: 'Cash', item: 'Owner test', shared: true });
+  const lr2 = await call('deskExpenses', { token: rcp.token }), ed = await call('deskExpenseSave', { token: rcp.token, pot: 'Reception cash', id: own.expense.id, category: 'Phenyl', amount: 1, method: 'Cash' });
   console.log('owner shares', sh.ok, lr2.list.some(e => e.item === 'Owner test'), ed.error);
   if (!sh.ok || !lr2.list.some(e => e.item === 'Owner test') || ed.error !== 'not_allowed') throw new Error('expense share broken');
   console.log('expenses split', mine.ok || mine.error, own.ok || own.error, lr.list.map(e => e.item).join('|'), lo.list.length, peek.error);
@@ -528,7 +528,7 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
 { // lists and items the owner edits in the app
   const L0 = (await call('deskLists', { token: tok })).lists, bad = await call('deskLists', { token: tok, key: 'hosts', value: [] });
   const c2 = JSON.parse(JSON.stringify(L0.cats)); c2['Cleaning'] = ['Phenyl', 'Room freshener refill'];
-  const a = await call('deskLists', { token: tok, key: 'cats', value: c2 }), ex = await call('deskExpenseSave', { token: tok, date: (await call('deskState', { token: tok })).today, category: 'Room freshener refill', amount: 120, method: 'Cash' });
+  const a = await call('deskLists', { token: tok, key: 'cats', value: c2 }), ex = await call('deskExpenseSave', { token: tok, date: (await call('deskState', { token: tok })).today, category: 'Room freshener refill', amount: 120, method: 'Cash', pot: 'Reception cash' });
   const gone = await call('deskExpenseSave', { token: tok, date: (await call('deskState', { token: tok })).today, category: 'Broom', amount: 10, method: 'Cash' });
   await call('deskLists', { token: tok, key: 'stay', value: [...L0.stay.slice(1), 'Balcony cleaned'] }); await call('deskLists', { token: tok, key: 'hosts', value: [...L0.hosts, 'New Host'] });
   const s1 = await call('deskState', { token: tok }), hs = s1.hk.stay.map(l => l[1]);
@@ -1144,15 +1144,15 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
   ok((await call('deskClothGiven', { token: st, id: w2.id })).error === 'laundry_no_return', 'not before it is back'); await call('deskClothCancel', { token: ow, id: w2.id });
   for (let i = 0; i < 6; i++) ok((await call('deskLaundryTrack', { code: w1.tag, pin: '000' + i })).error === 'not_found', 'wrong passcode'); ok((await call('deskLaundryTrack', { code: w1.tag, pin: '7111' })).error === 'too_many_attempts', 'no guessing'); ok((await call('deskLaundryTrack', { key: 'A'.repeat(24) })).error === 'not_found', 'no such link');
   /* bought for the guest */
-  ok((await call('deskBoughtSave', { token: rcT, stay: gs.stay.id, what: 'Medicine', amount: 185, pay: 'now', method: 'UPI' })).error === 'ref_required' && (await call('deskBoughtSave', { token: st, stay: gs.stay.id, what: 'Medicine', amount: 185, pay: 'later' })).error === 'not_allowed', 'rules');
-  const u1 = await call('deskBoughtSave', { token: rcT, stay: gs.stay.id, what: 'Medicine', amount: 185, pay: 'now', method: 'Cash' }), u2 = await call('deskBoughtSave', { token: rcT, stay: gs.stay.id, what: 'Garland', amount: 430, pay: 'later' });
+  ok((await call('deskBoughtSave', { token: rcT, shopPot: 'Reception cash', stay: gs.stay.id, what: 'Medicine', amount: 185, pay: 'now', method: 'UPI' })).error === 'ref_required' && (await call('deskBoughtSave', { token: st, shopPot: 'Reception cash', stay: gs.stay.id, what: 'Medicine', amount: 185, pay: 'later' })).error === 'not_allowed', 'rules');
+  const u1 = await call('deskBoughtSave', { token: rcT, shopPot: 'Reception cash', stay: gs.stay.id, what: 'Medicine', amount: 185, pay: 'now', method: 'Cash' }), u2 = await call('deskBoughtSave', { token: rcT, shopPot: 'Reception cash', stay: gs.stay.id, what: 'Garland', amount: 430, pay: 'later' });
   ok(u2.stay.bought.length === 2 && u2.stay.balance === sy.balance && u2.stay.extras === 305, 'not in the bill total'); ok((await call('deskState', { token: ow })).summary.bought === 185, 'today');
   ok((await call('deskBoughtRemove', { token: rcT, id: u2.stay.bought.find(p => p.paidAt).id })).error === 'not_allowed', 'paid: manager removes');
   /* prasadam coupons: paid in full, unknown price must be written, managers change the list */
   const cq = await call('deskCoupons'); ok(cq.list.length === 6 && cq.list[5].rows[0].price === 250 && cq.list[0].rows[0].price === 80 && !/rasamrita|madhava/i.test(JSON.stringify(cq)), 'coupon list');
-  ok(cq.list[4].rows.map(r => r.price).join() === '150,300,80', 'prabhupada kitchen'); ok(cq.off.length > 0 && cq.off.every(d => d >= td), 'ekadashi days'); if (cq.off[0] <= D(60)) ok((await call('deskCouponSave', { token: ow, stay: gs.stay.id, day: cq.off[0], items: { 'gada.lunch': 1 }, method: 'Cash' })).error === 'coupon_ekadashi', 'off on ekadashi'); await call('deskCouponPrices', { token: ow, rows: { 'prabhupada.special': { price: 0 } } });
-  ok((await call('deskCouponSave', { token: rcT, stay: gs.stay.id, day: td, items: { 'gada.lunch': 2 } })).error === 'method_required' && (await call('deskCouponSave', { token: rcT, stay: gs.stay.id, day: D(1), items: { 'prabhupada.special': 1 }, method: 'Cash' })).error === 'coupon_price' && (await call('deskCouponSave', { token: rcT, stay: gs.stay.id, day: D(-1), items: { 'gada.lunch': 1 }, method: 'Cash' })).error === 'coupon_day' && (await call('deskCouponSave', { token: st, stay: gs.stay.id, day: td, items: { 'gada.lunch': 2 }, method: 'Cash' })).error === 'not_allowed', 'coupon rules');
-  const cz = await call('deskCouponSave', { token: rcT, stay: gs.stay.id, day: D(1), items: { 'gada.lunch': 2, 'prabhupada.special': 1 }, prices: { 'prabhupada.special': 300 }, method: 'Cash' }), cb = cz.stay.bought.find(p => p.day); ok(cb.amount === 460 && cb.paidAt && /2 × Gada Prasadam Hall, Prasadam Lunch; 1 × Vamsi Prasadam Hall, Prabhupada Thali/.test(cb.what) && cz.stay.balance === sy.balance, 'coupons ' + JSON.stringify(cz).slice(0, 200));
+  ok(cq.list[4].rows.map(r => r.price).join() === '150,300,80', 'prabhupada kitchen'); ok(cq.off.length > 0 && cq.off.every(d => d >= td), 'ekadashi days'); if (cq.off[0] <= D(60)) ok((await call('deskCouponSave', { token: ow, shopPot: 'Reception cash', stay: gs.stay.id, day: cq.off[0], items: { 'gada.lunch': 1 }, method: 'Cash' })).error === 'coupon_ekadashi', 'off on ekadashi'); await call('deskCouponPrices', { token: ow, rows: { 'prabhupada.special': { price: 0 } } });
+  ok((await call('deskCouponSave', { token: rcT, shopPot: 'Reception cash', stay: gs.stay.id, day: td, items: { 'gada.lunch': 2 } })).error === 'method_required' && (await call('deskCouponSave', { token: rcT, shopPot: 'Reception cash', stay: gs.stay.id, day: D(1), items: { 'prabhupada.special': 1 }, method: 'Cash' })).error === 'coupon_price' && (await call('deskCouponSave', { token: rcT, shopPot: 'Reception cash', stay: gs.stay.id, day: D(-1), items: { 'gada.lunch': 1 }, method: 'Cash' })).error === 'coupon_day' && (await call('deskCouponSave', { token: st, shopPot: 'Reception cash', stay: gs.stay.id, day: td, items: { 'gada.lunch': 2 }, method: 'Cash' })).error === 'not_allowed', 'coupon rules');
+  const cz = await call('deskCouponSave', { token: rcT, shopPot: 'Reception cash', stay: gs.stay.id, day: D(1), items: { 'gada.lunch': 2, 'prabhupada.special': 1 }, prices: { 'prabhupada.special': 300 }, method: 'Cash' }), cb = cz.stay.bought.find(p => p.day); ok(cb.amount === 460 && cb.paidAt && /2 × Gada Prasadam Hall, Prasadam Lunch; 1 × Vamsi Prasadam Hall, Prabhupada Thali/.test(cb.what) && cz.stay.balance === sy.balance, 'coupons ' + JSON.stringify(cz).slice(0, 200));
   ok((await call('deskState', { token: rcT })).couponsOpen.length === 1 && (await call('deskCouponGiven', { token: rcT, id: cb.id })).ok && !(await call('deskState', { token: ow })).couponsOpen.length && !(await call('deskState', { token: st })).couponsOpen.length, 'coupons to give');
   ok((await call('deskCouponPrices', { token: rcT, rows: {} })).error && (await call('deskCouponPrices', { token: ow, rows: { 'prabhupada.lunch': { price: 120, time: '12:30 to 2 PM' } } })).list[4].rows[0].price === 120 && (await call('deskCoupons')).list[0].rows[0].price === 80, 'coupon prices');
   await call('deskPay', { token: ow, id: gs.stay.id, amount: 3305, method: 'Cash' }); const cx = await call('deskCheckOut', { token: ow, id: gs.stay.id, nights: 1 }), bd = cx.bill.data; ok(cx.ok && bd.items[0].label === 'Laundry · code ' + w1.tag && bd.items[0].rate === 304.5 && bd.roundOff === 0.5 && bd.bought.length === 3 && bd.laundry[0].url.endsWith('&b=1'), 'main bill ' + JSON.stringify(bd.items));
@@ -1160,8 +1160,26 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
   const u3 = await call('deskBoughtPay', { token: ow, stay: gs.stay.id, method: 'Cash' }); ok(u3.stay.bought.every(p => p.paidAt), 'paid later');
   await call('deskClothTake', { token: lt, id: p1.id }); ok((await call('deskClothBack', { token: rcT, id: p1.id, items: { Kurta: 2 } })).error === 'not_found', 'reception does not touch personal');
   const p2 = (await call('deskClothBack', { token: ow, id: p1.id, items: { Kurta: 2 } })).item; ok(p2.clear && p2.total === 40, 'personal done');
-  const e0 = (await call('deskExpenses', { token: ow })), pd = await call('deskClothPaid', { token: ow, kind: 'personal', method: 'Cash' }); ok(pd.paid === 40 && JSON.stringify(await call('deskExpenses', { token: ow })) === JSON.stringify(e0), 'personal is not a guest house expense');
-  ok((await call('deskClothPaid', { token: ow, kind: 'guest', method: 'Cash' })).paid === 140, 'guest laundry paid');
+  const e0 = (await call('deskExpenses', { token: ow })), pd = await call('deskClothPaid', { token: ow, pot: 'Reception cash', kind: 'personal', method: 'Cash' }); ok(pd.paid === 40 && JSON.stringify(await call('deskExpenses', { token: ow })) === JSON.stringify(e0), 'personal is not a guest house expense');
+  ok((await call('deskClothPaid', { token: ow, pot: 'Reception cash', kind: 'guest', method: 'Cash' })).paid === 140, 'guest laundry paid');
   console.log('guest and personal laundry: true');
+  /* cash in reception and office */
+  { const R = 'Reception cash', O = 'Office cash', cs = async k => (await call('deskCash', { token: k || ow })).sums;
+  await call('deskTeamSave', { token: ow, name: 'Mgr One', pin: '730911', role: 'Manager', active: true }); await call('deskTeamSave', { token: ow, name: 'Mgr Two', pin: '730922', role: 'Manager', active: true });
+  const m1 = (await call('deskLogin', { pin: '730911' })).token, m2 = (await call('deskLogin', { pin: '730922' })).token; ok(m1 && m2, 'managers');
+  ok((await cs()).rec === null && (await call('deskCashMove', { token: m1, kind: 'collect', gave: 'Mgr Two', amount: 10 })).error === 'cash_start', 'count first');
+  ok((await call('deskCashCount', { token: rcT, pot: R, amount: 5 })).error === 'cash_managers', 'reception cannot count');
+  await call('deskCashCount', { token: m1, pot: R, amount: 5000 }); await call('deskCashCount', { token: m1, pot: O, amount: '0' }); let z = await cs(); ok(z.rec === 5000 && z.off === 0, 'start ' + JSON.stringify(z));
+  ok((await call('deskCashCount', { token: m1, pot: R, amount: 1 })).error === 'not_allowed', 'only once, then the owner');
+  ok((await call('deskExpenseSave', { token: ow, category: 'Phenyl', amount: 100, method: 'Cash' })).error === 'cash_pot', 'must choose');
+  await call('deskExpenseSave', { token: ow, category: 'Phenyl', amount: 100, method: 'Cash', pot: R }); await call('deskExpenseSave', { token: ow, category: 'Phenyl', amount: 900, method: 'UPI', ref: 'x1' }); ok((await cs()).rec === 4900, 'expense');
+  const col = (k, o) => call('deskCashMove', Object.assign({ token: k, kind: 'collect', amount: 3000 }, o)), rn = (await call('deskState', { token: rcT })).me.name;
+  ok((await col(rcT, { gave: 'Mgr One' })).error === 'cash_managers' && (await col(m1, { gave: rn })).error === 'cash_managers' && (await col(m1, { gave: 'Mgr One' })).error === 'cash_two' && (await col(m1, { gave: 'Mgr Two', amount: 9999 })).error === 'cash_short', 'manager to manager only');
+  await col(m1, { gave: 'Mgr Two', took: 'Someone' }); z = await cs(); ok(z.rec === 1900 && z.off === 3000, 'collected ' + JSON.stringify(z));
+  await call('deskExpenseSave', { token: ow, category: 'Phenyl', amount: 500, method: 'Cash', pot: O }); await call('deskCashMove', { token: m2, kind: 'back', amount: 200 }); await call('deskCashMove', { token: m2, kind: 'out', amount: 300, note: 'Bank deposit' }); z = await cs(); ok(z.rec === 2100 && z.off === 2000, 'office ' + JSON.stringify(z));
+  const v1 = await call('deskCash', { token: rcT }), v2 = await call('deskCash', { token: m1 }); ok(v1.sums.off === undefined && v1.list.every(x => x.pot === R) && !v1.can && v2.list.some(x => /Mgr Two gave, Mgr One collected/.test(x.sub)) && !/Phenyl/.test(JSON.stringify(v2)), 'who sees what');
+  const mv = v2.list.find(x => x.what === 'Collected for the office'); ok((await call('deskCashRemove', { token: m2, id: mv.move })).error === 'not_allowed' && (await call('deskCashRemove', { token: m1, id: mv.move })).sums.rec === 5100, 'removed by who wrote it');
+  await call('deskCashCount', { token: ow, pot: R, amount: 5000 }); z = await call('deskCash', { token: ow }); ok(z.sums.rec === 5000 && z.list.some(x => x.diff === -100), 'recount');
+  console.log('cash reception and office: true'); }
   }
 }

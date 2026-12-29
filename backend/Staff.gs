@@ -141,7 +141,7 @@ var DESK_SCHEMA = {
   charges: { sheet: 'Room charges', cols: [['id', 'ID'], ['at', 'Date', 't'], ['stay', 'Stay ID'], ['room', 'Room', 'n'], ['item', 'Item'], ['qty', 'Qty', 'n'],
     ['price', 'Unit price (₹)', 'n'], ['total', 'Total (₹)', 'n'], ['free', 'Free'], ['note', 'Note'], ['by', 'Added by'], ['removed', 'Removed'], ['from', 'Bedding taken from (clean store / reuse)'], ['net', 'Before GST (₹)', 'n'], ['gst', 'GST %', 'n'], ['mats', 'Mattresses', 's'], ['till', 'Till check-out'], ['off', 'Nights without it', 's']] },
   purchases: { sheet: 'Purchased for guests', lazy: true, cols: [['id', 'ID'], ['at', 'Date', 't'], ['stay', 'Stay ID'], ['room', 'Room', 'n'], ['guest', 'Guest'], ['what', 'What we bought'], ['amount', 'Shop price (₹, no GST)', 'n'],
-    ['photo', 'Shop bill photo (file ID)', 's'], ['by', 'Added by'], ['method', 'Guest paid by'], ['ref', 'Reference no.', 's'], ['paidAt', 'Guest paid at', 't'], ['paidTo', 'Taken by'], ['removed', 'Removed'], ['day', 'Coupons for the day'], ['items', 'Coupons', 's'], ['given', 'Coupons given to the guest']] },
+    ['photo', 'Shop bill photo (file ID)', 's'], ['by', 'Added by'], ['method', 'Guest paid by'], ['ref', 'Reference no.', 's'], ['paidAt', 'Guest paid at', 't'], ['paidTo', 'Taken by'], ['removed', 'Removed'], ['day', 'Coupons for the day'], ['items', 'Coupons', 's'], ['given', 'Coupons given to the guest'], ['pot', 'We paid the shop from']] },
   payments: { sheet: 'Payments', cols: [['id', 'ID'], ['at', 'Date', 't'], ['stay', 'Stay ID'], ['room', 'Room', 'n'], ['amount', 'Amount (₹)', 'n'],
     ['method', 'Method'], ['note', 'Note'], ['by', 'Taken by'], ['booking', 'Booking ID'], ['ref', 'Reference no.', 's'], ['voided', 'Voided']] },
   requests: { sheet: 'Approval requests', cols: [['id', 'Request ID'], ['at', 'Date', 't'], ['by', 'Requested by'], ['type', 'Type'], ['summary', 'What'],
@@ -156,10 +156,13 @@ var DESK_SCHEMA = {
   expenses: { sheet: 'Expenses', lazy: true, cols: [['id', 'ID'], ['date', 'Date', 'd'], ['group', 'Group'], ['category', 'Category'], ['item', 'What was bought / paid for'], ['qty', 'Qty', 'n'],
     ['amount', 'Amount (₹)', 'n'], ['method', 'Paid by'], ['ref', 'Transaction / bill no.', 's'], ['shop', 'Shop / payee'], ['note', 'Note'], ['photos', 'Bill photos (Drive file IDs)', 's'],
     ['stockItem', 'Added to stock: item'], ['stockQty', 'Added to stock: qty', 'n'], ['by', 'Entered by'], ['at', 'Entered at', 't'], ['edited', 'Last changed'], ['removed', 'Removed'],
-    ['gstin', 'Supplier GSTIN', 's'], ['billNo', 'Supplier bill no.', 's'], ['taxable', 'Taxable value (₹)', 'n'], ['cgst', 'CGST (₹)', 'n'], ['sgst', 'SGST (₹)', 'n'], ['igst', 'IGST (₹)', 'n'], ['gstBy', 'GST details: how entered'], ['shared', 'Owner: shown to staff']] },
+    ['gstin', 'Supplier GSTIN', 's'], ['billNo', 'Supplier bill no.', 's'], ['taxable', 'Taxable value (₹)', 'n'], ['cgst', 'CGST (₹)', 'n'], ['sgst', 'SGST (₹)', 'n'], ['igst', 'IGST (₹)', 'n'], ['gstBy', 'GST details: how entered'], ['shared', 'Owner: shown to staff'], ['pot', 'Cash taken from']] },
+  /* cash given from reception to the office, change back, bank, counts (owner, 30 Dec 2026) */
+  cash: { sheet: 'Cash movements', lazy: true, cols: [['id', 'ID'], ['at', 'When', 't'], ['kind', 'Kind'], ['pot', 'From / counted'], ['to', 'To'], ['amount', 'Amount (₹)', 'n'], ['gave', 'Given by'], ['took', 'Collected by'],
+    ['note', 'Note'], ['by', 'Written by'], ['diff', 'Difference at the count (₹)', 'n'], ['removed', 'Removed']] },
   commissions: { sheet: 'Commission', lazy: true, cols: [['id', 'ID'], ['date', 'Date', 'd'], ['name', 'Name'], ['type', 'Driver / broker'], ['phone', 'Phone', 's'], ['vehicle', 'Vehicle no.'],
     ['guest', 'For guest'], ['room', 'Room / booking', 's'], ['amount', 'Amount (₹)', 'n'], ['method', 'Paid by'], ['ref', 'Transaction no.', 's'], ['note', 'Note'],
-    ['by', 'Entered by'], ['at', 'Entered at', 't'], ['edited', 'Last changed'], ['removed', 'Removed']] },
+    ['by', 'Entered by'], ['at', 'Entered at', 't'], ['edited', 'Last changed'], ['removed', 'Removed'], ['pot', 'Cash taken from']] },
   guestids: { sheet: 'Guest ID copies', lazy: true, cols: [['id', 'ID'], ['at', 'Saved at', 't'], ['stay', 'Stay ID'], ['room', 'Room', 'n'], ['guest', 'Guest name'], ['kind', 'Page'], ['slot', 'Box', 'n'],
     ['label', 'What'], ['file', 'Photo (Drive file ID)', 's'], ['by', 'Saved by'], ['removed', 'Removed'], ['folder', 'In stay folder (system)', 's']] },
   archive: { sheet: 'Drive records (system)', lazy: true, hidden: true, cols: [['stay', 'Stay ID'], ['cin', 'Check-in (filed under)', 's'], ['folder', 'Stay folder (Drive ID)', 's'], ['details', 'Stay details file', 's'],
@@ -1642,6 +1645,7 @@ function deskCore(db, hooks) {
         outstanding: inHouse.reduce(function (a, s) { return a + Math.max(0, Number(s.balance || 0)); }, 0),
         guests: inHouse.reduce(function (a, s) { return a + Number(s.guests || 0); }, 0)
       };
+      out.cash = cashSums(me);
       out.recent = db.all('stays').filter(function (s) { return s.status === 'Checked out'; }).slice(-15).reverse().map(function (s) {
         return { id: s.id, room: s.room, guest: s.guest, checkin: s.checkin, checkout: s.checkout, roomTotal: s.roomTotal, extras: s.extras, paid: s.paid, balance: s.balance };
       });
@@ -2129,6 +2133,95 @@ function deskCore(db, hooks) {
     L[req.key] = v; cfgSet('lists', JSON.stringify(L)); applyLists();
     return { lists: listsView() };
   };
+  /* ================= Cash: Reception and Office (owner, 30 Dec 2026) =================
+     Guests pay cash at reception. On certain days a manager collects it for the main Nikadi Office, always from another manager, never from
+     reception staff. Cash spent (expenses, commission, laundry, things bought for guests) says which cash it came from.
+     Each cash starts from a real count (config cashBase); everything written after that count is added or taken off. */
+  var POTS = ['Reception cash', 'Office cash'];
+  function potOf(req, old) { // which cash was used; an entry from before this existed keeps none
+    if (req.method !== 'Cash') return '';
+    if (POTS.indexOf(req.pot) >= 0) return req.pot;
+    if (old && old.method === 'Cash' && !old.pot) return '';
+    fail('cash_pot');
+  }
+  function shopPot(req) { return POTS.indexOf(req.shopPot) >= 0 ? req.shopPot : req.shopPot === 'UPI / bank' ? 'UPI / bank' : fail('cash_shop'); }
+  function cashBase() { return jget(cfgGet('cashBase'), {}); }
+  function cashRows() {
+    var out = [];
+    function add(key, at, pot, amt, what, by, more) { if (POTS.indexOf(pot) >= 0 && Number(amt)) out.push(Object.assign({ key: key, at: String(at || ''), pot: pot, amount: Number(amt), what: what, by: by || '' }, more || {})); }
+    db.all('payments').forEach(function (p) { if (p.method === 'Cash' && !p.voided) add(p.id, p.at, POTS[0], p.amount, Number(p.amount) < 0 ? 'Refund to guest' : 'Guest paid', p.by, { sub: [p.room ? 'Room ' + p.room : '', p.note].filter(Boolean).join(' · ') }); });
+    db.all('purchases').forEach(function (p) {
+      if (p.removed) return;
+      add(p.id + '-', p.at, p.pot, -p.amount, 'Bought for a guest', p.by, { sub: 'Room ' + p.room + ' · ' + p.what });
+      if (p.paidAt && p.method === 'Cash') add(p.id + '+', p.paidAt, POTS[0], p.amount, 'Guest paid for a purchase', p.paidTo, { sub: 'Room ' + p.room + ' · ' + p.what });
+    });
+    db.all('expenses').forEach(function (e) { if (!e.removed && e.method === 'Cash') add(e.id, e.at, e.pot, -e.amount, 'Expense', e.by, { sub: e.category + (e.item && e.item !== e.category ? ' · ' + e.item : ''), exp: e }); });
+    db.all('commissions').forEach(function (c) { if (!c.removed && c.method === 'Cash') add(c.id, c.at, c.pot, -c.amount, 'Commission', c.by, { sub: c.name }); });
+    db.all('cash').forEach(function (c) {
+      if (c.removed || c.kind === 'count') return;
+      var w = { collect: 'Collected for the office', back: 'Change given to reception', out: 'Taken out of the office', spent: 'Paid' }[c.kind], sub = c.kind === 'collect' ? c.gave + ' gave, ' + c.took + ' collected' + (c.note ? ' · ' + c.note : '') : c.note;
+      add(c.id + '-', c.at, c.pot, -c.amount, w, c.by, { sub: sub, move: c.id }); if (c.to) add(c.id + '+', c.at, c.to, c.amount, w, c.by, { sub: sub, move: c.id });
+    });
+    return out;
+  }
+  function cashCounts(b, r) { return !!b && (r.at > b.at || (r.at === b.at && (b.seen || []).indexOf(r.key) < 0)); }
+  function cashBal(pot, rows) { // null = not counted yet
+    var b = cashBase()[pot]; if (!b) return null;
+    return (rows || cashRows()).reduce(function (a, r) { return r.pot === pot && cashCounts(b, r) ? a + r.amount : a; }, Number(b.amt) || 0);
+  }
+  function cashSetBase(pot, amt, rows) {
+    var all = cashBase(), at = stamp(), o = all[pot];
+    var seen = rows.filter(function (r) { return r.pot === pot && r.at >= at; }).map(function (r) { return r.key; }); // already written in this same minute
+    all[pot] = { amt: amt, at: at, seen: seen, first: o ? o.first : at, fseen: o ? o.fseen : seen };
+    cfgSet('cashBase', JSON.stringify(all));
+  }
+  function cashRebase() { var rows = cashRows(); POTS.forEach(function (p) { var b = cashBal(p, rows); if (b !== null) cashSetBase(p, b, rows); }); }
+  function seeOffice(me) { return me.role !== 'Receptionist'; } // the office total is for managers, directors and the owner
+  function cashSums(me) { var rows = cashRows(); return { rec: cashBal(POTS[0], rows), off: seeOffice(me) ? cashBal(POTS[1], rows) : undefined }; }
+  function cashManagers() { return db.all('staff').filter(function (s) { return yes(s.active) && (s.role === 'Manager' || s.role2 === 'Manager'); }).map(function (s) { return s.name; }); }
+  function cashCan(me) { return me.role === 'Manager' || me.role === 'Owner'; }
+  api.cash = function (req) {
+    var me = auth(req); if (!isMgr(me)) fail('not_allowed');
+    var r = monthRange(req), rows = cashRows(), base = cashBase(), list = [];
+    var started = POTS.map(function (p) { return base[p] ? base[p].first : ''; });
+    rows.forEach(function (x) {
+      var i = POTS.indexOf(x.pot), d = x.at.slice(0, 10); if (!started[i] || !cashCounts({ at: started[i], seen: base[x.pot].fseen }, x) || d < r.from || d > r.to || (i === 1 && !seeOffice(me))) return;
+      var hide = x.exp && !seeExp(me, x.exp), c = x.move && find('cash', 'id', x.move);
+      list.push({ at: x.at, pot: x.pot, amount: x.amount, what: x.what, sub: hide ? '' : x.sub || '', by: x.by, move: x.move || '', fix: !!(c && c.kind !== 'spent' && (me.role === 'Owner' || (cashCan(me) && c.by === me.name && String(c.at).slice(0, 10) === today()))) });
+    });
+    db.all('cash').forEach(function (c) { var d = String(c.at).slice(0, 10); if (c.kind === 'count' && !c.removed && d >= r.from && d <= r.to && (c.pot === POTS[0] || seeOffice(me))) list.push({ at: c.at, pot: c.pot, count: Number(c.amount), diff: Number(c.diff) || 0, amount: 0, what: c.note === 'start' ? 'Starting cash' : 'Cash counted', sub: c.note === 'start' ? '' : c.note, by: c.by, move: '', fix: false }); });
+    list.sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; });
+    return { month: r.month, sums: cashSums(me), office: seeOffice(me), list: list.slice(0, 600), managers: cashManagers(), can: cashCan(me), owner: me.role === 'Owner', me: me.name };
+  };
+  api.cashMove = function (req) {
+    var me = auth(req); if (!cashCan(me)) fail('cash_managers');
+    var kind = String(req.kind || ''), amt = money(req.amount), M = cashManagers(), gave = '', took = ''; if (['collect', 'back', 'out'].indexOf(kind) < 0) fail('bad_request'); if (!(amt > 0)) fail('invalid_amount');
+    var from = kind === 'collect' ? POTS[0] : POTS[1], to = kind === 'collect' ? POTS[1] : kind === 'back' ? POTS[0] : '', note = text(req.note, 160), rows = cashRows();
+    if (cashBal(POTS[0], rows) === null || cashBal(POTS[1], rows) === null) fail('cash_start');
+    if (kind === 'collect') { // manager to manager only
+      gave = String(req.gave || ''); took = me.role === 'Owner' ? String(req.took || '') : me.name;
+      if (M.indexOf(gave) < 0 || M.indexOf(took) < 0) fail('cash_managers'); if (gave === took) fail('cash_two');
+    }
+    if (kind === 'out' && !note) fail('cash_note');
+    if (amt > cashBal(from, rows)) fail('cash_short');
+    db.add('cash', { id: id('C'), at: stamp(), kind: kind, pot: from, to: to, amount: amt, gave: gave, took: took, note: note, by: me.name, diff: 0, removed: '' });
+    return { sums: cashSums(me) };
+  };
+  /* the real cash was counted: the start (a manager or the Owner, once); later only the Owner sets it right, and the difference stays in the list */
+  api.cashCount = function (req) {
+    var me = auth(req); if (!cashCan(me)) fail('cash_managers'); if (POTS.indexOf(req.pot) < 0) fail('cash_pot');
+    var raw = String(req.amount == null ? '' : req.amount).trim(); if (!/^\d{1,8}$/.test(raw)) fail('invalid_amount');
+    var amt = Number(raw), rows = cashRows(), was = cashBal(req.pot, rows); if (was !== null && me.role !== 'Owner') fail('not_allowed');
+    cashSetBase(req.pot, amt, rows);
+    db.add('cash', { id: id('C'), at: stamp(), kind: 'count', pot: req.pot, to: '', amount: amt, gave: '', took: '', note: was === null ? 'start' : text(req.note, 160), by: me.name, diff: was === null ? 0 : amt - was, removed: '' });
+    return { sums: cashSums(me) };
+  };
+  api.cashRemove = function (req) {
+    var me = auth(req); if (!cashCan(me)) fail('cash_managers');
+    var c = find('cash', 'id', req.id) || fail('not_found'); if (c.removed || ['collect', 'back', 'out'].indexOf(c.kind) < 0) fail('not_found');
+    if (me.role !== 'Owner' && !(c.by === me.name && String(c.at).slice(0, 10) === today())) fail('not_allowed');
+    db.set('cash', c, { removed: stamp() + ' · ' + me.name }); return { sums: cashSums(me) };
+  };
   function catInfo(name) {
     for (var g = 0; g < DESK_EXPENSE_CATS.length; g++) for (var i = 0; i < DESK_EXPENSE_CATS[g][1].length; i++) {
       var c = DESK_EXPENSE_CATS[g][1][i]; if (c[0] === name) return { group: DESK_EXPENSE_CATS[g][0], opts: c[1] || {} };
@@ -2138,7 +2231,7 @@ function deskCore(db, hooks) {
   function monthRange(req) { var m = /^\d{4}-\d\d$/.test(String(req.month || '')) ? req.month : today().slice(0, 7); return { month: m, from: m + '-01', to: m + '-31' }; }
   function canFix(me, row) { return canApprove(me) || (row.by === me.name && String(row.at).slice(0, 10) === today()); }
   function expView(e) {
-    return { id: e.id, date: e.date, group: e.group, category: e.category, item: e.item, qty: Number(e.qty || 0), amount: Number(e.amount || 0), method: e.method, ref: e.ref, shop: e.shop, note: e.note,
+    return { id: e.id, date: e.date, group: e.group, category: e.category, item: e.item, qty: Number(e.qty || 0), amount: Number(e.amount || 0), method: e.method, pot: e.pot || '', ref: e.ref, shop: e.shop, note: e.note,
       photos: String(e.photos || '').split(',').filter(Boolean).length, stockItem: e.stockItem, stockQty: Number(e.stockQty || 0), by: e.by, at: e.at, edited: e.edited, shared: yes(e.shared) };
   }
   /* The Owner sees every expense; everyone else sees only the expenses they entered (owner, 8 Dec 2026). */
@@ -2163,7 +2256,7 @@ function deskCore(db, hooks) {
     var amt = money(req.amount); if (!(amt > 0)) fail('invalid_amount');
     if (METHODS.indexOf(req.method) < 0) fail('method_required');
     var p = { date: date, group: info.group, category: req.category, item: text(req.item, 120) || req.category, qty: Math.max(0, Math.round(Number(req.qty) || 0)), amount: amt,
-      method: req.method, ref: text(req.ref, 40), shop: text(req.shop, 120) || info.opts.shop || '', note: text(req.note, 300) };
+      method: req.method, ref: text(req.ref, 40), shop: text(req.shop, 120) || info.opts.shop || '', note: text(req.note, 300), pot: potOf(req, old) };
     /* bill photos: keep the ones still listed, add new uploads (max 4) */
     var keep = old ? String(old.photos || '').split(',').filter(Boolean).filter(function (fid) { return (req.keepPhotos || []).indexOf(fid) >= 0; }) : [];
     (req.photos || []).slice(0, 4).forEach(function (ph, i) {
@@ -2269,7 +2362,7 @@ function deskCore(db, hooks) {
     return { list: idsOf(x.stay).map(idView) };
   };
   function comView(c) {
-    return { id: c.id, date: c.date, name: c.name, type: c.type, phone: c.phone, vehicle: c.vehicle, guest: c.guest, room: c.room, amount: Number(c.amount || 0), method: c.method, ref: c.ref, note: c.note, by: c.by, at: c.at, edited: c.edited };
+    return { id: c.id, date: c.date, name: c.name, type: c.type, phone: c.phone, vehicle: c.vehicle, guest: c.guest, room: c.room, amount: Number(c.amount || 0), method: c.method, pot: c.pot || '', ref: c.ref, note: c.note, by: c.by, at: c.at, edited: c.edited };
   }
   api.commissions = function (req) {
     var me = auth(req); needMgr(me);
@@ -2289,7 +2382,7 @@ function deskCore(db, hooks) {
     if (METHODS.indexOf(req.method) < 0) fail('method_required');
     var date = isYmd(req.date) ? req.date : today(); if (date > today()) fail('date_future');
     var p = { date: date, name: name, type: DESK_COMMISSION_TYPES.indexOf(req.type) >= 0 ? req.type : 'Other', phone: phone, vehicle: text(req.vehicle, 20).toUpperCase(),
-      guest: text(req.guest, 80), room: text(req.room, 40), amount: amt, method: req.method, ref: text(req.ref, 40), note: text(req.note, 300) };
+      guest: text(req.guest, 80), room: text(req.room, 40), amount: amt, method: req.method, ref: text(req.ref, 40), note: text(req.note, 300), pot: potOf(req, old) };
     if (old) { p.edited = stamp() + ' · ' + me.name; db.set('commissions', old, p); return { commission: comView(old) }; }
     p.id = id('K'); p.by = me.name; p.at = stamp(); p.edited = ''; p.removed = '';
     return { commission: comView(db.add('commissions', p)) };
@@ -2721,6 +2814,7 @@ function deskCore(db, hooks) {
       var m = /^(.*\/)(\d+)$/.exec(String(b.no)); if (!m) return;
       if (Number(m[2]) > (Number(cfgGet('billMax ' + m[1])) || 0)) cfgSet('billMax ' + m[1], m[2]);
     });
+    cashRebase(); // the cash totals no longer need the old records
     summarize(moving); // totals first: if anything fails after this, the records are still in the main Sheet (nothing lost)
     Object.keys(moving).forEach(function (t) { db.moveOut(t, moving[t]); moved[t] = moving[t].length; });
     return { moved: moved, cut: plan.cut };
@@ -3595,7 +3689,7 @@ function deskCore(db, hooks) {
     if (!/^\d{4}-\d\d-\d\d$/.test(day) || day < today() || day > addDays(today(), 60)) fail('coupon_day'); if (EKADASHI.indexOf(day) >= 0) fail('coupon_ekadashi');
     couponList().forEach(function (k) { k.rows.forEach(function (r) { var n = Math.round(Number(it[r.key]) || 0); if (n <= 0) return; if (n > 60) fail('invalid_amount'); var p = r.price || Math.round(Number(own[r.key]) || 0); if (!(p > 0) || p > 5000) fail('coupon_price'); sum += n * p; keep[r.key] = { n: n, p: p }; L.push(n + ' × ' + k.name.replace(/ \(.*/, '') + ', ' + r.name); }); });
     if (!L.length) fail('coupon_none');
-    var p = Object.assign({ id: id('U'), at: stamp(), stay: s.id, room: s.room, guest: s.guest, what: text('Prasadam coupons for ' + Number(day.slice(8)) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(day.slice(5, 7)) - 1] + ': ' + L.join('; '), 400), amount: sum, photo: '', by: me.name, removed: '', day: day, items: JSON.stringify(keep), given: '' }, boughtPayFields(req, me)); // paid in full, always
+    var p = Object.assign({ id: id('U'), at: stamp(), stay: s.id, room: s.room, guest: s.guest, what: text('Prasadam coupons for ' + Number(day.slice(8)) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(day.slice(5, 7)) - 1] + ': ' + L.join('; '), 400), amount: sum, photo: '', by: me.name, removed: '', day: day, items: JSON.stringify(keep), given: '', pot: shopPot(req) }, boughtPayFields(req, me)); // paid in full, always
     db.add('purchases', p); archiveMark(s.id); afterChange(s, me, s.roomTotal);
     return { stay: stayView(s, me) };
   };
@@ -3610,7 +3704,7 @@ function deskCore(db, hooks) {
     var me = auth(req); if (!isMgr(me)) fail('not_allowed');
     var s = stay(req.stay); if (s.status !== 'In house') needApprover(me);
     var what = text(req.what, 120), amt = money(req.amount); if (!what) fail('bought_what'); if (!(amt > 0)) fail('invalid_amount');
-    var p = { id: id('U'), at: stamp(), stay: s.id, room: s.room, guest: s.guest, what: what, amount: amt, photo: '', by: me.name, method: '', ref: '', paidAt: '', paidTo: '', removed: '' };
+    var p = { id: id('U'), at: stamp(), stay: s.id, room: s.room, guest: s.guest, what: what, amount: amt, photo: '', by: me.name, method: '', ref: '', paidAt: '', paidTo: '', removed: '', pot: shopPot(req) };
     if (req.pay === 'now') Object.assign(p, boughtPayFields(req, me));
     if (req.photo) {
       if (!hooks.savePhoto) fail('photos_unavailable'); if (!/^[A-Za-z0-9+\/=]+$/.test(String(req.photo)) || String(req.photo).length > 4000000) fail('bad_photo');
@@ -3656,9 +3750,11 @@ function deskCore(db, hooks) {
     var ref = text(req.ref, 40); if ((req.method === 'UPI' || req.method === 'Bank transfer') && !ref) fail('ref_required');
     var list = db.all('clothes').filter(function (x) { return x.kind === kind && x.status !== 'Cancelled' && !x.paid && Number(x.total) > 0 && laundryClear(x); }), amt = list.reduce(function (a, x) { return a + Number(x.total || 0); }, 0);
     if (!(amt > 0)) fail('nothing_to_pay');
+    var pot = potOf(req);
+    if (kind === 'personal' && pot) db.add('cash', { id: id('C'), at: stamp(), kind: 'spent', pot: pot, to: '', amount: amt, gave: '', took: '', note: 'Personal laundry paid', by: me.name, diff: 0, removed: '' });
     var mark = 'Paid ' + stamp() + ' · ' + req.method + (ref ? ' ' + ref : '') + ' · ' + me.name; list.forEach(function (x) { db.set('clothes', x, { paid: mark }); });
     if (kind === 'guest') db.add('expenses', { id: id('E'), date: today(), group: 'Other', category: 'Laundry service', item: 'Guest laundry · ' + list.map(function (x) { return x.tag; }).join(', '), qty: list.reduce(function (a, x) { return a + linenSum(jget(x.back, {})); }, 0), amount: amt,
-      method: req.method, ref: ref, shop: 'Laundry', note: text(req.note, 300), photos: '', by: me.name, at: stamp(), removed: '', stockItem: '', stockQty: 0, edited: '' });
+      method: req.method, pot: pot, ref: ref, shop: 'Laundry', note: text(req.note, 300), photos: '', by: me.name, at: stamp(), removed: '', stockItem: '', stockQty: 0, edited: '' });
     return { paid: amt, lists: list.length };
   };
   /* the laundry bill was paid: every unpaid list up to now is marked paid, and it goes in Expenses (Laundry service) */
@@ -3668,10 +3764,10 @@ function deskCore(db, hooks) {
     var ref = text(req.ref, 40); if ((req.method === 'UPI' || req.method === 'Bank transfer') && !ref) fail('ref_required');
     var list = db.all('laundry').filter(function (x) { return x.status !== 'Cancelled' && !x.paid && Number(x.total) > 0 && (!req.ids || req.ids.indexOf(x.id) >= 0); });
     var amt = list.reduce(function (a, x) { return a + Number(x.total || 0); }, 0); if (!(amt > 0)) fail('nothing_to_pay');
-    var pieces = list.reduce(function (a, x) { return a + linenSum(jget(x.back, {})); }, 0), mark = 'Paid ' + stamp() + ' · ' + req.method + (ref ? ' ' + ref : '') + ' · ' + me.name;
+    var pot = potOf(req), pieces = list.reduce(function (a, x) { return a + linenSum(jget(x.back, {})); }, 0), mark = 'Paid ' + stamp() + ' · ' + req.method + (ref ? ' ' + ref : '') + ' · ' + me.name;
     list.forEach(function (x) { db.set('laundry', x, { paid: mark }); });
     db.add('expenses', { id: id('E'), date: today(), group: 'Other', category: 'Laundry service', item: 'Laundry bill · ' + list.map(function (x) { return x.id; }).join(', '), qty: pieces, amount: amt,
-      method: req.method, ref: ref, shop: 'Laundry', note: text(req.note, 300), photos: '', by: me.name, at: stamp(), removed: '', stockItem: '', stockQty: 0, edited: '' });
+      method: req.method, pot: pot, ref: ref, shop: 'Laundry', note: text(req.note, 300), photos: '', by: me.name, at: stamp(), removed: '', stockItem: '', stockQty: 0, edited: '' });
     return { paid: amt, lists: list.length };
   };
   /* linen setup (Manager / Owner): item, laundry price per piece, warning level; new items */

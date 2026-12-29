@@ -20,6 +20,8 @@
     old_record: 'This record is more than a few months old and is kept in the archive Sheet. It can be viewed but not changed.',
     drive_unavailable: 'Google Drive is not connected here.',
     too_big: 'This bill is too long to save.',
+    cash_pot: 'Choose which cash was used: Reception cash or Office cash.', cash_shop: 'Choose what we paid the shop from.', cash_managers: 'Only managers can collect or move the cash, and only from another manager.', cash_two: 'The person who gives and the person who collects must be two different managers.',
+    cash_start: 'First write how much cash is in Reception and in the Office now.', cash_short: 'That is more than the cash that is there. Check the amount.', cash_note: 'Write where the money went.',
     director_not_shown: 'Directors are not shown on the website.', job_not_shown: 'Only managers, reception and housekeeping can be shown on the website.', category_required: 'Choose what kind of expense it is.', date_future: 'The date can\'t be in the future.', bad_photo: 'That photo could not be uploaded. Try another photo.', photos_unavailable: 'Photo upload is not set up yet. Save without the photo for now.', not_found: 'That entry was not found. Refresh and try again.',
     wa_not_connected: 'WhatsApp is not connected yet (Settings → WhatsApp).', bad_phone_id: 'The phone number ID should be only digits.', bad_token: 'That access token looks too short. Copy the whole token.',
     bill_locked: 'This guest has checked out. Only a manager or the owner can change the bill now.', checkout_future: 'The check-out date can\'t be in the future for a guest who already left.',
@@ -301,6 +303,7 @@
     whatsapp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3.5 20.5l1.3-4A8.5 8.5 0 1 1 8 19.6z"/><path d="M9 8.6c.2-.6.6-.7.9-.7h.5c.2 0 .4.1.5.4l.7 1.6c.1.2 0 .5-.1.6l-.5.6c.6 1.2 1.6 2.2 2.8 2.8l.6-.5c.2-.2.4-.2.6-.1l1.6.7c.3.1.4.3.4.5v.5c0 .3-.1.7-.7.9-.9.4-2.6.4-4.7-1.4-2-1.8-2.7-3.6-2.6-4.8z"/></svg>',
     idcopy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="5" width="19" height="14" rx="2"/><circle cx="8.5" cy="11" r="2.2"/><path d="M5 16.5c.6-1.6 2-2.4 3.5-2.4s2.9.8 3.5 2.4M14.5 10h4.5M14.5 13.5h3.5"/></svg>',
     expenses: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/><path d="M7 6V4h10v2"/></svg>',
+    cash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.8"/><path d="M6 9.5v5M18 9.5v5"/></svg>',
     commission: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><path d="M17 7v6M14.5 9.5h3.2a1.3 1.3 0 0 1 0 2.6H16"/></svg>',
     housekeeping: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 3h6v4H9z"/><path d="M7 7h10l-1 14H8z"/><path d="M10 11h4M10 15h4"/></svg>',
     employees: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2.3"/><path d="M5.8 16.2c.6-1.6 1.8-2.4 3.2-2.4s2.6.8 3.2 2.4M14.5 10h4M14.5 13.5h3"/></svg>',
@@ -318,11 +321,11 @@
     more: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>',
     settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>'
   };
-  var NAMES = { photos: 'Photos', regs: 'Registrations', help: 'Help', changelog: 'Change log', today: 'Today', rooms: 'Rooms', calendar: 'Calendar', bookings: 'Bookings', add: 'Add item', stock: 'Stock', settings: 'Settings', approvals: 'Approvals', more: 'More', reports: 'Sales', bills: 'Bills', attendance: 'Attendance', employees: 'Employees', housekeeping: 'Housekeeping', expenses: 'Expenses', commission: 'Commission', idcopy: 'ID copies', whatsapp: 'WhatsApp', laundry: 'Laundry' };
+  var NAMES = { photos: 'Photos', regs: 'Registrations', help: 'Help', changelog: 'Change log', today: 'Today', rooms: 'Rooms', calendar: 'Calendar', bookings: 'Bookings', add: 'Add item', stock: 'Stock', settings: 'Settings', approvals: 'Approvals', more: 'More', reports: 'Sales', bills: 'Bills', attendance: 'Attendance', employees: 'Employees', housekeeping: 'Housekeeping', cash: 'Cash', expenses: 'Expenses', commission: 'Commission', idcopy: 'ID copies', whatsapp: 'WhatsApp', laundry: 'Laundry' };
   function navFor(desk) {
     if (S.me && S.me.perm) { // Who can see what
-      var any = ['today', 'rooms', 'housekeeping', 'calendar', 'bookings', 'whatsapp', 'regs', 'photos', 'bills', 'idcopy', 'expenses', 'commission', 'approvals', 'add', 'stock', 'laundry', 'reports', 'attendance', 'employees', 'changelog']
-        .filter(function (t) { return t === 'approvals' ? can('approve') || can('money') : can(t); }).concat(owner() ? ['settings'] : []);
+      var any = ['today', 'rooms', 'housekeeping', 'calendar', 'bookings', 'whatsapp', 'regs', 'photos', 'bills', 'idcopy', 'cash', 'expenses', 'commission', 'approvals', 'add', 'stock', 'laundry', 'reports', 'attendance', 'employees', 'changelog']
+        .filter(function (t) { return t === 'approvals' ? can('approve') || can('money') : t === 'cash' ? can('money') : can(t); }).concat(owner() ? ['settings'] : []);
       if (!any.length) return ['rooms'];
       if (desk) return any;
       var front = ['today', 'rooms', 'calendar', 'bookings'].filter(function (t) { return any.indexOf(t) >= 0; });
@@ -331,7 +334,7 @@
     }
     if (S.me && S.me.role === 'Laundry') return ['laundry'];
     if (!mgr()) return desk ? ['rooms', 'housekeeping', 'add', 'stock', 'laundry', 'calendar'] : ['rooms', 'housekeeping', 'add', 'stock', 'calendar'];
-    if (desk) return ['today', 'rooms', 'housekeeping', 'calendar', 'bookings', 'whatsapp', 'regs', 'photos', 'bills', 'idcopy', 'expenses', 'commission', 'approvals', 'add', 'stock', 'laundry'].concat(owner() ? ['reports', 'attendance', 'employees', 'changelog', 'settings'] : []);
+    if (desk) return ['today', 'rooms', 'housekeeping', 'calendar', 'bookings', 'whatsapp', 'regs', 'photos', 'bills', 'idcopy', 'cash', 'expenses', 'commission', 'approvals', 'add', 'stock', 'laundry'].concat(owner() ? ['reports', 'attendance', 'employees', 'changelog', 'settings'] : []);
     return ['today', 'rooms', 'calendar', 'bookings', 'more'];
   }
   function navName(t) { return t === 'approvals' && rcp() ? 'My requests' : NAMES[t]; }
@@ -350,7 +353,7 @@
   }
   function go(tab) {
     closeAllSheetsQuiet();
-    S.tab = tab; if (tab === 'approvals') REQ = null; if (tab === 'reports') REP.data = null; if (tab === 'bills') { BILLS.list = null; RCPT.list = null; } if (tab === 'attendance') ATT.data = null; if (tab === 'housekeeping') HK.data = null; if (tab === 'expenses') EXP.data = null; if (tab === 'commission') COM.data = null; if (tab === 'idcopy') { IDC.stay = null; IDC.list = null; } if (tab === 'whatsapp') WA.list = null; if (tab === 'regs') REGS.list = null; if (tab === 'changelog') CL.rows = null; if (tab === 'laundry') { LAU.data = null; LAU.cl = null; } nav(); render(); window.scrollTo(0, 0);
+    S.tab = tab; if (tab === 'approvals') REQ = null; if (tab === 'reports') REP.data = null; if (tab === 'bills') { BILLS.list = null; RCPT.list = null; } if (tab === 'attendance') ATT.data = null; if (tab === 'housekeeping') HK.data = null; if (tab === 'expenses') EXP.data = null; if (tab === 'cash') CSH.data = null; if (tab === 'commission') COM.data = null; if (tab === 'idcopy') { IDC.stay = null; IDC.list = null; } if (tab === 'whatsapp') WA.list = null; if (tab === 'regs') REGS.list = null; if (tab === 'changelog') CL.rows = null; if (tab === 'laundry') { LAU.data = null; LAU.cl = null; } nav(); render(); window.scrollTo(0, 0);
     if (tab === 'calendar' || tab === 'bookings') loadExtra();
   }
 
@@ -413,7 +416,7 @@
 
   function render() {
     var v = $('#view'); if (!v || !S.st) return;
-    ({ rooms: viewRooms, add: viewAdd, stock: viewStock, today: viewToday, calendar: viewCalendar, bookings: viewBookings, settings: viewSettings, approvals: viewApprovals, more: viewMore, reports: viewReports, bills: viewBills, attendance: viewAttendance, employees: viewEmployees, housekeeping: viewHousekeeping, expenses: viewExpenses, commission: viewCommission, idcopy: viewIdCopy, regs: viewRegs, photos: viewPhotos, whatsapp: viewWhatsApp, help: viewHelp, changelog: viewChangeLog, laundry: viewLaundry }[S.tab] || (S.me.role === 'Laundry' ? viewLaundry : viewRooms))(v);
+    ({ rooms: viewRooms, add: viewAdd, stock: viewStock, today: viewToday, calendar: viewCalendar, bookings: viewBookings, settings: viewSettings, approvals: viewApprovals, more: viewMore, reports: viewReports, bills: viewBills, attendance: viewAttendance, employees: viewEmployees, housekeeping: viewHousekeeping, cash: viewCash, expenses: viewExpenses, commission: viewCommission, idcopy: viewIdCopy, regs: viewRegs, photos: viewPhotos, whatsapp: viewWhatsApp, help: viewHelp, changelog: viewChangeLog, laundry: viewLaundry }[S.tab] || (S.me.role === 'Laundry' ? viewLaundry : viewRooms))(v);
     waBanner(v); onlineBar(v); pinBanner(v);
   }
   /* an easy PIN (a starter one, a repeat or a run) is shown on every page until it is changed */
@@ -1001,14 +1004,14 @@
     var body = openSheet('Purchased for the guest · Room ' + s.room), photo = null;
     body.innerHTML = field('What did we purchase', '<input class="input" id="bg-w" maxlength="120" placeholder="e.g. Medicine from the pharmacy">', true) + field('Price at the shop (₹)', '<input class="input" id="bg-a" inputmode="numeric">', true) +
       '<div class="field"><span>Photo of the shop bill</span><label class="btn btn-line ph-add" id="bg-l">📷 Take a photo<input type="file" accept="image/*" id="bg-f" hidden></label><div class="ph-grid" id="bg-p"></div></div>' +
-      '<div class="field"><span>The guest pays</span>' + seg('bg-pay', ['Now', 'At check-out'], 'Now') + '</div><div id="bg-m"><div class="field"><span>Paid by</span>' + seg('method', S.st.methods, 'Cash') + '</div>' + refField('bg-r') + '</div>' +
+      shopBox() + '<div class="field"><span>The guest pays</span>' + seg('bg-pay', ['Now', 'At check-out'], 'Now') + '</div><div id="bg-m"><div class="field"><span>Paid by</span>' + seg('method', S.st.methods, 'Cash') + '</div>' + refField('bg-r') + '</div>' +
       '<div class="note"><b>No GST</b>Write only the exact shop price, nothing added. It shows on the bill as “Purchased on your behalf, at your request”, separate from our charges.</div><p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" type="button" id="go">Save</button>';
     function lab() { var now = segVal(body, 'bg-pay') === 'Now', a = Number($('#bg-a', body).value.replace(/\D/g, '')) || 0; $('#bg-m', body).hidden = !now; $('#go', body).textContent = now ? 'Save · received ' + inr(a) : 'Save · collect ' + inr(a) + ' at check-out'; }
     wireSegs(body, lab); $('#bg-a', body).oninput = lab; lab();
     $('#bg-f', body).onchange = function () { var f = this.files[0]; if (!f) return; shrinkPhoto(f).then(function (p) { photo = p; $('#bg-p', body).innerHTML = '<img src="' + p.url + '" alt="Shop bill" style="width:110px;border-radius:8px">'; }, function () { toast('Could not read this photo'); }); };
     $('#go', body).onclick = function () {
       var now = segVal(body, 'bg-pay') === 'Now';
-      submit(this, $('#err', body), 'deskBoughtSave', { stay: s.id, what: $('#bg-w', body).value, amount: $('#bg-a', body).value.replace(/\D/g, ''), pay: now ? 'now' : 'later', method: now ? segVal(body, 'method') : '', ref: now ? $('#bg-r', body).value : '', photo: photo ? photo.data : '' }, function (r) { vibrate(); toast(now ? 'Saved and received' : 'Saved: collect it at check-out'); closeSheet(); drawStay(parentBody, r.stay); refresh(); });
+      submit(this, $('#err', body), 'deskBoughtSave', { stay: s.id, shopPot: segVal(body, 'shopPot'), what: $('#bg-w', body).value, amount: $('#bg-a', body).value.replace(/\D/g, ''), pay: now ? 'now' : 'later', method: now ? segVal(body, 'method') : '', ref: now ? $('#bg-r', body).value : '', photo: photo ? photo.data : '' }, function (r) { vibrate(); toast(now ? 'Saved and received' : 'Saved: collect it at check-out'); closeSheet(); drawStay(parentBody, r.stay); refresh(); });
     };
   }
   /* Prasadam coupons for a room: day, how many, paid in full. Same list and prices as the website */
@@ -1021,7 +1024,7 @@
           return '<div class="cpr"><span><b>' + esc(x.name) + '</b><small>' + esc(x.time) + '</small></span>' + (x.price ? '<span class="cpp">' + inr(x.price) + '</span>' : '<input class="input cpi" data-own="' + esc(x.key) + '" inputmode="numeric" placeholder="₹ each" aria-label="Price of ' + esc(k.name + ' ' + x.name) + '">') +
             '<span class="lc-q"><button type="button" data-d="-1" aria-label="Less">−</button><input class="input" data-k="' + esc(x.key) + '" data-p="' + x.price + '" inputmode="numeric" placeholder="0" aria-label="' + esc(k.name + ' ' + x.name) + '"><button type="button" data-d="1" aria-label="More">+</button></span></div>'; }).join('') + '</div>'; }).join('') +
         (approver() ? '<button class="linkbtn" type="button" id="cp-e">Change prices and timings</button>' : '') +
-        '<div class="field"><span>Paid by</span>' + seg('method', S.st.methods, 'Cash') + '</div>' + refField('bg-r') + '<div class="note"><b>Full price first</b>Confirm the coupons are available, then take the full amount. No GST. It shows on the bill as “Purchased on your behalf, at your request”.</div>' +
+        '<div class="field"><span>The guest paid by</span>' + seg('method', S.st.methods, 'Cash') + '</div>' + refField('bg-r') + shopBox() + '<div class="note"><b>Full price first</b>Confirm the coupons are available, then take the full amount. No GST. It shows on the bill as “Purchased on your behalf, at your request”.</div>' +
         '<div class="clsum"><p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" type="button" id="go"></button></div>';
       function own(k) { var i = $('[data-own="' + k + '"]', body); return i ? Number(i.value.replace(/\D/g, '')) || 0 : 0; }
       function sum() { var n = 0, a = 0; $$('input[data-k]', body).forEach(function (i) { var q = Number(i.value) || 0; n += q; a += q * (Number(i.dataset.p) || own(i.dataset.k)); }); $('#go', body).textContent = n ? 'Save ' + n + (n === 1 ? ' coupon' : ' coupons') + ' · received ' + inr(a) : 'Add the coupons above'; var ek = off.indexOf($('#cp-d', body).value) >= 0; $('#cp-k', body).hidden = !ek; $('#go', body).disabled = !n || ek; $('#cp-w', body).hidden = !(late && $('#cp-d', body).value === S.st.today); }
@@ -1029,7 +1032,7 @@
       if ($('#cp-e', body)) $('#cp-e', body).onclick = function () { openCouponPrices(L, function () { closeSheet(); openCoupons(s, parentBody); }); };
       $('#go', body).onclick = function () {
         var it = {}, pr = {}; $$('input[data-k]', body).forEach(function (i) { if (Number(i.value) > 0) { it[i.dataset.k] = Number(i.value); if (own(i.dataset.k)) pr[i.dataset.k] = own(i.dataset.k); } });
-        submit(this, $('#err', body), 'deskCouponSave', { stay: s.id, day: $('#cp-d', body).value, items: it, prices: pr, method: segVal(body, 'method'), ref: $('#bg-r', body).value }, function (r) { vibrate(); toast('Coupons saved and paid'); closeSheet(); drawStay(parentBody, r.stay); refresh(); });
+        submit(this, $('#err', body), 'deskCouponSave', { stay: s.id, shopPot: segVal(body, 'shopPot'), day: $('#cp-d', body).value, items: it, prices: pr, method: segVal(body, 'method'), ref: $('#bg-r', body).value }, function (r) { vibrate(); toast('Coupons saved and paid'); closeSheet(); drawStay(parentBody, r.stay); refresh(); });
       };
     }, function (e) { body.innerHTML = '<p class="err">' + esc(errText(e)) + '</p>'; });
   }
@@ -1618,6 +1621,83 @@
       fr.readAsDataURL(file);
     });
   }
+  /* ---------- Cash: Reception and Office ---------- */
+  var POTS = ['Reception cash', 'Office cash'], CSH = { data: null, month: null, pot: 'All' };
+  function potBox(mseg, val) { return '<div class="field" data-potfor="' + mseg + '"><span>Cash taken from <i>*</i></span>' + seg('pot', POTS, val) + '</div>'; }
+  function shopBox() { return '<div class="field"><span>We pay the shop from <i>*</i></span>' + seg('shopPot', POTS.concat('UPI / bank'), '') + '</div>'; }
+  function wirePot(body) { // only asked when it is paid in cash
+    $$('[data-potfor]', body).forEach(function (f) { var m = $('[data-seg="' + f.dataset.potfor + '"]', body), show = function () { f.hidden = segVal(body, f.dataset.potfor) !== 'Cash'; }; m.addEventListener('click', show); show(); });
+  }
+  function cashAmt(n) { return n === null ? '—' : (n < 0 ? '−' : '') + inr(Math.abs(n)); }
+  function cashStrip() { // Today page
+    var c = S.st.summary && S.st.summary.cash || S.st.cash; if (!c) return '';
+    return '<button type="button" class="cashrow" data-go="cash"><span><small>Cash in Reception</small><b' + (c.rec < 0 ? ' class="warn-t"' : '') + '>' + (c.rec === null ? 'Write it' : cashAmt(c.rec)) + '</b></span>' + (c.off !== undefined ? '<span><small>Cash in Office</small><b' + (c.off < 0 ? ' class="warn-t"' : '') + '>' + (c.off === null ? 'Write it' : cashAmt(c.off)) + '</b></span>' : '') + '<i aria-hidden="true">›</i></button>';
+  }
+  function cashDone(msg) { return function () { vibrate(); toast(msg); CSH.data = null; closeSheet(); render(); refresh(); }; }
+  function viewCash(v) {
+    if (!CSH.month) CSH.month = S.st.today.slice(0, 7);
+    if (!CSH.data) {
+      v.innerHTML = '<div><p class="kicker">Front desk</p><h1>Cash</h1></div><div class="loading">Loading…</div>';
+      api('deskCash', { month: CSH.month }).then(function (r) { CSH.data = r; if (S.tab === 'cash') render(); }, function (e) { toast(errText(e)); });
+      return;
+    }
+    var d = CSH.data, s = d.sums, ready = s.rec !== null && s.off !== null, list = d.list.filter(function (x) { return CSH.pot === 'All' || x.pot === CSH.pot; });
+    function box(pot, n, sub) {
+      return '<div class="kpi cash"><span>' + pot.replace(' cash', '') + '</span><b' + (n < 0 ? ' class="warn-t"' : '') + '>' + cashAmt(n) + '</b><small>' + (n === null ? 'not written yet' : n < 0 ? 'below zero: something is not written' : sub) + '</small>' +
+        (n === null ? d.can ? '<button class="btn btn-line sm" type="button" data-cnt="' + pot + '">Write the cash now</button>' : '' : d.owner ? '<button class="linkbtn" type="button" data-cnt="' + pot + '">Correct after counting</button>' : '') + '</div>';
+    }
+    v.innerHTML = '<div><p class="kicker">Front desk · cash only</p><h1>Cash</h1></div>' +
+      '<div class="kpis two-k">' + box(POTS[0], s.rec, 'at the reception now') + (d.office ? box(POTS[1], s.off, 'at the Nikadi Office now') : '') + '</div>' +
+      (d.can ? ready ? '<button class="btn btn-gold big-cta" type="button" id="c-col">Collect cash for the office</button><div class="btns"><button class="btn btn-line" type="button" id="c-exp">+ Cash expense</button><button class="btn btn-line" type="button" id="c-oth">Other: change, bank</button></div>'
+        : '<div class="note gold"><b>To start</b>Count the cash in Reception and in the Office, and write both amounts once. After that the app keeps count by itself.</div>' : '<p class="small">Only managers collect the cash for the office.</p>') +
+      monthBar(d.month, 'c') + (d.office ? seg('c-pot', ['All'].concat(POTS), CSH.pot) : '') +
+      (list.length ? '<div class="list">' + list.map(function (x) {
+        var amt = x.count !== undefined ? '<span class="a">' + inr(x.count) + '</span>' : '<span class="a ' + (x.amount < 0 ? 'c-minus' : 'c-plus') + '">' + (x.amount < 0 ? '−' : '+') + inr(Math.abs(x.amount)) + '</span>';
+        return '<div class="bl"><span class="t"><b>' + esc(x.what) + '</b><small>' + (x.sub ? esc(x.sub) + '<br>' : '') + esc(tShort(x.at)) + (d.office ? ' · ' + esc(x.pot) : '') + ' · ' + esc(x.by) + (x.diff ? ' · <b class="warn-t">' + inr(Math.abs(x.diff)) + (x.diff < 0 ? ' less' : ' more') + ' than written</b>' : '') + (x.fix && x.amount < 0 ? ' · <button class="linkbtn" type="button" data-crm="' + esc(x.move) + '">Remove</button>' : '') + '</small></span>' + amt + '</div>';
+      }).join('') + '</div>' : '<p class="small">Nothing written in ' + esc(monthName(d.month)) + ' yet.</p>');
+    $('#cprev', v).onclick = function () { CSH.month = monthShift(CSH.month, -1); CSH.data = null; render(); };
+    $('#cnext', v).onclick = function () { CSH.month = monthShift(CSH.month, 1); CSH.data = null; render(); };
+    if (d.office) wireSegs(v, function () { CSH.pot = segVal(v, 'c-pot'); render(); });
+    $$('[data-cnt]', v).forEach(function (b) { b.onclick = function () { openCashCount(b.dataset.cnt, b.dataset.cnt === POTS[0] ? s.rec : s.off); }; });
+    if ($('#c-col', v)) { $('#c-col', v).onclick = openCollect; $('#c-oth', v).onclick = openCashOther; $('#c-exp', v).onclick = function () { go('expenses'); api('deskExpenses', { month: EXP.month || S.st.today.slice(0, 7) }).then(function (r) { EXP.data = r; if (S.tab === 'expenses') { render(); openExpense(null); } }, function (e) { toast(errText(e)); }); }; }
+    $$('[data-crm]', v).forEach(function (b) { b.onclick = function () {
+      if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Sure? Tap again'; return; }
+      api('deskCashRemove', { id: b.dataset.crm }).then(function () { toast('Removed'); CSH.data = null; render(); refresh(); }, function (e) { toast(errText(e)); });
+    }; });
+  }
+  function openCashCount(pot, was) {
+    var body = openSheet(was === null ? pot + ' now' : 'Correct: ' + pot);
+    body.innerHTML = (was === null ? '<p class="small">Count the cash that is there now and write it. This is the start.</p>' : '<div class="calc">Written in the app: <b>' + cashAmt(was) + '</b></div><p class="small">Write what was really counted. The difference stays in the list.</p>') +
+      field('Cash counted (₹)', '<input class="input" id="cc-a" inputmode="numeric" placeholder="0 if there is none">', true) + (was === null ? '' : field('Reason', '<input class="input" id="cc-n" maxlength="160" placeholder="optional">')) +
+      '<p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" type="button" id="go">Save</button>';
+    $('#go', body).onclick = function () { submit(this, $('#err', body), 'deskCashCount', { pot: pot, amount: $('#cc-a', body).value.replace(/\D/g, ''), note: $('#cc-n', body) ? $('#cc-n', body).value : '' }, cashDone('Saved')); };
+  }
+  function openCollect() {
+    var d = CSH.data, body = openSheet('Collect cash for the office'), own = d.owner, M = d.managers, others = own ? M : M.filter(function (n) { return n !== d.me; });
+    body.innerHTML = '<div class="calc">In Reception now: <b>' + cashAmt(d.sums.rec) + '</b></div>' +
+      '<div class="field"><span>Which manager gives it <i>*</i></span>' + seg('gave', others, '') + '</div>' +
+      '<div class="field"><span>Which manager collects it' + (own ? ' <i>*</i>' : '') + '</span>' + (own ? seg('took', M, '') : '<b>' + esc(d.me) + '</b>') + '</div>' +
+      field('Amount (₹)', '<input class="input" id="co-a" inputmode="numeric">', true) + '<button class="linkbtn" type="button" id="co-all">All of it: ' + cashAmt(d.sums.rec) + '</button>' +
+      field('Note', '<input class="input" id="co-n" maxlength="160" placeholder="optional">') +
+      '<p class="small" id="co-h"></p><p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" type="button" id="go">Collected</button>';
+    wireSegs(body);
+    function lab() { var a = Number($('#co-a', body).value.replace(/\D/g, '')) || 0; $('#co-h', body).textContent = a ? 'After this: Reception ' + cashAmt(d.sums.rec - a) + ' · Office ' + cashAmt(d.sums.off + a) : ''; }
+    $('#co-a', body).oninput = lab; $('#co-all', body).onclick = function () { $('#co-a', body).value = Math.max(0, d.sums.rec); lab(); };
+    $('#go', body).onclick = function () {
+      if (!segVal(body, 'gave') || (own && !segVal(body, 'took'))) { $('#err', body).textContent = 'Choose the manager who gives it' + (own ? ' and the one who collects it.' : '.'); return; }
+      submit(this, $('#err', body), 'deskCashMove', { kind: 'collect', gave: segVal(body, 'gave'), took: segVal(body, 'took'), amount: $('#co-a', body).value.replace(/\D/g, ''), note: $('#co-n', body).value }, cashDone('Now in the office'));
+    };
+  }
+  function openCashOther() {
+    var d = CSH.data, W = ['Change for reception', 'Bank deposit', 'Given to the owner'], body = openSheet('Take cash out of the office');
+    body.innerHTML = '<div class="calc">In the Office now: <b>' + cashAmt(d.sums.off) + '</b></div><div class="field"><span>What for <i>*</i></span>' + seg('why', W, '') + '</div>' + field('Amount (₹)', '<input class="input" id="cx-a" inputmode="numeric">', true) + field('Note', '<input class="input" id="cx-n" maxlength="120" placeholder="optional">') +
+      '<p class="small">For something bought or paid, use “Cash expense” instead.</p><p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" type="button" id="go">Save</button>';
+    wireSegs(body);
+    $('#go', body).onclick = function () {
+      var w = segVal(body, 'why'), n = $('#cx-n', body).value.trim(); if (!w) { $('#err', body).textContent = 'Choose what it is for.'; return; }
+      submit(this, $('#err', body), 'deskCashMove', { kind: w === W[0] ? 'back' : 'out', amount: $('#cx-a', body).value.replace(/\D/g, ''), note: w === W[0] ? n : w + (n ? ' · ' + n : '') }, cashDone('Saved'));
+    };
+  }
   var EXP = { data: null, month: null, cat: '' };
   function viewExpenses(v) {
     if (!EXP.month) EXP.month = S.st.today.slice(0, 7);
@@ -1634,7 +1714,7 @@
       '<div class="kpis"><div class="kpi"><span>Total this month</span><b>' + inr(total) + '</b><small>' + d.list.length + ' entr' + (d.list.length === 1 ? 'y' : 'ies') + '</small></div>' +
       Object.keys(byG).sort(function (a, b) { return byG[b] - byG[a]; }).map(function (g) { return '<button type="button" class="kpi kpi-btn' + (EXP.cat === g ? ' on' : '') + '" data-g="' + esc(g) + '"><span>' + esc(g) + '</span><b>' + inr(byG[g]) + '</b><small>' + (EXP.cat === g ? 'tap to show all' : 'tap to filter') + '</small></button>'; }).join('') + '</div>' +
       (list.length ? '<div class="list">' + list.map(function (e, i) {
-        return '<button type="button" class="bl bl-btn" data-x="' + i + '"><span class="t"><b>' + esc(e.category) + (e.item && e.item !== e.category ? ' · ' + esc(e.item) : '') + '</b><small>' + esc(dShort(e.date)) + (e.shop ? ' · ' + esc(e.shop) : '') + ' · ' + esc(e.method) + (e.photos ? ' · 📎 ' + e.photos : ' · no bill photo') + (e.stockQty ? ' · +' + e.stockQty + ' to stock' : '') + (owner() && e.by === S.me.name ? (e.shared ? ' · shown to staff' : ' · only you') : '') + '</small></span><span class="a">' + inr(e.amount) + '</span></button>';
+        return '<button type="button" class="bl bl-btn" data-x="' + i + '"><span class="t"><b>' + esc(e.category) + (e.item && e.item !== e.category ? ' · ' + esc(e.item) : '') + '</b><small>' + esc(dShort(e.date)) + (e.shop ? ' · ' + esc(e.shop) : '') + ' · ' + esc(e.pot || e.method) + (e.photos ? ' · 📎 ' + e.photos : ' · no bill photo') + (e.stockQty ? ' · +' + e.stockQty + ' to stock' : '') + (owner() && e.by === S.me.name ? (e.shared ? ' · shown to staff' : ' · only you') : '') + '</small></span><span class="a">' + inr(e.amount) + '</span></button>';
       }).join('') + '</div>' : '<p class="small">No expenses ' + (EXP.cat ? 'in ' + esc(EXP.cat) + ' ' : '') + 'for ' + esc(monthName(d.month)) + ' yet.</p>');
     v.insertAdjacentHTML('beforeend', listLink('cats', 'Edit the expense types')); wireLists(v);
     $('#xadd', v).onclick = function () { openExpense(null); };
@@ -1654,7 +1734,7 @@
       '<div class="two">' + field('Quantity', '<input class="input" id="x-qty" inputmode="numeric" value="' + esc(e && e.qty ? e.qty : '') + '" placeholder="optional">') +
       field('Amount paid (₹)', '<input class="input" id="x-amt" inputmode="numeric" value="' + esc(e ? e.amount : '') + '">', true) + '</div>' +
       field('Shop / paid to', '<input class="input" id="x-shop" list="x-shops" maxlength="120" value="' + esc(e ? e.shop : '') + '" placeholder="Shop name and place"><datalist id="x-shops">' + d.shops.map(function (s1) { return '<option value="' + esc(s1) + '">'; }).join('') + '</datalist>') +
-      '<div class="field"><span>Paid by <i>*</i></span>' + seg('x-m', d.methods, e ? e.method : 'Cash') + '</div>' +
+      '<div class="field"><span>Paid by <i>*</i></span>' + seg('x-m', d.methods, e ? e.method : 'Cash') + '</div>' + potBox('x-m', e ? e.pot : '') +
       field('Bill / transaction no.', '<input class="input" id="x-ref" maxlength="40" value="' + esc(e ? e.ref : '') + '" placeholder="optional">') +
       (e ? '' : '<div class="field" id="x-stockf" hidden><span>Add to stock?</span><div class="two"><select class="input" id="x-sitem"><option value="">No</option>' + d.stockItems.map(function (i) { return '<option>' + esc(i) + '</option>'; }).join('') + '</select><input class="input" id="x-sqty" inputmode="numeric" placeholder="How many"></div><small class="small">The stock count goes up by this many.</small></div>') +
       (e && e.stockQty ? '<p class="small">Added ' + e.stockQty + ' × ' + esc(e.stockItem) + ' to stock when this was saved.</p>' : '') +
@@ -1665,7 +1745,7 @@
       '<p class="err" id="x-err" role="alert"></p>' +
       (fixable ? '<button class="btn btn-gold big-cta" type="button" id="x-save">' + (e ? 'Save changes' : 'Save expense') + '</button>' + (e ? '<button class="btn btn-quiet sm danger" type="button" id="x-del">Remove this expense</button>' : '') : '');
     if (!fixable) $$('input,select', body).forEach(function (x) { x.disabled = true; });
-    wireSegs(body);
+    wireSegs(body); wirePot(body);
     var cat = $('#x-cat', body);
     function catChanged() {
       var o = cat.selectedOptions[0]; if (!o) return;
@@ -1698,7 +1778,7 @@
       var x = this, err = $('#x-err', body); err.textContent = '';
       if (!cat.value) { err.textContent = 'Choose what kind of expense it is.'; return; }
       var data = { id: e ? e.id : '', date: $('#x-date', body).value, category: cat.value, item: $('#x-item', body).value.trim(), qty: $('#x-qty', body).value.replace(/\D/g, ''),
-        amount: $('#x-amt', body).value.replace(/\D/g, ''), shop: $('#x-shop', body).value.trim(), method: segVal(body, 'x-m'), ref: $('#x-ref', body).value.trim(), note: $('#x-note', body).value.trim(), shared: !!($('#x-share', body) && $('#x-share', body).checked),
+        amount: $('#x-amt', body).value.replace(/\D/g, ''), shop: $('#x-shop', body).value.trim(), method: segVal(body, 'x-m'), pot: segVal(body, 'pot'), ref: $('#x-ref', body).value.trim(), note: $('#x-note', body).value.trim(), shared: !!($('#x-share', body) && $('#x-share', body).checked),
         photos: photos.map(function (p1) { return { data: p1.data }; }), keepPhotos: keep.map(function (k) { return k.id; }) };
       if (!e && $('#x-sitem', body) && $('#x-sitem', body).value) { data.stockItem = $('#x-sitem', body).value; data.stockQty = $('#x-sqty', body).value.replace(/\D/g, ''); }
       if (photos.length) x.textContent = 'Uploading photos…';
@@ -1728,7 +1808,7 @@
       '<div class="kpis"><div class="kpi"><span>Paid this month</span><b>' + inr(total) + '</b><small>' + d.list.length + ' payment' + (d.list.length === 1 ? '' : 's') + '</small></div>' +
       Object.keys(byP).sort(function (a, b) { return byP[b] - byP[a]; }).slice(0, 5).map(function (k) { return '<div class="kpi"><span>' + esc(k) + '</span><b>' + inr(byP[k]) + '</b></div>'; }).join('') + '</div>' +
       (d.list.length ? '<div class="list">' + d.list.map(function (c, i) {
-        return '<button type="button" class="bl bl-btn" data-k="' + i + '"><span class="t"><b>' + esc(c.name) + ' · ' + esc(c.type) + '</b><small>' + esc(dShort(c.date)) + ' · ' + esc(nkPhoneShow(c.phone)) + (c.vehicle ? ' · ' + esc(c.vehicle) : '') + (c.guest || c.room ? ' · for ' + esc([c.guest, c.room].filter(Boolean).join(', ')) : '') + ' · ' + esc(c.method) + '</small></span><span class="a">' + inr(c.amount) + '</span></button>';
+        return '<button type="button" class="bl bl-btn" data-k="' + i + '"><span class="t"><b>' + esc(c.name) + ' · ' + esc(c.type) + '</b><small>' + esc(dShort(c.date)) + ' · ' + esc(nkPhoneShow(c.phone)) + (c.vehicle ? ' · ' + esc(c.vehicle) : '') + (c.guest || c.room ? ' · for ' + esc([c.guest, c.room].filter(Boolean).join(', ')) : '') + ' · ' + esc(c.pot || c.method) + '</small></span><span class="a">' + inr(c.amount) + '</span></button>';
       }).join('') + '</div>' : '<p class="small">No commission paid in ' + esc(monthName(d.month)) + ' yet.</p>') +
       (d.people.length ? '<div class="panel"><div class="sec-h"><h2>Drivers and brokers</h2><span class="small">all time</span></div><div class="list">' + d.people.map(function (p1) {
         return '<div class="bl"><span class="t"><b>' + esc(p1.name) + ' · ' + esc(p1.type) + '</b><small><a href="tel:' + esc(nkPhoneTel(p1.phone)) + '">' + esc(nkPhoneShow(p1.phone)) + '</a>' + (p1.vehicle ? ' · ' + esc(p1.vehicle) : '') + ' · ' + p1.times + ' time' + (p1.times > 1 ? 's' : '') + ' · last ' + esc(dShort(p1.last)) + '</small></span><span class="a">' + inr(p1.total) + '</span></div>';
@@ -1748,14 +1828,14 @@
       '<div class="two">' + field('Phone', nkPhoneHtml('k-phone', c ? c.phone : ''), true) + field('Vehicle no. (drivers)', '<input class="input" id="k-veh" maxlength="20" style="text-transform:uppercase" value="' + esc(c ? c.vehicle : '') + '" placeholder="optional">') + '</div>' +
       '<div class="two">' + field('For which guest', '<input class="input" id="k-guest" maxlength="80" value="' + esc(c ? c.guest : '') + '" placeholder="optional">') + field('Room / booking', '<input class="input" id="k-room" maxlength="40" value="' + esc(c ? c.room : '') + '" placeholder="optional">') + '</div>' +
       '<div class="two">' + field('Date', '<input class="input" id="k-date" type="date" max="' + esc(S.st.today) + '" value="' + esc(c ? c.date : S.st.today) + '">') + field('Amount (₹)', '<input class="input" id="k-amt" inputmode="numeric" value="' + esc(c ? c.amount : '') + '">', true) + '</div>' +
-      '<div class="field"><span>Paid by <i>*</i></span>' + seg('k-m', d.methods, c ? c.method : 'Cash') + '</div>' +
+      '<div class="field"><span>Paid by <i>*</i></span>' + seg('k-m', d.methods, c ? c.method : 'Cash') + '</div>' + potBox('k-m', c ? c.pot : '') +
       field('Transaction no.', '<input class="input" id="k-ref" maxlength="40" value="' + esc(c ? c.ref : '') + '" placeholder="for UPI / bank">') +
       field('Note', '<input class="input" id="k-note" maxlength="300" value="' + esc(c ? c.note : '') + '">') +
       (c ? '<p class="small">Entered by ' + esc(c.by) + ' · ' + esc(tShort(c.at)) + (c.edited ? ' · changed ' + esc(c.edited) : '') + '</p>' : '') +
       '<p class="err" id="k-err" role="alert"></p>' +
       (fixable ? '<button class="btn btn-gold big-cta" type="button" id="k-save">' + (c ? 'Save changes' : 'Save commission') + '</button>' + (c ? '<button class="btn btn-quiet sm danger" type="button" id="k-del">Remove this entry</button>' : '') : '');
     if (!fixable) $$('input,select', body).forEach(function (x) { x.disabled = true; });
-    wireSegs(body);
+    wireSegs(body); wirePot(body);
     $('#k-name', body).onchange = function () { // known person: fill phone, type, vehicle
       var p1 = d.people.filter(function (x) { return x.name.toLowerCase() === this.value.trim().toLowerCase(); }, this)[0];
       if (p1) { if (!$('#k-phone', body).value) { var sp = nkPhoneSplit(p1.phone); $('#k-phone-cc', body).value = sp[0]; $('#k-phone', body).value = sp[1]; } if (!$('#k-veh', body).value) $('#k-veh', body).value = p1.vehicle || ''; $$('[data-seg="k-t"] button', body).forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.v === p1.type)); }); }
@@ -1764,7 +1844,7 @@
     if (sv) sv.onclick = function () {
       submit(this, $('#k-err', body), 'deskCommissionSave', { id: c ? c.id : '', name: $('#k-name', body).value.trim(), type: segVal(body, 'k-t'), phone: nkPhoneVal('k-phone', body),
         vehicle: $('#k-veh', body).value.trim(), guest: $('#k-guest', body).value.trim(), room: $('#k-room', body).value.trim(), date: $('#k-date', body).value,
-        amount: $('#k-amt', body).value.replace(/\D/g, ''), method: segVal(body, 'k-m'), ref: $('#k-ref', body).value.trim(), note: $('#k-note', body).value.trim() },
+        amount: $('#k-amt', body).value.replace(/\D/g, ''), method: segVal(body, 'k-m'), pot: segVal(body, 'pot'), ref: $('#k-ref', body).value.trim(), note: $('#k-note', body).value.trim() },
         function () { toast(c ? 'Updated' : 'Commission saved'); COM.data = null; closeSheet(); render(); });
     };
     var del = $('#k-del', body);
@@ -2488,10 +2568,10 @@
   }
   function openClothPay(kind, f) {
     var body = openSheet('Pay the laundry: ' + (kind === 'guest' ? 'guest laundry' : 'personal laundry'));
-    body.innerHTML = '<div class="calc">Not paid yet: <b>' + inr(f.bill.unpaid) + '</b></div><p class="small">Finished lists are marked paid. ' + (kind === 'guest' ? 'The payment goes into Expenses as “Laundry service”.' : 'Personal laundry does not go into the guest house Expenses.') + '</p><div class="field"><span>Paid by</span>' + seg('method', S.st.methods, 'Cash') + '</div>' + refField('lp-ref') +
+    body.innerHTML = '<div class="calc">Not paid yet: <b>' + inr(f.bill.unpaid) + '</b></div><p class="small">Finished lists are marked paid. ' + (kind === 'guest' ? 'The payment goes into Expenses as “Laundry service”.' : 'Personal laundry does not go into the guest house Expenses.') + '</p><div class="field"><span>Paid by</span>' + seg('method', S.st.methods, 'Cash') + '</div>' + potBox('method', '') + refField('lp-ref') +
       '<p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" type="button" id="go">Mark paid</button>';
-    wireSegs(body);
-    $('#go', body).onclick = function () { submit(this, $('#err', body), 'deskClothPaid', { kind: kind, method: segVal(body, 'method'), ref: $('#lp-ref', body).value }, function (r) { clothDone(inr(r.paid) + ' marked paid'); }); };
+    wireSegs(body); wirePot(body);
+    $('#go', body).onclick = function () { submit(this, $('#err', body), 'deskClothPaid', { kind: kind, pot: segVal(body, 'pot'), method: segVal(body, 'method'), ref: $('#lp-ref', body).value }, function (r) { clothDone(inr(r.paid) + ' marked paid'); }); };
   }
   /* one price list for guest and personal laundry */
   function openClothRates() {
@@ -2785,10 +2865,10 @@
     var d = LAU.data, body = openSheet('Pay the laundry bill');
     var unpaid = d.list.filter(function (x) { return !x.paid && x.total > 0; });
     body.innerHTML = '<div class="calc">Not paid yet: <b>' + inr(d.bill.unpaid) + '</b></div><p class="small">Every list with a bill that is not paid yet is marked paid, and the payment goes into Expenses as “Laundry service”.' + (unpaid.length ? ' Lists: ' + esc(unpaid.map(function (x) { return x.id + ' ' + inr(x.total); }).join(', ')) : '') + '</p>' +
-      '<div class="field"><span>Paid by</span>' + seg('method', S.st.methods, 'Cash') + '</div>' + refField('lp-ref') + field('Note', '<input class="input" id="lp-n" maxlength="200" placeholder="Optional">') +
+      '<div class="field"><span>Paid by</span>' + seg('method', S.st.methods, 'Cash') + '</div>' + potBox('method', '') + refField('lp-ref') + field('Note', '<input class="input" id="lp-n" maxlength="200" placeholder="Optional">') +
       '<p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" type="button" id="go">Mark paid</button>';
-    wireSegs(body);
-    $('#go', body).onclick = function () { submit(this, $('#err', body), 'deskLaundryPaid', { method: segVal(body, 'method'), ref: $('#lp-ref', body).value, note: $('#lp-n', body).value }, function (r) { laundryDone(inr(r.paid) + ' marked paid'); }); };
+    wireSegs(body); wirePot(body);
+    $('#go', body).onclick = function () { submit(this, $('#err', body), 'deskLaundryPaid', { pot: segVal(body, 'pot'), method: segVal(body, 'method'), ref: $('#lp-ref', body).value, note: $('#lp-n', body).value }, function (r) { laundryDone(inr(r.paid) + ' marked paid'); }); };
   }
 
   var STK = { view: 'supplies' };
@@ -2927,7 +3007,7 @@
       '<div class="kpi c-out"><span>Leaving</span><b>' + leaving.length + '</b><small>check-out by 9 AM</small></div>' +
       '<div class="kpi c-dirty"><span>To clean</span><b>' + dirty.length + '</b><small>' + (st.rooms.length - inHouse.length - dirty.length) + ' rooms ready</small></div>' +
       '<div class="kpi cash"><span>Collected today</span><b>' + inr(sm.collected) + '</b><small>' + st.methods.filter(function (m) { return sm.byMethod[m]; }).map(function (m) { return m + ' ' + inr(sm.byMethod[m]); }).join(' · ') + (sm.bought ? '<br>+ ' + inr(sm.bought) + ' for guest purchases' : '') + '</small></div>' +
-      '<div class="kpi cash"><span>Still due</span><b>' + inr(sm.outstanding) + '</b><small>from guests in house</small></div></div>' +
+      '<div class="kpi cash"><span>Still due</span><b>' + inr(sm.outstanding) + '</b><small>from guests in house</small></div></div>' + cashStrip() +
       '<div class="dash"><div class="dcol">' + arrivals + leavingP + stayingP + '</div><div class="dcol">' + apprP + pendingP + buyP + recentP + '</div></div>' +
       '<p class="small">Every entry is saved in the Google Sheet with the name of the person who made it.</p>';
     $('#rf', v).onclick = function () { refresh(this); };
@@ -4535,7 +4615,7 @@
   var CL = { rows: null, who: '', more: true, people: [] };
   var CL_ACT = { deskCheckIn: 'Check-in', deskCheckOut: 'Check-out', deskUpdateStay: 'Edit stay', deskCharge: 'Item added', deskEditCharge: 'Item changed', deskPay: 'Payment', deskRefund: 'Refund', deskVoidPayment: 'Payment cancelled',
     deskPayAmount: 'Payment amount changed', deskBookingSave: 'Booking', deskBookingConfirm: 'Booking confirmed', deskBookingCancel: 'Booking cancelled', deskBookingCloseEdit: 'Cancellation changed', deskBookingReopen: 'Cancellation reversed', deskBookingUpdate: 'Booking changed', deskRoomStatus: 'Room status', deskServiceDone: 'Housekeeping',
-    deskStock: 'Stock', deskExpenseSave: 'Expense', deskCommissionSave: 'Commission', deskIdSave: 'ID copy', deskItemSave: 'Item / price', deskItemBack: 'Item brought back', deskStaffSave: 'Team', deskApprove: 'Approval', deskKit: 'Free kit', deskBillEdit: 'Bill edited',
+    deskStock: 'Stock', deskExpenseSave: 'Expense', deskCommissionSave: 'Commission', deskCashMove: 'Cash moved', deskCashCount: 'Cash counted', deskCashRemove: 'Cash entry removed', deskIdSave: 'ID copy', deskItemSave: 'Item / price', deskItemBack: 'Item brought back', deskStaffSave: 'Team', deskApprove: 'Approval', deskKit: 'Free kit', deskBillEdit: 'Bill edited',
     deskOwnBillSave: 'Own bill', timer: 'Automatic (timer)', 'whatsapp-webhook': 'WhatsApp bot', join: 'Member joined (website)', book: 'Booking (website)' };
   function clAct(a) { return CL_ACT[a] || String(a || '').replace(/^desk/, '').replace(/([a-z])([A-Z])/g, '$1 $2') || 'Change'; }
   function clVal(v) { if (v && typeof v === 'object') return v.$d ? String(v.$d).slice(0, 16).replace('T', ' ') : JSON.stringify(v).slice(0, 60); v = String(v == null ? '' : v); return v.length > 60 ? v.slice(0, 60) + '…' : v; }
@@ -4602,6 +4682,7 @@
       ['Cancelled by mistake, or for another reason', 'Open the cancelled booking. “Change the cancellation”: guest cancelled, guest did not come, or we cancelled; the date and the reason. “Reverse the cancellation”: the booking is open again with its advance and rooms. The invoice and the WhatsApp message always follow the latest version.'],
       ['WhatsApp next to the staff app', 'On a computer: Open WhatsApp in the left menu. The first time, follow the steps to connect our number (scan the code with the main guest house phone). After that it stays connected, and every message you tap in this app opens in that window. On a phone: More → WhatsApp → Open WhatsApp.'],
       ['WhatsApp', 'WhatsApp → lists: New enquiry, Advance paid (check the screenshot, then Confirm booking), Checked in, Member. Reply from the app inside 24 hours of the guest\'s last message.'],
+      ['Cash: Reception and Office', 'More → Cash shows how much is in Reception and how much in the Office. Cash from guests goes into Reception by itself. When it goes to the office, a manager taps “Collect cash for the office” and chooses the manager who gives it; reception staff cannot give or collect it. For every cash expense choose Reception cash or Office cash.'],
       ['Expenses & commission', 'More → Expenses (with bill photo) and Commission (drivers / brokers with phone number).'],
       ['Needs approval', 'Changing a rate, refunds and payment corrections go to the manager / owner: write the reason and wait for "Approved".']]],
     ['Owner', [
@@ -4763,9 +4844,9 @@
   }
   /* ---------- More (phones) ---------- */
   function viewMore(v) {
-    var list = [['whatsapp', 'WhatsApp', 'Guest chats: new enquiries, advance paid, checked in, members'], ['regs', 'Registration cards', 'Guest registration forms filled on the website'], ['photos', 'Photos of GH', 'Room and guest house photos to share on WhatsApp'], ['housekeeping', 'Housekeeping', 'Daily free water and room service checklist'], ['idcopy', 'ID copies', 'Guest ID / passport copies for each room, print on A4'], ['expenses', 'Expenses', 'Electricity, supplies, cleaning… with bill photos'], ['commission', 'Commission', 'Drivers and brokers paid, with phone numbers'], ['bills', 'Bills', 'GST invoices: view, print, WhatsApp, email'], ['approvals', approver() ? 'Approvals' : 'My requests', approver() ? 'Money changes from reception' : 'Refunds and corrections you asked for'], ['add', 'Add item', 'Water, dental kit, mattress, late checkout'],
+    var list = [['whatsapp', 'WhatsApp', 'Guest chats: new enquiries, advance paid, checked in, members'], ['regs', 'Registration cards', 'Guest registration forms filled on the website'], ['photos', 'Photos of GH', 'Room and guest house photos to share on WhatsApp'], ['housekeeping', 'Housekeeping', 'Daily free water and room service checklist'], ['idcopy', 'ID copies', 'Guest ID / passport copies for each room, print on A4'], ['cash', 'Cash', 'Cash in Reception and in the Office, who collected it'], ['expenses', 'Expenses', 'Electricity, supplies, cleaning… with bill photos'], ['commission', 'Commission', 'Drivers and brokers paid, with phone numbers'], ['bills', 'Bills', 'GST invoices: view, print, WhatsApp, email'], ['approvals', approver() ? 'Approvals' : 'My requests', approver() ? 'Money changes from reception' : 'Refunds and corrections you asked for'], ['add', 'Add item', 'Water, dental kit, mattress, late checkout'],
       ['stock', 'Stock', 'What is in storage and what to buy'], ['laundry', 'Laundry', 'Bedding and towels: lists to the laundry, returns, linen count and the laundry bill']].concat(owner() ? [['reports', 'Sales', 'Monthly and yearly sales (owner only)'], ['attendance', 'Attendance', 'Staff entry and exit on the guest house Wi-Fi (owner only)'], ['employees', 'Employees', 'Profiles, documents, bank details and ID cards (owner only)'], ['changelog', 'Change log', 'Who changed what, with before and after (owner only)'], ['settings', 'Settings', 'Team, PINs, prices, policy']] : []).concat([['help', 'Help', 'How to use the app: a short guide for your job']]);
-    list = list.filter(function (m) { return m[0] === 'help' || m[0] === 'settings' ? true : m[0] === 'approvals' ? can('approve') || can('money') : (S.me.perm ? can(m[0]) : true); });
+    list = list.filter(function (m) { return m[0] === 'help' || m[0] === 'settings' ? true : m[0] === 'approvals' ? can('approve') || can('money') : m[0] === 'cash' ? can('money') : (S.me.perm ? can(m[0]) : true); });
     v.innerHTML = '<div><p class="kicker">' + esc(S.me.name) + ' · ' + esc(S.me.role) + '</p><h1>More</h1></div><div class="menu">' + list.map(function (m) {
       return '<button type="button" class="menu-item" data-go="' + m[0] + '">' + ICON[m[0]] + '<span><b>' + m[1] + '</b><small>' + m[2] + '</small></span>' + badge(m[0]) + '<i aria-hidden="true">›</i></button>';
     }).join('') + '</div><div data-install></div>' + (can('admin') ? '<a class="btn btn-line" href="/admin/" target="_blank" rel="noopener">Website admin: visitors and members</a>' : '') + '<button class="btn btn-quiet" type="button" id="lo">Log out</button><p class="small" style="text-align:center">App version 79</p>';

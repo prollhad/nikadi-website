@@ -1072,3 +1072,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 /* the next guest: name on its own lines, the guest count always readable */
 .tile[data-flip].k-arr .g{display:block;-webkit-line-clamp:none}.tile[data-flip].k-arr .g small{white-space:normal}
 @media (prefers-reduced-motion:reduce){.tile.turn{animation:none}.flip-b i{transition:none}}
+.kpis.two-k{grid-template-columns:repeat(2,minmax(0,1fr))}.two-k .kpi>button{justify-self:start;margin-top:6px}
+.cashrow{display:flex;align-items:center;gap:14px;width:100%;margin-top:12px;padding:14px 16px;border:1px solid var(--line-soft);border-radius:var(--r);background:var(--panel);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.cashrow span{flex:1;min-width:0;display:grid;gap:2px}.cashrow small{color:var(--muted);font-size:.78rem}.cashrow b{font-family:var(--num);font-weight:500;font-size:1.25rem;color:var(--gold-hi)}.cashrow i{color:var(--muted);font-style:normal}
+.c-plus{color:var(--green)}.c-minus{color:var(--red)}
