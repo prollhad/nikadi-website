@@ -1061,3 +1061,4 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .gst-in{text-transform:uppercase;letter-spacing:.06em}.gst-in::placeholder{text-transform:none;letter-spacing:0}
 .gst-info{border-left:2px solid var(--line);padding:6px 0 6px 12px;margin:-4px 0 12px}.gst-info.ok{border-color:#7cc792;color:#a9e2b8}.gst-info.warn{border-color:#e0a24a;color:#f0c88a}.gst-info.wait{border-color:var(--gold)}
 .billx>.field{margin-bottom:14px}
+#mat{display:grid;gap:16px}#mat:empty{display:none}#m-pick{margin-top:8px}

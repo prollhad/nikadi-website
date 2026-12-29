@@ -139,7 +139,7 @@ var DESK_SCHEMA = {
     ['created', 'Created', 't'], ['createdBy', 'Created by'], ['confirmedBy', 'Confirmed by'], ['confirmedAt', 'Confirmed at', 't'],
     ['closedBy', 'Closed by'], ['closedAt', 'Closed at', 't'], ['closeNote', 'Cancellation / closing note'], ['advanceSet', 'Advance agreed (₹, blank = 50%)', 'n'], ['comp', 'Free stay (whose guest)'], ['compRef', 'Free stay reference'], ['waOk', 'WhatsApp messages OK (guest agreed)'], ['rateNote', 'Rate note'], ['billSolo', 'Separate bill for this room'], ['closeKind', 'Why it was closed'], ['closeWhy', 'Closing reason'], ['closeEdited', 'Closing last changed', 't'], ['closeLog', 'Cancellation history'], ['payRef', 'Payment reported by the guest: reference', 's'], ['payAmt', 'Payment reported (₹)', 'n'], ['payHow', 'Payment reported: method'], ['payAt', 'Payment reported at', 't'], ['payFull', 'Guest chose to pay in full'], ['cancelAsk', 'Guest asked to cancel at', 't'], ['cancelWhy', 'Guest cancel reason'], ['discKind', 'Discount type'], ['discVal', 'Discount value', 'n'], ['discount', 'Discount (₹)', 'n'], ['merged', 'Same booking as (old numbers)'], ['notSame', 'Checked: not the same as']] },
   charges: { sheet: 'Room charges', cols: [['id', 'ID'], ['at', 'Date', 't'], ['stay', 'Stay ID'], ['room', 'Room', 'n'], ['item', 'Item'], ['qty', 'Qty', 'n'],
-    ['price', 'Unit price (₹)', 'n'], ['total', 'Total (₹)', 'n'], ['free', 'Free'], ['note', 'Note'], ['by', 'Added by'], ['removed', 'Removed'], ['from', 'Bedding taken from (clean store / reuse)'], ['net', 'Before GST (₹)', 'n'], ['gst', 'GST %', 'n']] },
+    ['price', 'Unit price (₹)', 'n'], ['total', 'Total (₹)', 'n'], ['free', 'Free'], ['note', 'Note'], ['by', 'Added by'], ['removed', 'Removed'], ['from', 'Bedding taken from (clean store / reuse)'], ['net', 'Before GST (₹)', 'n'], ['gst', 'GST %', 'n'], ['mats', 'Mattresses', 's'], ['till', 'Till check-out'], ['off', 'Nights without it', 's']] },
   purchases: { sheet: 'Purchased for guests', lazy: true, cols: [['id', 'ID'], ['at', 'Date', 't'], ['stay', 'Stay ID'], ['room', 'Room', 'n'], ['guest', 'Guest'], ['what', 'What we bought'], ['amount', 'Shop price (₹, no GST)', 'n'],
     ['photo', 'Shop bill photo (file ID)', 's'], ['by', 'Added by'], ['method', 'Guest paid by'], ['ref', 'Reference no.', 's'], ['paidAt', 'Guest paid at', 't'], ['paidTo', 'Taken by'], ['removed', 'Removed'], ['day', 'Coupons for the day'], ['items', 'Coupons', 's'], ['given', 'Coupons given to the guest']] },
   payments: { sheet: 'Payments', cols: [['id', 'ID'], ['at', 'Date', 't'], ['stay', 'Stay ID'], ['room', 'Room', 'n'], ['amount', 'Amount (₹)', 'n'],
@@ -534,7 +534,25 @@ function deskCore(db, hooks) {
   /* ---- bills ---- */
   function chargesOf(sid) { return db.all('charges').filter(function (c) { return c.stay === sid && !c.removed; }); }
   function paymentsOf(sid) { return db.all('payments').filter(function (p) { return p.stay === sid && !p.voided; }); }
+  /* Extra mattress: charged per night (owner, 29 Dec 2026). qty = mattresses × nights, price = one mattress for one night.
+     mats = how many mattresses; till 'Yes' = kept till check-out: when the stay gets longer or shorter its nights follow (off = nights of the stay without it). */
+  var PER_NIGHT = 'Extra mattress';
+  function matNights(c) { return Number(c.mats) > 0 ? Math.round(Number(c.qty) / Number(c.mats)) : 0; }
+  function matIn(req, s) {
+    var m = Math.round(Number(req.qty)), n = Math.round(Number(req.nights)), max = Math.max(1, Number(s.nights) || 1);
+    if (!(m >= 1 && m <= 20)) fail('bad_qty');
+    if (!(n >= 1)) fail('bad_nights'); if (n > max) fail('mat_nights');
+    return { qty: m * n, mats: m, till: req.till ? 'Yes' : '', off: req.till ? max - n : '' };
+  }
+  function matFollow(s) {
+    chargesOf(s.id).forEach(function (c) {
+      if (c.till !== 'Yes' || !(Number(c.mats) > 0)) return;
+      var q = Number(c.mats) * Math.max(1, Number(s.nights || 1) - Number(c.off || 0));
+      if (q !== Number(c.qty)) db.set('charges', c, { qty: q, total: c.free === 'Yes' ? 0 : Number(c.price || 0) * q });
+    });
+  }
   function recompute(s) {
+    matFollow(s);
     var extras = chargesOf(s.id).reduce(function (a, c) { return a + (c.free === 'Yes' ? 0 : Number(c.total || 0)); }, 0);
     var paid = paymentsOf(s.id).reduce(function (a, p) { return a + Number(p.amount || 0); }, 0);
     var roomTotal = s.comp ? 0 : Number(s.nights || 0) * Number(s.rate || 0);
@@ -575,6 +593,7 @@ function deskCore(db, hooks) {
       leavesToday: s.status === 'In house' && s.checkout <= today(), inBy: s.inBy, inAt: s.inAt, outBy: s.outBy, outAt: s.outAt };
     v.charges = chargesOf(s.id).map(function (c) {
       var o = { id: c.id, at: c.at, item: c.item, qty: c.qty, free: c.free === 'Yes', note: c.note, by: c.by, auto: autoLate(c), deskEdit: deskEdit(c) };
+      if (Number(c.mats) > 0) { o.mats = Number(c.mats); o.nights = matNights(c); o.till = c.till === 'Yes'; o.off = Number(c.off || 0); }
       if (mgr) { o.price = c.price; o.total = c.total; }
       return o;
     }).reverse();
@@ -672,11 +691,12 @@ function deskCore(db, hooks) {
         items.push({ label: 'Laundry · code ' + String(c.note || '').split(':')[0], hsn: lm.hsn, gst: lg, unit: 'Job', qty: 1, rate: lr, net: Number(c.net), note: '₹' + Number(c.net).toLocaleString('en-IN') + ' + GST ' + lg + '%, see the laundry bill' });
         round = Math.round((round + Number(c.total) - lr) * 100) / 100; return;
       }
-      var k = c.item + '|' + c.price;
+      var k = c.item + '|' + c.price + (Number(c.mats) > 0 ? '|n' : '');
       if (c.item === DESK_FINE_ITEM) k += '|' + c.id; // every fine on its own line, with its reason
       if (!byKey[k]) { var m = itemMeta(c.item); byKey[k] = { label: m.label, hsn: m.hsn, gst: m.gst, unit: m.unit, qty: 0, rate: Number(c.price) }; items.push(byKey[k]);
         if (c.item === DESK_FINE_ITEM) { byKey[k].fine = true; byKey[k].note = DESK_FINE_TEXT + (c.note ? ': ' + c.note : ''); } }
       byKey[k].qty += Number(c.qty || 0);
+      if (Number(c.mats) > 0) { var bn = matNights(c); byKey[k].unit = 'Night' + (byKey[k].qty > 1 ? 's' : ''); byKey[k].note = (byKey[k].note ? byKey[k].note + ' + ' : '') + Number(c.mats) + (Number(c.mats) > 1 ? ' mattresses' : ' mattress') + ' × ' + bn + (bn > 1 ? ' nights' : ' night'); }
     });
     var payments = [], refunds = [];
     paymentsOf(s.id).forEach(function (p) {
@@ -1355,7 +1375,7 @@ function deskCore(db, hooks) {
       row('Nights', s.nights) + row('Rate per night', rupees(s.rate) + (s.rateNote ? ' · ' + s.rateNote : '')) + row('From booking', s.booking) + row('Bill no.', b ? b.no : '') +
       row('ID copies', ids.length ? idCount(ids) + (idCount(ids) === 1 ? ' ID' : ' IDs') + ' saved in this folder (' + ids.map(function (x) { return x.label; }).join(', ') + ')' : 'None saved') + row('Notes', s.notes) + '</table>' +
       '<h2>Items given</h2>' + (ch.length ? '<table class="l"><tr><th>When</th><th>Item</th><th>Qty</th><th>Amount</th><th>By</th></tr>' + ch.map(function (c) {
-        return '<tr><td>' + hx(tm(c.at)) + '</td><td>' + hx(c.item) + (c.free === 'Yes' ? ' (free' + (c.note ? ', ' + hx(c.note) : '') + ')' : '') + '</td><td>' + hx(c.qty) + '</td><td>' + (c.free === 'Yes' ? '₹0' : hx(rupees(c.total))) + '</td><td>' + hx(c.by) + '</td></tr>';
+        return '<tr><td>' + hx(tm(c.at)) + '</td><td>' + hx(c.item) + (c.free === 'Yes' ? ' (free' + (c.note ? ', ' + hx(c.note) : '') + ')' : '') + '</td><td>' + hx(Number(c.mats) > 0 ? c.mats + ' × ' + matNights(c) + (matNights(c) > 1 ? ' nights' : ' night') : c.qty) + '</td><td>' + (c.free === 'Yes' ? '₹0' : hx(rupees(c.total))) + '</td><td>' + hx(c.by) + '</td></tr>';
       }).join('') + '</table>' : '<p>None</p>') +
       '<h2>Payments</h2>' + (pays.length ? '<table class="l"><tr><th>When</th><th>Amount</th><th>Method</th><th>Ref. no.</th><th>Taken by</th></tr>' + pays.map(function (p) {
         return '<tr><td>' + hx(tm(p.at)) + '</td><td>' + (Number(p.amount) < 0 ? 'Refund ' + hx(rupees(-p.amount)) : hx(rupees(p.amount))) + '</td><td>' + hx(p.method) + (p.note ? ' · ' + hx(p.note) : '') + '</td><td>' + hx(p.ref) + '</td><td>' + hx(p.by) + '</td></tr>';
@@ -1754,6 +1774,7 @@ function deskCore(db, hooks) {
     var free = !!req.free || !!s.comp || (!Number(it.price) && !(open && Number(req.price) > 0)); // ₹0 things (toilet roll…) go on the room, never on the bill
     if (!sellable(it) && !free) fail('no_item'); // free-only items (morning kit…) can still be given free
     var qty = Math.round(Number(req.qty || 1)); if (!(qty >= 1 && qty <= 50)) fail('bad_qty');
+    var mat = it.item === PER_NIGHT && req.nights != null ? matIn(req, s) : null; if (mat) qty = mat.qty;
     var price = Number(it.price || 0), tot = null;
     if (open && req.price != null && req.price !== '') { price = money(req.price); if (isNaN(price)) fail('invalid_amount'); }
     if (mgr && req.total != null && req.total !== '' && !free) { // what the guest actually paid for all of them (e.g. ₹30 for 2 bottles)
@@ -1762,11 +1783,11 @@ function deskCore(db, hooks) {
     var note = text(req.note, 120);
     if (open && price !== Number(it.price) && !free && !(it.item === DESK_LATE_ITEM && /^(Till |After 12|Full day)/.test(note))) note = text((note ? note + ' · ' : '') + 'Price changed from ₹' + it.price, 160);
     var c = db.add('charges', { id: id('C'), at: stamp(), stay: s.id, room: r.room, item: it.item, qty: qty, price: free ? 0 : price,
-      total: free ? 0 : tot != null ? tot : price * qty, free: free ? 'Yes' : 'No', note: note, by: me.name, removed: '' });
+      total: free ? 0 : tot != null ? tot : price * qty, free: free ? 'Yes' : 'No', note: note, by: me.name, removed: '', mats: mat ? mat.mats : '', till: mat ? mat.till : '', off: mat ? mat.off : '' });
     moveStock(it, -qty, free ? 'Free to room' : (req.id ? 'Added to bill after check-out' : 'Charged to room'), r.room, me.name);
     recompute(s);
     afterChange(s, me, s.roomTotal);
-    return { stay: req.id ? stayView(s, me) : undefined, added: { item: it.item, qty: qty, room: r.room, free: free, total: mgr ? c.total : undefined }, stock: yes(it.track) ? it.stock : null };
+    return { stay: req.id ? stayView(s, me) : undefined, added: { item: it.item, qty: qty, mats: mat ? mat.mats : undefined, nights: mat ? mat.qty / mat.mats : undefined, room: r.room, free: free, total: mgr ? c.total : undefined }, stock: yes(it.track) ? it.stock : null };
   };
 
   api.editCharge = function (req) {
@@ -1783,7 +1804,7 @@ function deskCore(db, hooks) {
       if ((req.method === 'UPI' || req.method === 'Bank transfer') && !text(req.ref, 40)) fail('ref_required');
     }
     var g = deskEdit(c) && s.status === 'In house' && !(back > 0) ? null : gate(me, 'editCharge', req, 'Room ' + c.room + ' · ' + c.item + ' × ' + c.qty + ' (₹' + c.total + '): ' +
-      (req.remove ? 'remove from the bill' + (back > 0 ? ' and refund ₹' + back + ' by ' + req.method : '') : 'change to ' + req.qty + (req.free ? ' (free)' : req.total != null && req.total !== '' ? ' for ₹' + req.total + ' in total' : ' × ₹' + req.price)));
+      (req.remove ? 'remove from the bill' + (back > 0 ? ' and refund ₹' + back + ' by ' + req.method : '') : 'change to ' + req.qty + (req.nights != null ? ' for ' + req.nights + ' night' + (Number(req.nights) > 1 ? 's' : '') : '') + (req.free ? ' (free)' : req.total != null && req.total !== '' ? ' for ₹' + req.total + ' in total' : ' × ₹' + req.price)));
     if (g) return g;
     if (req.remove) {
       db.set('charges', c, { removed: 'Removed by ' + who(me, req) + ' ' + stamp() + (req.reason ? ' · ' + text(req.reason, 120) : '') });
@@ -1792,11 +1813,14 @@ function deskCore(db, hooks) {
       if (back > 0) db.add('payments', { id: id('P'), at: stamp(), stay: s.id, room: s.room, amount: -back, method: req.method, note: 'Refund: ' + c.item + ' removed' + (req.reason ? ' · ' + text(req.reason, 100) : ''),
         by: who(me, req), booking: s.booking || '', ref: text(req.ref, 40), voided: '' });
     } else {
-      var qty = Math.round(Number(req.qty)); if (!(qty >= 1 && qty <= 50)) fail('bad_qty');
+      var mat2 = c.item === PER_NIGHT && req.nights != null ? matIn(req, s) : null;
+      var qty = mat2 ? mat2.qty : Math.round(Number(req.qty)); if (!mat2 && !(qty >= 1 && qty <= 50) && qty !== Number(c.qty)) fail('bad_qty');
       var free = !!req.free, tot2 = null;
       var price = free ? 0 : money(req.price); if (isNaN(price)) fail('invalid_amount');
       if (!free && req.total != null && req.total !== '') { tot2 = money(req.total); if (isNaN(tot2)) fail('invalid_amount'); price = Math.round(tot2 / qty * 100) / 100; }
       if (it && qty !== Number(c.qty)) moveStock(it, Number(c.qty) - qty, 'Charge corrected', c.room, me.name);
+      if (mat2) db.set('charges', c, { mats: mat2.mats, till: mat2.till, off: mat2.off });
+      else if (Number(c.mats) > 0 && (qty !== Number(c.qty) || tot2 != null)) db.set('charges', c, { till: '', off: '', mats: qty % Number(c.mats) ? '' : c.mats }); // corrected by hand on the bill: it stays as written
       db.set('charges', c, { net: '', gst: '', qty: qty, price: price, total: free ? 0 : tot2 != null ? tot2 : price * qty, free: free ? 'Yes' : 'No',
         note: text((c.note ? c.note + ' · ' : '') + 'Edited by ' + who(me, req) + (req.reason ? ': ' + text(req.reason, 80) : ''), 200) });
     }
@@ -2034,7 +2058,7 @@ function deskCore(db, hooks) {
     db.all('rooms').forEach(function (r) {
       if (r.status !== 'Occupied' || !r.stay) return;
       var s = find('stays', 'id', r.stay); if (!s) return;
-      var charged = chargesOf(s.id).filter(function (c) { return c.note !== DESK_EXTRA_NOTE && /mattress/i.test(c.item); }).reduce(function (a, c) { return a + Number(c.qty || 0); }, 0);
+      var charged = chargesOf(s.id).filter(function (c) { return c.note !== DESK_EXTRA_NOTE && /mattress/i.test(c.item); }).reduce(function (a, c) { return a + Number(c.mats || c.qty || 0); }, 0);
       rooms.push({ room: r.room, guest: String(s.guest || '').split(/\s+/)[0], comp: !!s.comp, mattressCharged: charged,
         given: extrasOf(s.id).map(function (c) { var it = linenItem(c.item); return { id: c.id, item: c.item, qty: Number(c.qty), by: c.by, at: c.at, from: c.from || 'Clean store', wash: !it || it.wash !== 'No' }; }) });
     });

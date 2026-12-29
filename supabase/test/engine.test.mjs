@@ -1067,6 +1067,16 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
       ok(p.stay.balance === 0 && y3.balance === 0 && y3.paid === 3000 && p.shared.length === 2, 'one payment settles both rooms ' + JSON.stringify(p.shared));
       const q = await call('deskPay', { token: ow, id: x2.id, amount: 100, method: 'Cash' }); ok(q.stay.balance === -100 && !q.shared, 'nothing owed elsewhere: stays on this room');
       console.log('payment shared by room price: true'); } else console.log('payment shared: no rooms'); }
+  { // extra mattress per night: chosen nights, or till check-out and following the stay
+    const rm = (await call('deskState', { token: ow })).rooms.find(x => x.status === 'Ready' && !x.arriving);
+    if (!rm) console.log('mattress: no room'); else { const c = await call('deskCheckIn', { token: ow, room: rm.room, guest: 'Mat Guest', guests: 2, phone: '9800077555', waOk: true, checkin: td, checkout: D(3), rate: 1000 }); ok(c.ok, 'mat in ' + c.error); const id = c.stay.id, get = async () => (await call('deskStay', { token: ow, id })).stay;
+      const e0 = (await get()).extras, a = await call('deskCharge', { token: ow, room: rm.room, item: 'Extra mattress', price: 300, qty: 1, nights: 2 }); let s = await get(); ok(a.ok && s.extras - e0 === 600 && s.charges[0].mats === 1 && s.charges[0].nights === 2, 'mat 2 nights ' + a.error);
+      ok((await call('deskCharge', { token: ow, room: rm.room, item: 'Extra mattress', price: 300, qty: 1, nights: 9 })).error === 'mat_nights', 'too many nights');
+      await call('deskCharge', { token: ow, room: rm.room, item: 'Extra mattress', price: 500, qty: 2, nights: 3, till: true }); s = await get(); ok(s.extras - e0 === 600 + 3000, 'till ' + s.extras);
+      await call('deskUpdateStay', { token: ow, id, checkout: D(4) }); s = await get(); ok(s.extras - e0 === 600 + 4000 && s.balance === 4000 + 4600 + e0, 'follows extend ' + s.extras + ' ' + s.balance);
+      const ch = s.charges.find(x => x.price === 300), ed = await call('deskEditCharge', { token: ow, id: ch.id, qty: 1, nights: 1, price: 300 }); ok(ed.stay.extras - e0 === 300 + 4000, 'edit ' + ed.error);
+      const o = await call('deskCheckOut', { token: ow, id, nights: 2 }); ok(o.ok && o.stay.extras - e0 === 300 + 2000, 'follows check-out ' + (o.stay && o.stay.extras)); const its = (await call('deskBill', { token: ow, id })); const L = (its.bill || its).data.items.filter(x => /mattress/i.test(x.label)); console.log('mattress per night', JSON.stringify(L)); ok(L.length === 2 && L.some(x => x.qty === 4 && x.rate === 500 && /2 mattresses × 2 nights/.test(x.note)), 'bill lines'); }
+  }
   console.log('hold rooms, rooms left: true');
   }
   {

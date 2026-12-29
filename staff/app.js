@@ -45,7 +45,7 @@
     ref_required: 'Enter the UPI or bank transaction reference number.', booking_closed: 'This booking is already closed.', not_cancelled: 'This booking is not cancelled.', close_kind: 'Choose who cancelled.', close_date: 'The date cannot be in the future, or before the booking was made.', not_confirmed_ns: 'This booking was never confirmed, so it cannot be a no-show.', stay_over: 'The booked dates are over, so this booking cannot be opened again. Make a new booking instead.', no_booking: 'Booking not found.',
     not_arrival_day: 'A booking can be marked as no-show only on or after its check-in date.',
     reason_required: 'Please write the reason. The manager sees it.', refund_too_much: 'That is more than the guest has paid.',
-    nothing_chosen: 'Choose how many first.', list_empty: 'Keep at least one line in each list.', name_locked: 'The app uses this item by its name (free water, kits, late check-out…), so it cannot be renamed or removed. You can change its price and stock.', no_payment: 'This payment cannot be changed.', no_request: 'Request not found.', request_done: 'Someone already decided this request.',
+    nothing_chosen: 'Choose how many first.', mat_nights: 'That is more nights than the guest is staying. Extend the stay first.', list_empty: 'Keep at least one line in each list.', name_locked: 'The app uses this item by its name (free water, kits, late check-out…), so it cannot be renamed or removed. You can change its price and stock.', no_payment: 'This payment cannot be changed.', no_request: 'Request not found.', request_done: 'Someone already decided this request.',
     refund_from_room: 'The guest has checked in: refund from their room bill instead.',
     not_checked_in: 'This booking is not checked in.', undo_some_left: 'One of this booking\'s rooms has already checked out, so the check-in can no longer be reversed.',
     undo_has_money: 'Money has been taken in the room. Correct or refund that payment first, then reverse the check-in.', undo_has_items: 'Something is on the room\'s bill. Remove those items first, then reverse the check-in.',
@@ -1044,7 +1044,7 @@
     if (s.drive) h += '<a class="linkbtn" href="' + esc(s.drive) + '" target="_blank" rel="noopener">Open this stay in Google Drive (details, bill, IDs) →</a>';
     if (m && s.comp) {
       h += '<div class="bill"><h3>Items given (free stay)</h3>' + (s.charges.length ? s.charges.map(function (c) {
-        return '<div class="bl tap" data-charge="' + esc(c.id) + '"><span class="t">' + esc(c.qty + ' × ' + c.item) + freeTag(c.note && freeWhy(c.note)) + '</span><span class="d">' + esc(tShort(c.at)) + ' · ' + esc(c.by) + (c.note ? ' · ' + esc(c.note) : '') + '</span></div>';
+        return '<div class="bl tap" data-charge="' + esc(c.id) + '"><span class="t">' + esc(itemQty(c)) + freeTag(c.note && freeWhy(c.note)) + '</span><span class="d">' + esc(tShort(c.at)) + ' · ' + esc(c.by) + (c.note ? ' · ' + esc(c.note) : '') + '</span></div>';
       }).join('') : '<div class="bl"><span class="d">Nothing given yet</span></div>') + '</div>' +
         '<div class="btns">' + (inHouse ? '<button class="btn btn-gold" id="b-add" type="button">Add item</button><button class="btn btn-quiet" id="b-edit" type="button">Edit / extend</button><button class="btn btn-quiet" id="b-out" type="button">Check out</button>' : '') + '</div>';
       if (inHouse && s.undoIn && mgr()) h += undoInBox(s.undoIn, s.undoInRooms, !!s.booking);
@@ -1053,7 +1053,7 @@
       h += '<div class="bill"><h3>Bill</h3>' +
         '<div class="bl sum"><span class="t">Room · ' + s.nights + (s.nights > 1 ? ' nights' : ' night') + ' × ' + inr(s.rate) + '</span><span class="d">' + esc(s.rateNote || 'Agreed rate per night') + '</span><span class="a">' + inr(s.roomTotal + (s.discount || 0)) + '</span></div>' + (s.discount ? '<div class="bl paid"><span class="t">' + esc(s.discText) + '</span><span class="a">− ' + inr(s.discount) + '</span></div>' : '') +
         s.charges.map(function (c) {
-          return '<div class="bl tap' + (S.st.fine && c.item === S.st.fine.item ? ' fine' : '') + '" data-charge="' + esc(c.id) + '"><span class="t">' + esc(c.item) + ' × ' + c.qty + (isFree(c) ? freeTag(c.note && freeWhy(c.note)) : '') + '</span>' +
+          return '<div class="bl tap' + (S.st.fine && c.item === S.st.fine.item ? ' fine' : '') + '" data-charge="' + esc(c.id) + '"><span class="t">' + (c.mats ? esc(itemQty(c)) : esc(c.item) + ' × ' + c.qty) + (isFree(c) ? freeTag(c.note && freeWhy(c.note)) : '') + '</span>' +
             '<span class="d">' + esc(tShort(c.at)) + ' · ' + esc(c.by) + (c.note ? ' · ' + esc(c.note) : '') + '</span><span class="a">' + (isFree(c) ? '₹0' : inr(c.total)) + '</span></div>';
         }).join('') +
         '<div class="bl sum"><span class="t">Total</span><span class="d">Room ' + inr(s.roomTotal) + ' + extras ' + inr(s.extras) + '</span><span class="a">' + inr(s.roomTotal + s.extras) + '</span></div>' +
@@ -1074,7 +1074,7 @@
         : '<p class="small">Check-out can\'t be reversed now: ' + esc(errText(s.undo)) + '</p>';
     } else {
       h += '<div class="bill"><h3>Items given</h3>' + (s.charges.length ? s.charges.map(function (c) {
-        return '<div class="bl"><span class="t">' + esc(c.qty + ' × ' + c.item) + (isFree(c) ? freeTag(c.note && freeWhy(c.note)) : '') + '</span><span class="d">' + esc(tShort(c.at)) + ' · ' + esc(c.by) + '</span></div>';
+        return '<div class="bl"><span class="t">' + esc(itemQty(c)) + (isFree(c) ? freeTag(c.note && freeWhy(c.note)) : '') + '</span><span class="d">' + esc(tShort(c.at)) + ' · ' + esc(c.by) + '</span></div>';
       }).join('') : '<div class="bl"><span class="d">Nothing added yet</span></div>') + '</div>' +
         (inHouse ? '<button class="btn btn-gold big-cta" id="b-add" type="button">Add item to this room</button>' : '');
     }
@@ -1187,6 +1187,33 @@
     }, function () { busy(b, false); toast('Could not load the QR picture. Check the internet and try again.'); });
   });
   /* anything given at no charge wears the green FREE tag */
+  /* an item and how many: a mattress says how many and for how many nights */
+  function nn(n) { return n + (n > 1 ? ' nights' : ' night'); }
+  function itemQty(c) { return c.mats ? c.mats + ' × ' + c.item + ' · ' + nn(c.nights) : c.qty + ' × ' + c.item; }
+  /* Extra mattress: how many, and for how many nights. st = the stay, cur = what is saved now (when changing) */
+  function matBox(st, cur) {
+    var all = Math.max(1, nights(st.checkin, st.checkout)), left = Math.min(all, Math.max(1, nights(S.st.today, st.checkout)));
+    var n = cur ? cur.nights : left, till = cur ? cur.till : true, full = cur && cur.till ? cur.nights : left;
+    return '<div class="field"><span class="label">How many mattresses</span>' + stepper('m-q', cur ? cur.mats : 1, 1, 20) + '</div>' +
+      '<div class="field" data-all="' + all + '" data-left="' + full + '" id="m-n-w"><span class="label">For how many nights</span><div class="seg" id="m-how"><button type="button" data-t="1" aria-pressed="' + till + '">Till check-out<br><small>' + nn(full) + ', till ' + esc(dShort(st.checkout)) + '</small></button><button type="button" data-t="" aria-pressed="' + !till + '">Choose nights<br><small>1 to ' + all + '</small></button></div>' +
+      '<div id="m-pick"' + (till ? ' hidden' : '') + '>' + stepper('m-n', n, 1, all) + '</div><small class="small" id="m-tip"></small></div><div class="calc" id="m-sum"></div>';
+  }
+  function matVals(root) {
+    var till = !!$('#m-how [data-t="1"][aria-pressed="true"]', root);
+    return { qty: Number($('#m-q', root).textContent), nights: till ? Number($('#m-n-w', root).dataset.left) : Number($('#m-n', root).textContent), till: till };
+  }
+  function wireMat(root, priceEl, freeEl) {
+    function sum() {
+      var m = matVals(root), p = Number(priceEl.value.replace(/\D/g, '')) || 0;
+      $('#m-pick', root).hidden = m.till; $('#m-tip', root).textContent = m.till ? 'If the stay is extended or shortened, these nights change by themselves.' : 'Stays at ' + nn(m.nights) + ', even if the stay changes.';
+      $('#m-sum', root).innerHTML = freeEl && freeEl.checked ? 'Free' : m.qty + (m.qty > 1 ? ' mattresses' : ' mattress') + ' × ' + nn(m.nights) + ' × ' + inr(p) + ' = <b>' + inr(m.qty * m.nights * p) + '</b>';
+    }
+    wireSteppers(root, sum);
+    $('#m-how', root).onclick = function (e) { var b = e.target.closest('button'); if (!b) return; $$('#m-how button', root).forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); sum(); };
+    priceEl.addEventListener('input', sum); if (freeEl) freeEl.addEventListener('change', sum); sum();
+  }
+  /* extras when the stay is n nights: a mattress kept till check-out follows the nights */
+  function extrasFor(st, n) { return st.extras + (st.charges || []).reduce(function (a, c) { return a + (c.till && !c.free ? c.price * c.mats * Math.max(1, n - c.off) - c.total : 0); }, 0); }
   function isFree(c) { return !!c.free || !(Number(c.total) > 0); }
   function freeTag(why) { return '<span class="free">Free' + (why ? ' (' + esc(why) + ')' : '') + '</span>'; }
   function freeWhy(note) { note = String(note || ''); return /^Check-in/.test(note) ? 'check-in' : note === 'Welcome kit' ? 'welcome kit' : /^Daily housekeeping/.test(note) ? note.replace(/^Daily housekeeping \(day (\d+)\).*/, 'daily · day $1') : note; }
@@ -1209,7 +1236,7 @@
     var l = s.charges.filter(function (c) { return !onBill(c); });
     if (!l.length) return '';
     return '<div class="bill"><h3>Given to the room · not on the bill</h3>' + l.map(function (c) {
-      return '<div class="bl tap" data-charge="' + esc(c.id) + '"><span class="t">' + esc(c.qty + ' × ' + c.item) + freeTag() + '</span><span class="d">' + esc(tShort(c.at)) + ' · ' + esc(c.by) + (c.note ? ' · ' + esc(freeWhy(c.note) || c.note) : '') + '</span></div>';
+      return '<div class="bl tap" data-charge="' + esc(c.id) + '"><span class="t">' + esc(itemQty(c)) + freeTag() + '</span><span class="d">' + esc(tShort(c.at)) + ' · ' + esc(c.by) + (c.note ? ' · ' + esc(freeWhy(c.note) || c.note) : '') + '</span></div>';
     }).join('') + '</div>';
   }
 
@@ -2057,11 +2084,11 @@
       '<p class="err" id="err" role="alert"></p><div id="conf"></div>' +
       '<button class="btn btn-gold big-cta" id="go" type="button">Check out and make bill</button>' +
       '<p class="small">After check-out the room turns red until someone marks it as cleaned.</p>';
-    function bal() { var nn = Number($('#f-n', body).textContent); return nn * s.rate - discCut(s, nn * s.rate) + s.extras - s.paid; }
+    function bal() { var nn = Number($('#f-n', body).textContent); return nn * s.rate - discCut(s, nn * s.rate) + extrasFor(s, nn) - s.paid; }
     function sum() {
       var nn = Number($('#f-n', body).textContent), b = bal();
       $('#sum', body).innerHTML = '<div class="bl"><span class="t">Room · ' + nn + ' × ' + inr(s.rate) + '</span><span class="a">' + inr(nn * s.rate) + '</span></div>' + (discCut(s, nn * s.rate) ? '<div class="bl paid"><span class="t">' + esc(s.discText) + '</span><span class="a">− ' + inr(discCut(s, nn * s.rate)) + '</span></div>' : '') +
-        '<div class="bl"><span class="t">Extras</span><span class="a">' + inr(s.extras) + '</span></div><div class="bl paid"><span class="t">Paid</span><span class="a">− ' + inr(s.paid) + '</span></div>' +
+        '<div class="bl"><span class="t">Extras</span><span class="a">' + inr(extrasFor(s, nn)) + '</span></div><div class="bl paid"><span class="t">Paid</span><span class="a">− ' + inr(s.paid) + '</span></div>' +
         '<div class="bl due"><span class="t">' + (b > 0 ? 'Collect now' : b < 0 ? 'Refund to guest' : 'Fully paid') + '</span><span class="a">' + inr(Math.abs(b)) + '</span></div>';
       $('#conf', body).innerHTML = ''; var g = $('#go', body); if (g) g.hidden = false;
     }
@@ -2119,14 +2146,15 @@
   function lateTiers(rate) { return (S.st.lateOut || []).map(function (x) { return { label: 'Till ' + x.label, note: 'Till ' + x.label, price: x.price }; }).concat(Number(rate) > 0 ? [{ label: 'Full day', note: 'Full day · till 9 AM next day · full room price', price: Number(rate), full: true }] : []); }
   function openEditCharge(c, s, parentBody) {
     var body = openSheet(c.item + ' · Room ' + s.room);
+    var mat = c.item === 'Extra mattress' && (c.mats || s.status === 'In house');
     var tiers = c.item === 'Late checkout' && S.st.lateOut ? lateTiers(s.rate) : null;
     var ask = rcp() && !(c.deskEdit && s.status === 'In house'); // late check-out and fines: reception sets what was actually paid // the automatic late check-out line can be changed without approval
     body.innerHTML = '<p class="small">Added ' + esc(tShort(c.at)) + ' by ' + esc(c.by) + (c.note ? ' · ' + esc(c.note) : '') + '</p>' +
       (tiers ? '<div class="field"><span>Late check-out till</span><div class="seg" id="f-tier">' + tiers.map(function (x) {
         return '<button type="button" data-p="' + x.price + '" data-n="' + esc(x.note) + '" aria-pressed="' + (!c.free && Number(c.price) === x.price) + '">' + esc(x.label) + '<br>' + inr(x.price) + (x.full ? '<br><small>till 9 AM next day</small>' : '') + '</button>';
       }).join('') + '</div><span class="small">Or type any amount below. Use “Remove from bill” if the guest left on time.</span></div>' : '') +
-      '<div class="field"><span>Quantity</span>' + stepper('f-q', c.qty, 1, 50) + '</div>' +
-      field('Price each (₹)', '<input class="input" id="f-p" inputmode="numeric" value="' + (c.free ? 0 : c.price) + '">') +
+      (mat ? '<div id="mat">' + matBox(s, c.mats ? c : { mats: c.qty, nights: 1, till: false }) + '</div>' : '<div class="field"><span>Quantity</span>' + stepper('f-q', c.qty, 1, 50) + '</div>') +
+      field(mat ? 'Price for one mattress, one night (₹)' : 'Price each (₹)', '<input class="input" id="f-p" inputmode="numeric" value="' + (c.free ? 0 : c.price) + '">') +
       '<label class="toggle"><span>Free (no charge)</span><input type="checkbox" id="f-free"' + (c.free ? ' checked' : '') + '></label>' +
       (!c.free && s.paid > 0 ? '<div class="refund-box"><label class="toggle"><span>When removing, also give the guest money back</span><input type="checkbox" id="f-back"></label>' +
         '<div id="f-backf" hidden>' + field('Amount to give back (₹)', '<input class="input" id="f-bamt" inputmode="numeric" value="' + Math.min(c.total, s.paid) + '">') +
@@ -2134,12 +2162,12 @@
       (ask ? approvalNote() + reasonField('f-why', 'e.g. Guest returned the mattress') : field('Reason (optional)', '<input class="input" id="f-why" maxlength="200">')) +
       '<p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" id="go" type="button">' + (ask ? goLabel('Save') : 'Save') + '</button><button class="btn btn-danger" id="rm" type="button">' + (ask ? 'Request removal' : 'Remove from bill') + '</button>' +
       '';
-    wireSteppers(body); wireSegs(body);
+    wireSteppers(body); wireSegs(body); if (mat) wireMat($('#mat', body), $('#f-p', body), $('#f-free', body));
     var tg = $('#f-tier', body);
     if (tg) tg.onclick = function (e) { var b = e.target.closest('button'); if (!b) return; $$('button', tg).forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); $('#f-p', body).value = b.dataset.p; $('#f-free', body).checked = false; $('#f-q', body).textContent = '1'; };
     var bk = $('#f-back', body); if (bk) bk.onchange = function () { $('#f-backf', body).hidden = !bk.checked; $('#rm', body).textContent = rcp() && (ask || bk.checked) ? 'Request removal' + (bk.checked ? ' + refund' : '') : 'Remove' + (bk.checked ? ' and refund' : ' from bill'); };
     $('#go', body).onclick = function () {
-      submit(this, $('#err', body), 'deskEditCharge', { id: c.id, qty: Number($('#f-q', body).textContent), price: $('#f-p', body).value.replace(/\D/g, '') || '0', free: $('#f-free', body).checked, reason: $('#f-why', body).value },
+      submit(this, $('#err', body), 'deskEditCharge', Object.assign({ id: c.id, price: $('#f-p', body).value.replace(/\D/g, '') || '0', free: $('#f-free', body).checked, reason: $('#f-why', body).value }, mat ? matVals($('#mat', body)) : { qty: Number($('#f-q', body).textContent) }),
         function (r) { toast('Saved'); closeSheet(); drawStay(parentBody, r.stay); });
     };
     $('#rm', body).onclick = function () {
@@ -2175,7 +2203,7 @@
       '<div class="field" id="many" hidden><span class="label">3 · How many of each</span><div class="oth-pick">' + oth.map(function (i, k) {
         return '<div><span><b>' + esc(i.item) + '</b><small class="small">' + i.stock + ' left</small></span>' + stepper('oq' + k, 0, 0, 50) + '</div>'; }).join('') + '</div></div>' +
       '<div class="field" id="one"><span class="label">3 · How many</span>' + stepper('q', 1, 1, 50) + '</div>' +
-      '<div id="late"></div>' +
+      '<div id="late"></div><div id="mat"></div>' +
       field('Price each (₹)', '<input class="input" id="price" inputmode="numeric">') +
       '<label class="toggle"><span>Free (no charge to guest)</span><input type="checkbox" id="free"></label>' +
       field('Note (optional)', '<input class="input" id="note" maxlength="120">') +
@@ -2187,6 +2215,9 @@
       var isO = S.addItem === OTH; $('#many', v).hidden = !isO; $('#one', v).hidden = isO; $('#free', v).closest('.toggle').hidden = isO;
       p.closest('.field').hidden = isO || !canPrice(); p.value = it ? it.price : '';
       var rm = occ.filter(function (r) { return r.room === S.addRoom; })[0], rate = rm && rm.stay ? rm.stay.rate : 0;
+      var isM = S.addItem === 'Extra mattress' && !!(rm && rm.stay), mb = $('#mat', v); mb.innerHTML = '';
+      p.closest('.field').firstElementChild.textContent = S.addItem === 'Extra mattress' ? 'Price for one mattress, one night (₹)' : 'Price each (₹)';
+      if (S.addItem === 'Extra mattress') { $('#one', v).hidden = true; mb.innerHTML = isM ? matBox(rm.stay) : '<p class="small">Choose the room to set the nights.</p>'; if (isM) wireMat(mb, p, $('#free', v)); }
       if (S.addItem !== 'Late checkout') { lb.innerHTML = ''; return; }
       var t = lateTiers(rate);
       lb.innerHTML = '<div class="field"><span class="label">Late check-out till</span><div class="seg" id="tier">' + t.map(function (x, i) {
@@ -2195,11 +2226,10 @@
       p.value = t[0].price;
       $('#tier', v).onclick = function (e) { var b = e.target.closest('button'); if (!b) return; $$('#tier button', v).forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); p.value = b.dataset.p; };
     }
-    setPrice();
+    wireSteppers(v); setPrice();
     var rr = $('#rooms', v);
-    if (rr) rr.onclick = function (e) { var b = e.target.closest('button'); if (!b) return; S.addRoom = Number(b.dataset.room); $$('button', rr).forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); if (S.addItem === 'Late checkout') setPrice(); };
+    if (rr) rr.onclick = function (e) { var b = e.target.closest('button'); if (!b) return; S.addRoom = Number(b.dataset.room); $$('button', rr).forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); if (S.addItem === 'Late checkout' || S.addItem === 'Extra mattress') setPrice(); };
     $('#items', v).onclick = function (e) { var b = e.target.closest('button'); if (!b) return; S.addItem = b.dataset.item; $$('#items button', v).forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); setPrice(); };
-    wireSteppers(v);
     if ($('#addNew', v)) { $('#addNew', v).onclick = function () { editItem(null, ''); }; $('#addEdit', v).onclick = openPrices; }
     $('#addLin', v).onclick = function () { openExtra(S.addRoom || 0, function () { refresh(); }); };
     $('#go', v).onclick = function () {
@@ -2218,9 +2248,10 @@
       var tb = $('#tier button[aria-pressed="true"]', v), nt = $('#note', v).value.trim();
       var d = { room: S.addRoom, item: S.addItem, qty: Number($('#q', v).textContent), free: $('#free', v).checked || !!(it0 && (it0.charged != null ? !it0.charged : !Number(it0.price))), note: tb ? tb.dataset.n + (nt ? ' · ' + nt : '') : nt };
       if (canPrice()) d.price = $('#price', v).value.replace(/\D/g, '');
+      if ($('#m-how', v)) Object.assign(d, matVals($('#mat', v)));
       submit(this, err, 'deskCharge', d, function (r) {
         vibrate();
-        toast(r.added.qty + ' × ' + r.added.item + ' → Room ' + r.added.room + (r.added.free ? ' (on the room, not on the bill)' : ''));
+        toast(itemQty(r.added) + ' → Room ' + r.added.room + (r.added.free ? ' (on the room, not on the bill)' : ''));
         $('#q', v).textContent = '1'; $('#free', v).checked = false; $('#note', v).value = '';
         refresh();
       });
@@ -3960,7 +3991,7 @@
         var all = S.st.items.filter(function (i) { return i.active !== false; });
         function money2(v) { return Math.round(Number(String(v).replace(/[^\d.]/g, '')) || 0); }
         ei.innerHTML = (st.charges.length ? '<div class="list">' + st.charges.map(function (ch, k) {
-            return '<div class="bl ed-row" data-c="' + k + '"><span class="t"><b>' + esc(ch.item) + '</b><small>' + esc(dShort(ch.at)) + (ch.free ? ' · free' : ' · ' + inr(ch.total)) + '</small></span>' +
+            return '<div class="bl ed-row" data-c="' + k + '"><span class="t"><b>' + esc(ch.item) + '</b><small>' + (ch.mats ? esc(ch.mats + ' × ' + nn(ch.nights)) + ' (Qty = nights) · ' : '') + esc(dShort(ch.at)) + (ch.free ? ' · free' : ' · ' + inr(ch.total)) + '</small></span>' +
               '<span class="ed-ctl"><label class="ed-n">Qty<input class="input sm" data-q inputmode="numeric" value="' + esc(ch.qty) + '"></label>' +
               '<label class="ed-free"><input type="checkbox" data-f' + (ch.free ? ' checked' : '') + '> Free</label>' +
               '<label class="ed-n">Total paid ₹<input class="input sm" data-t inputmode="numeric" value="' + esc(ch.free ? '' : ch.total) + '"' + (ch.free ? ' disabled' : '') + '></label>' +
