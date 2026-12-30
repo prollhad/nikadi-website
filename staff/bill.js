@@ -143,7 +143,7 @@
     var many = d.rooms && d.rooms.length > 1;
     var roomRow = function (x, gross) {
       return '<tr><td class="c">' + (++sl) + '</td><td class="mono">' + ROOM_HSN + '</td><td><b>Room accommodation' + (many ? ' · Room ' + esc(x.no) : '') + '</b><small>' + (many ? '' : 'Room ' + esc(x.no) + ' · ') + esc(x.type) +
-        ' · ' + day(x.checkin) + ' to ' + day(x.checkout) + ' · ' + x.guests + (x.guests > 1 ? ' guests' : ' guest') + '</small></td>' +
+        ' · ' + day(x.checkin) + ' to ' + day(x.checkout) + ' · ' + x.guests + (x.guests > 1 ? ' guests' : ' guest') + (x.shiftFrom ? '<br>Shifted from Room ' + esc(x.shiftFrom) + ' on ' + day(x.checkin) : '') + '</small></td>' +
         '<td class="c">' + x.nights + ' Night' + (x.nights > 1 ? 's' : '') + '</td><td class="r">' + num(x.tariff) + '</td><td class="c">' + ROOM_GST + '%</td><td class="r">' + num(gross) + '</td></tr>';
     };
     var rows = many ? d.rooms.map(function (x) { return roomRow(x, r2(x.tariff * x.nights)); }).join('')
@@ -180,7 +180,7 @@
         '<div class="brand"><img class="logo" src="' + esc(opt.logo || HOTEL.logo) + '" alt="' + HOTEL.name + '" width="150"></div>' +
         (qr ? '<div class="qr">' + qr + '<span>Scan to view this bill online</span></div>' : '<div></div>') +
         '<div class="doc"><h1>TAX INVOICE</h1><div class="orig">Original for Recipient</div><table class="kv">' +
-          kv('Invoice No.', '<b class="mono">' + esc(d.no) + '</b>') + kv('Invoice Date', day(d.date)) + kv(many ? 'Room Nos.' : 'Room No.', esc(d.room.no)) + (many ? kv('Rooms', d.rooms.length) : '') +
+          kv('Invoice No.', '<b class="mono">' + esc(d.no) + '</b>') + kv('Invoice Date', day(d.date)) + kv(many ? 'Room Nos.' : 'Room No.', esc(d.room.no)) + (many && !d.shift ? kv('Rooms', d.rooms.length) : '') +
           kv('Arrival', dayTime(d.inAt && String(d.inAt).slice(0, 10) === d.checkin ? d.inAt : d.checkin)) + kv('Departure', dayTime(d.outAt || d.checkout)) + kv('Guests (Pax)', d.guests) +
           kv('Booking Ref.', d.booking ? '<span class="mono">' + esc(d.booking) + '</span>' : '') +
         '</table></div>' +

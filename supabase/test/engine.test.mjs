@@ -1077,6 +1077,52 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
       const ch = s.charges.find(x => x.price === 300), ed = await call('deskEditCharge', { token: ow, id: ch.id, qty: 1, nights: 1, price: 300 }); ok(ed.stay.extras - e0 === 300 + 4000, 'edit ' + ed.error);
       const o = await call('deskCheckOut', { token: ow, id, nights: 2 }); ok(o.ok && o.stay.extras - e0 === 300 + 2000, 'follows check-out ' + (o.stay && o.stay.extras)); const its = (await call('deskBill', { token: ow, id })); const L = (its.bill || its).data.items.filter(x => /mattress/i.test(x.label)); console.log('mattress per night', JSON.stringify(L)); ok(L.length === 2 && L.some(x => x.qty === 4 && x.rate === 500 && /2 mattresses × 2 nights/.test(x.note)), 'bill lines'); }
   }
+  { // extend in the same / another room, shift rooms, one bill with each room's nights
+    const free = async () => (await call('deskState', { token: ow })).rooms.filter(x => x.status === 'Ready' && !x.arriving && !x.shiftIn).map(x => x.room), get = async id => (await call('deskStay', { token: ow, id })).stay;
+    const setDay = (id, o) => { const r = DB.records.find(x => x.tbl === 'stays' && x.data.id === id); Object.assign(r.data, o); DB.versions.stays++; };
+    const cin = async (room, nm, from, to, rate, ph) => { const c = await call('deskCheckIn', { token: ow, newOk: true, room, guest: nm, guests: 2, phone: ph, checkin: from, checkout: to, rate }); ok(c.ok && c.stay, 'in ' + JSON.stringify(c).slice(0, 200)); return c.stay.id; };
+    let ids = [], f = await free(), cand = []; for (const r of f) { const w = await call('deskCalendar', { token: ow, from: D(-2), days: 14 }); if (!w.bars.some(b => b.room === r && b.kind !== 'past' && b.to > td)) cand.push(r); }
+    console.log('shift: free rooms', cand); ok(cand.length >= 3, 'three rooms to test the shift');
+    const [A, B, C] = cand;
+    // stayed 2 nights in A, tonight (the last night) in B at another price
+    const id = await cin(A, 'Shift Guest', D(-2), D(1), 3000, '9811100011'); ok((await get(id)).roomTotal === 9000 && !(await get(id)).legs, 'normal stay as before');
+    const rm = await call('deskShiftRooms', { token: ow, id, mode: 'shift', from: td }); ok(rm.room === A && rm.rate === 3000 && rm.rooms.find(x => x.room === B).free && rm.rooms.find(x => x.room === B).usual > 0, 'room list');
+    let r = await call('deskShift', { token: ow, id, mode: 'shift', from: td, room: B, rate: 4000 }); ok(r.ok && !r.moved && r.stay.roomTotal === 10000 && r.stay.room === A && r.stay.shift.room === B && r.stay.shift.due, 'planned ' + JSON.stringify(r).slice(0, 300));
+    ok((await call('deskShift', { token: ow, id, mode: 'shift', from: td, room: A, same: true })).error === 'same_room', 'same room');
+    let stt = await call('deskState', { token: ow }); ok(stt.rooms.find(x => x.room === B).shiftIn.from === A && stt.rooms.find(x => x.room === A).stay.shift.room === B, 'home screen');
+    ok((await call('deskCheckIn', { token: ow, newOk: true, room: B, guest: 'Other', guests: 1, phone: '9811100012', checkin: td, checkout: D(1), rate: 3000 })).error === 'room_booked', 'B is kept');
+    let cal = (await call('deskCalendar', { token: ow, from: D(-3), days: 10 })).bars.filter(b => b.id === id); ok(cal.length === 2 && cal[0].room === A && cal[0].to === td && cal[1].room === B && cal[1].from === td && cal[1].planned, 'calendar ' + JSON.stringify(cal));
+    ok(!(await get(id)).service, 'no daily housekeeping on the shift day');
+    ok((await call('deskShiftCancel', { token: ow, id })).stay.roomTotal === 9000 && !(await get(id)).legs, 'cancelled');
+    await call('deskShift', { token: ow, id, mode: 'shift', from: td, room: B, rate: 4000 }); r = await call('deskShiftNow', { token: ow, id }); ok(r.ok && r.stay.room === B && r.stay.rate === 4000 && !r.stay.shift && r.stay.roomTotal === 10000, 'moved ' + r.error);
+    stt = await call('deskState', { token: ow }); ok(stt.rooms.find(x => x.room === A).status === 'Needs cleaning' && stt.rooms.find(x => x.room === B).status === 'Occupied', 'rooms swapped');
+    // extend: same room, then another room at the same price, then cancel
+    r = await call('deskShift', { token: ow, id, mode: 'extend', nights: 1 }); ok(r.stay.checkout === D(2) && r.stay.roomTotal === 14000 && r.stay.room === B, 'extend ' + r.error);
+    r = await call('deskShift', { token: ow, id, mode: 'extend', nights: 2, room: C, same: true }); ok(r.stay.checkout === D(4) && r.stay.roomTotal === 22000 && r.stay.shift.room === C && r.stay.shift.on === D(2) && !r.stay.shift.due, 'extend other room ' + r.error);
+    ok((await call('deskShiftNow', { token: ow, id })).error === 'shift_early', 'not before the day');
+    ok((await call('deskUpdateStay', { token: ow, id, legRates: [3000, 4500, 3800] })).stay.roomTotal === 6000 + 9000 + 7600, 'rate for each room');
+    ok((await call('deskUpdateStay', { token: ow, id, rate: 4000, legRates: undefined })).stay.roomTotal === 6000 + 8000 + 7600, 'plain rate = the room now');
+    r = await call('deskShiftCancel', { token: ow, id }); ok(r.stay.checkout === D(2) && r.stay.roomTotal === 14000, 'extra nights taken off');
+    // discount and bill
+    await call('deskDiscount', { token: ow, stay: id, discKind: 'pct', discVal: 10 });
+    ok((await get(id)).roomTotal === 12600, 'discount on all rooms ' + (await get(id)).roomTotal);
+    const o = await call('deskCheckOut', { token: ow, id, nights: 3 }); ok(o.ok && o.stay.roomTotal === 9000, 'out ' + o.error); const bd = o.bill.data, NB0 = (await import('module')).createRequire(import.meta.url)('../../staff/bill.js'), cm0 = NB0.compute(bd);
+    ok(bd.shift && bd.rooms.length === 2 && bd.rooms[0].no === A && bd.rooms[0].nights === 2 && bd.rooms[1].no === B && bd.rooms[1].nights === 1 && bd.guests === 2 && bd.nights === 3 && bd.room.no === A + ', ' + B, 'bill rooms ' + JSON.stringify(bd.rooms));
+    ok(Math.abs(cm0.total - o.stay.roomTotal - o.stay.extras) < 0.01, 'bill total ' + cm0.total + ' ' + o.stay.roomTotal + ' ' + o.stay.extras); const bh = NB0.billHTML(bd, {}); ok(bh.includes('Shifted from Room ' + A), 'bill says shifted'); if (process.env.SHOT) (await import('fs')).writeFileSync(process.env.SHOT, bh);
+    r = await call('deskUndoCheckout', { token: ow, id, reason: 'test' }); ok(r.ok && r.stay.room === B && r.stay.roomTotal === Math.round((6000 + 4000 * (r.stay.nights - 2)) * 0.9), 'reversed ' + r.error);
+    await call('deskCheckOut', { token: ow, id, nights: 3 });
+    // overdue plan blocks the check-out until the desk says what happened; leaving before a planned shift drops it
+    const id2 = await cin(C, 'Late Shift', D(-2), D(1), 3000, '9811100013'); setDay(id2, { legs: JSON.stringify([{ r: C, f: D(-2), p: 3000, d: 1 }, { r: B, f: D(-1), p: 5000 }]) });
+    ok((await call('deskCheckOut', { token: ow, id: id2, nights: 2 })).error === 'shift_pending', 'overdue shift'); await call('deskShiftCancel', { token: ow, id: id2 });
+    // reception: usual or same price needs no approval, another price does
+    await call('deskTeamSave', { token: ow, name: 'Shift Recep', role: 'Receptionist', pin: '836214', active: true, phone: '98001 23499' }); const rcT = (await call('deskLogin', { pin: '836214' })).token; ok(rcT, 'recep in');
+    const D0 = cand[3]; if (D0) { const q = await call('deskShift', { token: rcT, id: id2, mode: 'extend', nights: 1, room: D0, rate: 1234 }); ok(q.error === 'reason_required', 'reason ' + JSON.stringify(q).slice(0, 100)); const q2 = await call('deskShift', { token: rcT, id: id2, mode: 'extend', nights: 1, room: D0, rate: 1234, reason: 'old guest' }); console.log('reception role asks:', !!q2.requested);
+      if (q2.requested) { ok((await call('deskRequestDecide', { token: ow, id: q2.request.id, approve: true })).ok && (await get(id2)).shift.room === D0 && (await get(id2)).roomTotal === 9000 + 1234, 'approved'); await call('deskShiftCancel', { token: ow, id: id2 }); }
+      ok((await call('deskShift', { token: rcT, id: id2, mode: 'extend', nights: 1, room: D0, same: true })).ok, 'same price, no approval'); }
+    const z = await call('deskCheckOut', { token: ow, id: id2, nights: 2 }); ok(z.ok && z.stay.roomTotal === 6000 && !z.bill.data.shift, 'left before the shift ' + z.error);
+    for (const n of [A, B, C]) { const x = DB.records.find(y => y.tbl === 'rooms' && y.data.room === n); x.data.status = 'Ready'; } DB.versions.rooms++;
+    console.log('extend and shift rooms: true');
+  }
   console.log('hold rooms, rooms left: true');
   }
   {

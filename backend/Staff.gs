@@ -131,7 +131,7 @@ var DESK_SCHEMA = {
     ['checkin', 'Check-in date', 'd'], ['checkout', 'Check-out date', 'd'], ['nights', 'Nights', 'n'], ['rate', 'Agreed rate per night (₹)', 'n'],
     ['rateNote', 'Rate note'], ['status', 'Status'], ['roomTotal', 'Room total (₹)', 'n'], ['extras', 'Extras (₹)', 'n'], ['paid', 'Paid (₹)', 'n'],
     ['balance', 'Balance (₹)', 'n'], ['notes', 'Notes'], ['inBy', 'Checked in by'], ['inAt', 'Checked in at', 't'], ['outBy', 'Checked out by'], ['outAt', 'Checked out at', 't'],
-    ['booking', 'Booking ID'], ['email', 'Email'], ['gstin', 'Guest GSTIN', 's'], ['company', 'Company / billing name'], ['bill', 'Bill no.'], ['title', 'Title (Mr./Ms./Mrs./Dr.)'], ['address', 'Guest address'], ['companions', 'Other guests in the room'], ['comp', 'Free stay: guest of'], ['compRef', 'Free stay: reference'], ['waOk', 'WhatsApp messages OK (guest agreed)'], ['waOffers', 'WhatsApp offers OK (guest agreed)'], ['discKind', 'Discount type'], ['discVal', 'Discount value', 'n'], ['discount', 'Discount (₹)', 'n']] },
+    ['booking', 'Booking ID'], ['email', 'Email'], ['gstin', 'Guest GSTIN', 's'], ['company', 'Company / billing name'], ['bill', 'Bill no.'], ['title', 'Title (Mr./Ms./Mrs./Dr.)'], ['address', 'Guest address'], ['companions', 'Other guests in the room'], ['comp', 'Free stay: guest of'], ['compRef', 'Free stay: reference'], ['waOk', 'WhatsApp messages OK (guest agreed)'], ['waOffers', 'WhatsApp offers OK (guest agreed)'], ['discKind', 'Discount type'], ['discVal', 'Discount value', 'n'], ['discount', 'Discount (₹)', 'n'], ['legs', 'Rooms during the stay']] },
   bookings: { sheet: 'Bookings', cols: [['id', 'Booking ID'], ['status', 'Status'], ['source', 'Source'], ['guest', 'Guest name'], ['phone', 'Phone', 's'], ['email', 'Email'],
     ['guests', 'Guests', 'n'], ['roomsNeeded', 'Rooms needed', 'n'], ['roomType', 'Room preference'], ['rooms', 'Room numbers', 's'], ['checkin', 'Check-in date', 'd'],
     ['checkout', 'Check-out date', 'd'], ['nights', 'Nights', 'n'], ['rate', 'Rate per room per night (₹)', 'n'], ['rates', 'Rate by room type (₹)'], ['total', 'Total (₹)', 'n'],
@@ -304,11 +304,44 @@ function deskCore(db, hooks) {
   function sellable(it) { return it.sell !== 'No'; }
   function roomList(str) { return String(str || '').split(/[^\d]+/).filter(Boolean).map(Number); }
   function overlaps(a1, a2, b1, b2) { return dayNum(a1) < dayNum(b2) && dayNum(b1) < dayNum(a2); }
+  /* ---- Shifting rooms during a stay (owner, 30 Dec 2026) ----
+     stays.legs = [{r: room, f: from which night, p: rate per night, d: 1 = the guest is / was in it, x: 1 = nights added by an extension}], in order.
+     Empty for a normal stay (one room, one rate). The last leg with d is the room the guest is in now (stays.room, stays.rate);
+     a leg without d is a shift that is planned: its room is already kept for the guest on the calendar and the website. */
+  function legsRaw(s) {
+    var L = null; try { L = JSON.parse(s.legs || ''); } catch (e) { L = null; }
+    return Array.isArray(L) && L.length ? L : [{ r: Number(s.room), f: s.checkin, p: Number(s.rate) || 0, d: 1 }];
+  }
+  function legsOf(s) {
+    var L = legsRaw(s), left = Number(s.nights) || nightsBetween(s.checkin, s.checkout);
+    var clip = function (d) { return d < s.checkin ? s.checkin : d > s.checkout ? s.checkout : d; };
+    return L.map(function (g, i) {
+      var a = i ? clip(g.f) : s.checkin, b = i < L.length - 1 ? clip(L[i + 1].f) : s.checkout;
+      var n = i < L.length - 1 ? Math.max(0, Math.round(dayNum(b) - dayNum(a))) : Math.max(0, left); left -= n;
+      return { room: Number(g.r), from: a, to: b, rate: s.comp ? 0 : Number(g.p) || 0, done: !!g.d, ext: !!g.x, nights: n };
+    });
+  }
+  function legsPack(L) { return L.length > 1 ? JSON.stringify(L) : ''; }
+  function legNow(L) { var k = 0; L.forEach(function (g, i) { if (g.d) k = i; }); return k; }
+  function legNext(s) { var L = legsOf(s); for (var i = 0; i < L.length; i++) if (!L[i].done) return L[i]; return null; }
+  function legSum(s) { return legsOf(s).reduce(function (a, g) { return a + g.nights * g.rate; }, 0); }
+  function legSaved(s) { return legsOf(s).reduce(function (a, g) { var r = find('rooms', 'room', g.room); return a + (r && Number(r.rate) > g.rate ? (Number(r.rate) - g.rate) * g.nights : 0); }, 0); }
+  function legsClash(s, cin, cout, raw) { // every room of the stay must be free for its own nights
+    var t = { id: s.id, room: s.room, rate: s.rate, checkin: cin, checkout: cout, nights: nightsBetween(cin, cout), legs: legsPack(raw) };
+    if (raw.length === 1) { t.room = raw[0].r; }
+    legsOf(t).forEach(function (g) { if (!(g.nights > 0)) return; var c = roomClash(g.room, g.from, g.to, { stay: s.id, booking: s.booking }); if (c) clashFail(g.room, c); });
+  }
   /* What already holds this room between `from` and `to`? (in-house stays and confirmed bookings) */
   function roomClash(roomNo, from, to, skip) {
     skip = skip || {};
-    var st = db.all('stays').filter(function (x) { return x.status === 'In house' && Number(x.room) === Number(roomNo) && x.id !== skip.stay && overlaps(x.checkin, x.checkout, from, to); })[0];
-    if (st) return { kind: 'stay', guest: st.guest, from: st.checkin, to: st.checkout };
+    var hit = null;
+    db.all('stays').some(function (x) { // a guest who shifts rooms holds each room only for its own nights
+      if (x.status !== 'In house' || x.id === skip.stay) return false;
+      var l = legsOf(x).filter(function (g) { return Number(g.room) === Number(roomNo) && g.nights > 0 && overlaps(g.from, g.to, from, to); })[0];
+      if (l) hit = { kind: 'stay', guest: x.guest, from: l.from, to: l.to };
+      return !!l;
+    });
+    if (hit) return hit;
     var bk = db.all('bookings').filter(function (b) { return b.status === 'Confirmed' && b.id !== skip.booking && roomList(b.rooms).indexOf(Number(roomNo)) >= 0 && overlaps(b.checkin, b.checkout, from, to); })[0];
     if (bk) return { kind: 'booking', guest: bk.guest, from: bk.checkin, to: bk.checkout, id: bk.id };
     return null;
@@ -526,7 +559,8 @@ function deskCore(db, hooks) {
     });
     return out;
   }
-  function serviceDue(s) { return s && s.status === 'In house' && s.checkin < today() && s.checkout > today(); }
+  function serviceDue(s) { return s && s.status === 'In house' && s.checkin < today() && s.checkout > today() &&
+    !legsOf(s).some(function (g, i) { return i > 0 && g.from === today(); }); } // the day a guest shifts: the new room is fresh, the old one gets the check-out cleaning
   function serviceOf(sid, d) { return db.all('service').filter(function (x) { return x.stay === sid && x.date === (d || today()) && !x.undone; })[0] || null; }
   function serviceView(s) {
     if (!serviceDue(s)) return null;
@@ -558,7 +592,7 @@ function deskCore(db, hooks) {
     matFollow(s);
     var extras = chargesOf(s.id).reduce(function (a, c) { return a + (c.free === 'Yes' ? 0 : Number(c.total || 0)); }, 0);
     var paid = paymentsOf(s.id).reduce(function (a, p) { return a + Number(p.amount || 0); }, 0);
-    var roomTotal = s.comp ? 0 : Number(s.nights || 0) * Number(s.rate || 0);
+    var roomTotal = s.comp ? 0 : legSum(s);
     var disc = discOf(s, roomTotal); roomTotal -= disc;
     if (s.comp) extras = 0;
     db.set('stays', s, { discount: disc, roomTotal: roomTotal, extras: extras, paid: paid, balance: roomTotal + extras - paid });
@@ -578,7 +612,7 @@ function deskCore(db, hooks) {
     if (!row) return;
     var old = JSON.parse(row.data), mem = old.member;
     if (mem && delta && delta.points) { mem.earned = Number(mem.earned || 0) + delta.points; if (delta.balance != null) mem.balance = delta.balance; }
-    if (mem) { var r0 = find('rooms', 'room', s.room); mem.saved = r0 && Number(r0.rate) > Number(s.rate) ? (Number(r0.rate) - Number(s.rate)) * Number(s.nights) : 0; }
+    if (mem) mem.saved = legSaved(s);
     saveBill(s, me, mem, true);
     pdfClear(row.id); db.set('bills', row, { pdf: '' }); // the old PDF is out of date
   }
@@ -603,6 +637,12 @@ function deskCore(db, hooks) {
     var kc = kitCharges(s.id)[0]; v.kit = kc ? { kind: /dental/i.test(kc.item) ? 'Dental kit' : 'Morning kit', qty: Number(kc.qty), by: kc.by } : null;
     if (s.comp) { v.comp = s.comp; v.compRef = s.compRef || ''; }
     v.service = serviceView(s);
+    var lg = legsOf(s);
+    if (lg.length > 1) {
+      v.legs = lg.map(function (g) { var o = { room: g.room, type: (find('rooms', 'room', g.room) || {}).type || '', from: g.from, to: g.to, nights: g.nights, done: g.done, ext: g.ext }; if (mgr) o.rate = g.rate; return o; });
+      var nx = s.status === 'In house' ? legNext(s) : null;
+      if (nx) v.shift = { room: nx.room, on: nx.from, ext: nx.ext, due: nx.from <= today(), status: (find('rooms', 'room', nx.room) || {}).status || '' };
+    }
     if (mgr) v.bought = boughtOf(s.id).map(boughtView);
     v.clothes = db.all('clothes').filter(function (x) { return x.stay === s.id && x.status !== 'Cancelled'; }).map(function (x) { return { id: x.id, tag: x.tag, status: x.status, clear: laundryClear(x), pieces: linenSum(jget(x.items, {})), total: mgr ? Number(x.total || 0) : 0, billed: !!clothBilled(x) }; });
     var mem = s.status === 'In house' ? memberOf(s.phone) : null;
@@ -674,18 +714,25 @@ function deskCore(db, hooks) {
   function prettyPhone(p) { p = String(p || ''); return p.length === 10 ? '+91 ' + p.slice(0, 5) + ' ' + p.slice(5) : p ? '+' + p : p; }
   /* Everything printed on the bill, frozen at the time it is made. */
   function billData(s, me, old) {
-    var r = find('rooms', 'room', s.room) || {}, rate = Number(s.rate || 0), nights = Number(s.nights || 0);
-    /* usual price = the dated room price for the nights of this stay (offer price in offer months) */
-    var usual = Number(r.rate || 0);
-    if (r.type && isYmd(String(s.checkin || '')) && nights > 0) { var ut = 0; for (var ni = 0; ni < nights; ni++) ut += deskRateOn(r.type, addDays(String(s.checkin), ni)); usual = Math.round(ut / nights); }
-    var tariff = usual > rate ? usual : rate, discounts = [];
-    if (usual > rate) {
-      var mem = memberOf(s.phone), pct = Math.round((usual - rate) / usual * 100), note = String(s.rateNote || '');
-      var custom = note && !/^Booking /.test(note) && !/member rate/i.test(note);
-      var label = mem && Number(mem.discount) === pct && !custom ? mem.tier + ' member discount (' + pct + '%)' : custom ? note + ' (' + pct + '%)' : 'Discount (' + pct + '%)';
-      discounts.push({ label: label, note: 'On room tariff of ₹' + (usual * nights).toLocaleString('en-IN'), amount: (usual - rate) * nights });
-    }
-    if (Number(s.discount) > 0) discounts.push({ label: discText(s), note: 'On the room price of ₹' + (rate * nights).toLocaleString('en-IN'), amount: Number(s.discount) });
+    var nights = Number(s.nights || 0), discounts = [], gross = 0, all = legsOf(s), legs = all.filter(function (g) { return g.nights > 0; });
+    if (!legs.length) legs = [{ room: Number(s.room), from: s.checkin, to: s.checkout, rate: Number(s.rate || 0), nights: nights }];
+    var shifted = legs.length > 1, mem = memberOf(s.phone);
+    legs.forEach(function (g) { // a guest who shifted rooms: every room with its own nights and price
+      var r = find('rooms', 'room', g.room) || {}, rate = g.rate;
+      g.r = r;
+      /* usual price = the dated room price for the nights of this stay (offer price in offer months) */
+      var usual = Number(r.rate || 0);
+      if (r.type && isYmd(String(g.from || '')) && g.nights > 0) { var ut = 0; for (var ni = 0; ni < g.nights; ni++) ut += deskRateOn(r.type, addDays(String(g.from), ni)); usual = Math.round(ut / g.nights); }
+      g.tariff = usual > rate ? usual : rate; gross += rate * g.nights;
+      if (usual > rate) {
+        var pct = Math.round((usual - rate) / usual * 100), note = String(s.rateNote || '');
+        var custom = note && !/^Booking /.test(note) && !/member rate/i.test(note);
+        var label = mem && Number(mem.discount) === pct && !custom ? mem.tier + ' member discount (' + pct + '%)' : custom ? note + ' (' + pct + '%)' : 'Discount (' + pct + '%)';
+        discounts.push({ label: label, note: (shifted ? 'Room ' + g.room + ' · ' : '') + 'On room tariff of ₹' + (usual * g.nights).toLocaleString('en-IN'), amount: (usual - rate) * g.nights });
+      }
+    });
+    var L0 = legs[0], r = L0.r || {}, tariff = L0.tariff == null ? L0.rate : L0.tariff, beds = function (x) { return (x.type || '') + (x.beds ? ' (' + x.beds + ')' : ''); };
+    if (Number(s.discount) > 0) discounts.push({ label: discText(s), note: 'On the room price of ₹' + gross.toLocaleString('en-IN'), amount: Number(s.discount) });
     var items = [], byKey = {}, round = 0;
     chargesOf(s.id).forEach(function (c) {
       if (c.free === 'Yes' || !(Number(c.total) > 0)) return; // free things (like the 2 waters) are not printed
@@ -714,31 +761,40 @@ function deskCore(db, hooks) {
       }
       payments.push({ date: p.at, label: p.note || 'Payment received', method: p.method, ref: p.ref, amount: amt });
     });
-    return { stay: s.id, no: old ? old.no : '', id: old ? old.id : '', date: old ? old.date : today(), booking: s.booking || '',
+    var D = { stay: s.id, no: old ? old.no : '', id: old ? old.id : '', date: old ? old.date : today(), booking: s.booking || '',
       guest: { name: s.guest, title: s.title || '', address: s.address || '', phone: prettyPhone(s.phone), email: s.email || '', gstin: s.gstin || '', company: s.company || '' },
-      room: { no: s.room, type: (r.type || '') + (r.beds ? ' (' + r.beds + ')' : '') }, checkin: s.checkin, checkout: s.checkout, inAt: s.inAt, outAt: s.outAt,
+      room: { no: L0.room, type: beds(r) }, checkin: s.checkin, checkout: s.checkout, inAt: s.inAt, outAt: s.outAt,
       nights: nights, guests: Number(s.guests || 1), tariff: tariff, discounts: discounts, items: items, payments: payments, refunds: refunds, roundOff: round, bought: boughtOf(s.id).map(boughtLine), laundry: clothLinks(s.id),
       member: old ? old.member : null, staff: s.outBy || (me && me.name) || '' };
+    if (shifted) {
+      D.shift = true;
+      D.rooms = legs.map(function (g, i) { return { stay: s.id, no: g.room, type: beds(g.r), checkin: g.from, checkout: g.to, inAt: s.inAt, outAt: s.outAt, nights: g.nights, guests: Number(s.guests || 1), tariff: g.tariff, shiftFrom: i ? legs[i - 1].room : '' }; });
+      D.room = roomsLine(D.rooms);
+      D.tariff = nights ? Math.round(D.rooms.reduce(function (a, x) { return a + x.tariff * x.nights; }, 0) / nights) : 0;
+    }
+    return D;
   }
+  function uniq(a) { return a.filter(function (x, i) { return a.indexOf(x) === i; }); }
+  function roomsLine(rooms) { return { no: uniq(rooms.map(function (x) { return x.no; })).join(', '), type: uniq(rooms.map(function (x) { return x.type; })).join(' / ') }; }
   /* Several rooms on one invoice: every room on its own line, extras marked with their room, payments together. */
   function groupBillData(list, lead, me, old) {
     if (list.length < 2) return billData(list[0], me, old);
     var parts = list.map(function (x) { return billData(x, me, null); }), L = billData(lead, me, old), d = L;
     var pick = function (k) { var v = L.guest[k]; for (var i = 0; !v && i < parts.length; i++) v = parts[i].guest[k]; return v || ''; };
     ['address', 'phone', 'email', 'gstin', 'company'].forEach(function (k) { d.guest[k] = pick(k); });
-    d.rooms = parts.map(function (p) { return { stay: p.stay, no: p.room.no, type: p.room.type, checkin: p.checkin, checkout: p.checkout, inAt: p.inAt, outAt: p.outAt, nights: p.nights, guests: p.guests, tariff: p.tariff }; });
-    var types = []; d.rooms.forEach(function (x) { if (types.indexOf(x.type) < 0) types.push(x.type); });
-    d.room = { no: d.rooms.map(function (x) { return x.no; }).join(', '), type: types.join(' / ') };
+    d.shift = parts.some(function (p) { return p.shift; });
+    d.rooms = []; parts.forEach(function (p) { d.rooms = d.rooms.concat(p.rooms || [{ stay: p.stay, no: p.room.no, type: p.room.type, checkin: p.checkin, checkout: p.checkout, inAt: p.inAt, outAt: p.outAt, nights: p.nights, guests: p.guests, tariff: p.tariff }]); });
+    d.room = roomsLine(d.rooms);
     var mn = function (k) { return d.rooms.map(function (x) { return String(x[k] || ''); }).filter(Boolean).sort()[0] || ''; }, mx = function (k) { return d.rooms.map(function (x) { return String(x[k] || ''); }).sort().pop() || ''; };
     d.checkin = mn('checkin'); d.checkout = mx('checkout'); d.inAt = mn('inAt'); d.outAt = mx('outAt');
-    d.guests = d.rooms.reduce(function (a, x) { return a + Number(x.guests || 0); }, 0);
+    d.guests = parts.reduce(function (a, x) { return a + Number(x.guests || 0); }, 0);
     var nts = d.rooms.reduce(function (a, x) { return a + Number(x.nights || 0); }, 0), gross = d.rooms.reduce(function (a, x) { return a + x.tariff * x.nights; }, 0);
-    d.nights = Math.max.apply(null, d.rooms.map(function (x) { return Number(x.nights || 0); })); d.tariff = nts ? Math.round(gross / nts) : 0; // per-room figures are in d.rooms
+    d.nights = Math.max.apply(null, parts.map(function (x) { return Number(x.nights || 0); })); d.tariff = nts ? Math.round(gross / nts) : 0; // per-room figures are in d.rooms
     d.discounts = []; d.items = []; d.payments = []; d.refunds = []; d.roundOff = 0; d.bought = []; d.laundry = [];
     var adv = {}, advOrder = [];
     list.forEach(function (x, i) {
-      var p = parts[i], where = 'Room ' + x.room;
-      p.discounts.forEach(function (y) { y.note = where + (y.note ? ' · ' + y.note : ''); d.discounts.push(y); });
+      var p = parts[i], where = (p.shift ? 'Rooms ' : 'Room ') + p.room.no;
+      p.discounts.forEach(function (y) { if (!/^Room \d/.test(y.note || '')) y.note = where + (y.note ? ' · ' + y.note : ''); d.discounts.push(y); });
       p.items.forEach(function (y) { y.where = 'In ' + where; d.items.push(y); });
       d.roundOff = Math.round((d.roundOff + p.roundOff) * 100) / 100; d.bought = d.bought.concat(p.bought); d.laundry = d.laundry.concat(p.laundry);
       p.refunds.forEach(function (y) { d.refunds.push(y); });
@@ -1375,6 +1431,7 @@ function deskCore(db, hooks) {
       row('Company / GSTIN', [s.company, s.gstin].filter(Boolean).join(' · ')) + row('Guests in room', s.guests) + row('Other guests', companionsOut(s.companions).join(', ')) +
       row('Check-in', dd(s.checkin) + (s.inAt ? ' · arrived ' + tm(s.inAt) : '')) + row('Room given by', s.inBy) +
       row(s.status === 'Checked out' ? 'Check-out' : 'Check-out (planned)', dd(s.checkout) + (s.outAt ? ' · left ' + tm(s.outAt) : '')) + row('Checked out by', s.outBy) +
+      (legsOf(s).length > 1 ? row('Rooms during the stay', legsOf(s).filter(function (g) { return g.nights > 0; }).map(function (g) { return 'Room ' + g.room + ': ' + dd(g.from) + ' to ' + dd(g.to) + ', ' + g.nights + ' × ' + rupees(g.rate) + (g.done ? '' : ' (planned)'); }).join(' · ')) : '') +
       row('Nights', s.nights) + row('Rate per night', rupees(s.rate) + (s.rateNote ? ' · ' + s.rateNote : '')) + row('From booking', s.booking) + row('Bill no.', b ? b.no : '') +
       row('ID copies', ids.length ? idCount(ids) + (idCount(ids) === 1 ? ' ID' : ' IDs') + ' saved in this folder (' + ids.map(function (x) { return x.label; }).join(', ') + ')' : 'None saved') + row('Notes', s.notes) + '</table>' +
       '<h2>Items given</h2>' + (ch.length ? '<table class="l"><tr><th>When</th><th>Item</th><th>Qty</th><th>Amount</th><th>By</th></tr>' + ch.map(function (c) {
@@ -1590,18 +1647,22 @@ function deskCore(db, hooks) {
       if (b.status !== 'Confirmed' || b.checkin > t || b.checkout <= t) return;
       roomList(b.rooms).forEach(function (n) { var x = nextIn[n], late = b.checkin < t ? 1 : 0; if (!x || late < x.late || (late === x.late && b.checkin < x.b.checkin)) nextIn[n] = { b: b, late: late }; });
     });
-    var seeGuest = can(me, 'guest');
+    var seeGuest = can(me, 'guest'), shiftIn = {}, shiftOut = {};
+    Object.keys(stays).forEach(function (k) { var g = legNext(stays[k]); if (!g) return; shiftOut[k] = { room: g.room, on: g.from }; if (g.from <= t) shiftIn[g.room] = { s: stays[k], g: g }; });
     var rooms = db.all('rooms').map(function (r) {
       var o = { room: r.room, type: r.type, beds: r.beds, status: r.status, updated: r.updated, by: r.by };
       var ab = arriving[r.room];
       if (ab && !(r.stay && stays[r.stay])) o.arriving = { id: ab.id, guest: !seeGuest ? '' : mgr ? ab.guest : String(ab.guest || '').split(/\s+/)[0], late: ab.checkin < t, comp: ab.comp || '' };
       if (mgr) o.rate = r.type ? rateNow(r.type, t) : r.rate;
       var s = r.stay && stays[r.stay], nx = nextIn[r.room] && nextIn[r.room].b;
-      if (nx && (r.status === 'Needs cleaning' || (s && s.checkout <= t))) o.next = { guest: !seeGuest ? '' : mgr ? nx.guest : String(nx.guest || '').split(/\s+/)[0], guests: nx.guests, late: nx.checkin < t, comp: nx.comp || '' };
+      if (nx && (r.status === 'Needs cleaning' || (s && (s.checkout <= t || (shiftOut[s.id] && shiftOut[s.id].on <= t))))) o.next = { guest: !seeGuest ? '' : mgr ? nx.guest : String(nx.guest || '').split(/\s+/)[0], guests: nx.guests, late: nx.checkin < t, comp: nx.comp || '' };
+      var si = shiftIn[r.room];
+      if (si) o.shiftIn = { stay: si.s.id, from: Number(si.s.room), on: si.g.from, guest: !seeGuest ? '' : mgr ? si.s.guest : String(si.s.guest || '').split(/\s+/)[0], guests: si.s.guests };
       if (s) {
         o.stay = { id: s.id, guest: !seeGuest ? '' : mgr ? s.guest : String(s.guest || '').split(/\s+/)[0], guests: s.guests, checkin: s.checkin, checkout: s.checkout,
           leavesToday: s.checkout <= t, comp: s.comp || '', rate: Number(s.rate) || 0 }; // rate: for the late check-out step 'full room price'
         if (mgr) o.stay.balance = s.balance;
+        if (shiftOut[s.id]) o.stay.shift = shiftOut[s.id];
         var sv = serviceView(s); if (sv) o.service = { day: sv.day, of: sv.of, done: sv.done ? { by: sv.done.by, at: sv.done.at } : null };
       }
       return o;
@@ -1721,18 +1782,34 @@ function deskCore(db, hooks) {
     p.checkin = cin; p.checkout = cout; p.nights = nightsBetween(cin, cout);
     if (req.discKind != null && !s.comp) { var ds = discIn(req, s); p.discKind = ds.discKind; p.discVal = ds.discVal; }
     var discNew = p.discKind != null && !discSame(p, s);
-    if (discNew || p.rate != null && Number(p.rate) !== Number(s.rate)) {
-      var g0 = gate(me, 'updateStay', req, 'Room ' + s.room + ' · ' + s.guest + ': ' + (discNew ? 'discount from ' + discSay(s) + ' to ' + discSay(p) : 'change rate from ₹' + s.rate + ' to ₹' + p.rate + ' per night'));
+    /* a stay in more than one room: the rate belongs to a room (legRates = one rate for each, in order; a plain rate = the room they are in now) */
+    var raw = legsRaw(s), many = raw.length > 1, legSay = '';
+    if (many && !s.comp) {
+      raw.forEach(function (g, i) {
+        var v = Array.isArray(req.legRates) ? money(req.legRates[i]) : i === legNow(raw) && p.rate != null ? p.rate : Number(g.p);
+        if (!(v > 0)) fail('rate_required');
+        if (v !== Number(g.p)) { legSay += (legSay ? ', ' : '') + 'room ' + g.r + ' from ₹' + g.p + ' to ₹' + v; g.p = v; }
+      });
+      p.rate = Number(raw[legNow(raw)].p);
+    }
+    if (discNew || legSay || p.rate != null && Number(p.rate) !== Number(s.rate)) {
+      var g0 = gate(me, 'updateStay', req, 'Room ' + s.room + ' · ' + s.guest + ': ' + (discNew ? 'discount from ' + discSay(s) + ' to ' + discSay(p) : legSay ? 'change rate per night: ' + legSay : 'change rate from ₹' + s.rate + ' to ₹' + p.rate + ' per night'));
       if (g0) return g0;
     }
     /* the phone number was added or changed and it is a member's: the usual price becomes the member price by itself */
-    if (p.phone && p.phone !== s.phone && !s.comp && s.status === 'In house' && p.rate == null && !isMemNote(p.rateNote != null ? p.rateNote : s.rateNote)) {
+    if (p.phone && p.phone !== s.phone && !s.comp && !many && s.status === 'In house' && p.rate == null && !isMemNote(p.rateNote != null ? p.rateNote : s.rateNote)) {
       var mu = memPct(p.phone);
       if (mu && usualRates(roomTypes([s.room]), s.checkin, s.checkout).concat([Number(room(s.room).rate)]).indexOf(Number(s.rate)) >= 0) { p.rate = Math.round(Number(s.rate) * (100 - mu.d) / 100); p.rateNote = memNote(mu.mem); }
     }
     var targetRoom = req.room != null ? Number(req.room) : Number(s.room);
     if (s.status === 'Checked out' && cout !== s.checkout && dayNum(cout) > dayNum(today())) fail('checkout_future');
-    if (s.status === 'In house' || (s.status === 'Checked out' && (cin !== s.checkin || cout !== s.checkout))) { var cl = roomClash(targetRoom, cin, cout, { stay: s.id, booking: s.booking }); if (cl) clashFail(targetRoom, cl); }
+    if (s.status === 'In house' || (s.status === 'Checked out' && (cin !== s.checkin || cout !== s.checkout))) { if (many) {
+        raw = raw.filter(function (g) { return g.d || (g.f < cout && g.f >= cin); }); // leaving before a planned shift: no shift any more
+        raw[0].f = cin; if (targetRoom !== Number(s.room)) raw[legNow(raw)].r = targetRoom;
+      }
+      legsClash(s, cin, cout, many ? raw : [{ r: targetRoom, f: cin, p: 0, d: 1 }]);
+    }
+    if (many) p.legs = legsPack(raw);
     if (req.room != null && Number(req.room) !== Number(s.room)) {
       if (s.status !== 'In house') fail('not_in_house');
       var to = room(req.room); if (to.status !== 'Ready') fail(to.status === 'Occupied' ? 'room_occupied' : 'room_not_clean');
@@ -1749,6 +1826,82 @@ function deskCore(db, hooks) {
     recompute(s);
     afterChange(s, me, rt0);
     if (askedNow && s.status === 'In house') welcomeMsgs(s); // the guest agreed later: welcome now
+    return { stay: stayView(s, me) };
+  };
+
+  /* ---- Extend a stay or shift the guest to another room (owner, 30 Dec 2026) ----
+     mode 'extend': `nights` more, in the same room, or in `room`. mode 'shift': from the night `from` till check-out in `room`.
+     same = keep the price the guest pays now, otherwise `rate`. now = the guest moves at once (the room must be Ready). */
+  function shiftUsual(s, type, from, to) {
+    var std = Math.round(avgNight(roomTypeKey(type) || 'Deluxe Double', from, to)), mm = isMemNote(s.rateNote) ? memPct(s.phone) : null;
+    return mm ? Math.round(std * (100 - mm.d) / 100) : std;
+  }
+  function shiftRange(s, req) {
+    var a, b;
+    if (req.mode === 'extend') { var n = Math.round(Number(req.nights)); if (!(n >= 1 && n <= 60)) fail('bad_nights'); a = s.checkout; b = addDays(s.checkout, n); }
+    else { a = String(req.from || ''); b = s.checkout; if (!isYmd(a) || a < s.checkin || a >= b) fail('shift_date'); }
+    return { from: a, to: b };
+  }
+  api.shiftRooms = function (req) {
+    var me = auth(req); needMgr(me);
+    var s = stay(req.id), w = shiftRange(s, req), last = legsOf(s).filter(function (g) { return g.from < w.from || (g.from === s.checkin && g.nights > 0); }).pop() || legsOf(s)[0];
+    return { from: w.from, to: w.to, room: last.room, rate: last.rate, rooms: db.all('rooms').map(function (r) {
+      var c = roomClash(r.room, w.from, w.to, { stay: s.id, booking: s.booking });
+      return { room: Number(r.room), type: r.type, beds: r.beds, status: r.status, free: !c, why: c ? (c.kind === 'booking' ? 'Booked' : 'Staying') + ': ' + c.guest : '', usual: s.comp ? 0 : shiftUsual(s, r.type, w.from, w.to) };
+    }).sort(function (a, b) { return a.room - b.room; }) };
+  };
+  function shiftMove(s, me, fromReady) { // the guest really moves now, into the next planned room
+    var L = legsRaw(s), i = legNow(L) + 1, g = L[i]; if (!g) fail('no_shift');
+    if (g.f > today()) fail('shift_early');
+    var from = room(s.room), to = room(g.r);
+    if (to.status !== 'Ready') fail(to.status === 'Occupied' ? 'room_occupied' : 'room_not_clean');
+    g.d = 1;
+    db.set('rooms', from, { status: fromReady ? 'Ready' : 'Needs cleaning', stay: '', updated: stamp(), by: me.name });
+    db.set('rooms', to, { status: 'Occupied', stay: s.id, updated: stamp(), by: me.name });
+    db.set('stays', s, { room: to.room, rate: s.comp ? 0 : Number(g.p), legs: legsPack(L), notes: text((s.notes ? s.notes + ' · ' : '') + 'Moved from room ' + from.room + ' to room ' + to.room + ' on ' + today(), 300) });
+    recompute(s);
+  }
+  api.shift = function (req) {
+    var me = auth(req); needMgr(me);
+    var s = stay(req.id); if (s.status !== 'In house') fail('not_in_house');
+    var ext = req.mode === 'extend', w = shiftRange(s, req), L = legsRaw(s), k = legNow(L);
+    if (!ext) { // a new plan replaces what was planned from that night on
+      if (k > 0 && w.from < L[k].f) fail('shift_before');
+      L = L.filter(function (g, i) { return i <= k || g.f < w.from; });
+    }
+    var last = L[L.length - 1], n = req.room ? Number(req.room) : Number(last.r);
+    if (n === Number(last.r)) { if (!ext) fail('same_room'); }
+    else {
+      var r = room(n), rate = s.comp ? 0 : req.same ? Number(last.p) : money(req.rate);
+      if (!s.comp && !(rate > 0)) fail('rate_required');
+      if (!s.comp && rate !== Number(last.p) && rate !== shiftUsual(s, r.type, w.from, w.to)) {
+        var g0 = gate(me, 'shift', req, 'Room ' + s.room + ' · ' + s.guest + ': ' + (ext ? 'extend' : 'shift') + ' to room ' + n + ' from ' + dd(w.from) + ' at ₹' + rate + ' per night (now ₹' + last.p + ')');
+        if (g0) return g0;
+      }
+      L.push(ext ? { r: n, f: w.from, p: rate, x: 1 } : { r: n, f: w.from, p: rate });
+    }
+    legsClash(s, s.checkin, w.to, L);
+    db.set('stays', s, { checkout: w.to, nights: nightsBetween(s.checkin, w.to), legs: legsPack(L) });
+    recompute(s);
+    var x = legNext(s), moved = false;
+    if (req.now && x && x.from <= today()) { shiftMove(s, me, !!req.fromReady); moved = true; }
+    return { stay: stayView(s, me), moved: moved };
+  };
+  api.shiftNow = function (req) {
+    var me = auth(req); needMgr(me);
+    var s = stay(req.id); if (s.status !== 'In house') fail('not_in_house');
+    shiftMove(s, me, !!req.fromReady);
+    return { stay: stayView(s, me) };
+  };
+  /* the guest does not shift after all: stays where they are till check-out; nights that were added in the other room are taken off again */
+  api.shiftCancel = function (req) {
+    var me = auth(req); needMgr(me);
+    var s = stay(req.id); if (s.status !== 'In house') fail('not_in_house');
+    var x = legNext(s); if (!x) fail('no_shift');
+    var L = legsRaw(s).filter(function (g) { return g.d; }), out = x.ext ? x.from : s.checkout;
+    legsClash(s, s.checkin, out, L);
+    db.set('stays', s, { checkout: out, nights: nightsBetween(s.checkin, out), legs: legsPack(L) });
+    recompute(s);
     return { stay: stayView(s, me) };
   };
 
@@ -2565,6 +2718,9 @@ function deskCore(db, hooks) {
     if (s.status !== 'In house') fail('not_in_house');
     var nights = Math.round(Number(req.nights)); if (!(nights >= 1 && nights <= 365)) fail('bad_nights');
     if (me.role === 'Receptionist' && nights < Math.max(1, Math.round(dayNum(today()) - dayNum(s.checkin)))) fail('ask_manager_nights');
+    var pend = legNext(s);
+    if (pend && pend.from < today()) fail('shift_pending'); // should have shifted already: the desk says first if it happened
+    if (pend) db.set('stays', s, { legs: legsPack(legsRaw(s).filter(function (g) { return g.d; })) }); // leaves before the planned shift
     db.set('stays', s, { nights: nights, checkout: addDays(s.checkin, nights), status: 'Checked out', outBy: me.name, outAt: stamp() });
     recompute(s);
     var r = find('rooms', 'room', s.room);
@@ -2578,7 +2734,7 @@ function deskCore(db, hooks) {
     billFields(s, req);
     if (!s.email && memBefore && memBefore.email) db.set('stays', s, { email: memBefore.email });
     var bm = memBefore ? { level: memBefore.tier, earned: member ? member.points : null, balance: member ? member.balance : memBefore.points } : null;
-    if (bm) { var r0 = find('rooms', 'room', s.room); if (r0 && Number(r0.rate) > Number(s.rate)) bm.saved = (Number(r0.rate) - Number(s.rate)) * nights; }
+    if (bm) { var sv0 = legSaved(s); if (sv0 > 0) bm.saved = sv0; }
     var b = saveBill(s, me, bm); // emailed automatically DESK_BILL_DELAY_HOURS after check-out
     /* the check-out was reversed earlier: same invoice number, dated today, sending switched back on */
     if (/^On hold/.test(String(b.row.status || ''))) {
@@ -2636,7 +2792,7 @@ function deskCore(db, hooks) {
       });
       paymentsOf(x.id).forEach(function (p) { db.set('payments', p, { voided: mark }); }); // only the advance carried over from the booking: it stays on the booking
       db.all('wa').forEach(function (m) { if (m.ref === x.id && m.status === 'Waiting') db.set('wa', m, { status: 'Cancelled', info: 'Check-in reversed' }); });
-      db.set('stays', x, { status: 'Reversed', booking: '', outBy: me.name, outAt: stamp(), roomTotal: 0, extras: 0, paid: 0, balance: 0,
+      db.set('stays', x, { status: 'Reversed', legs: '', booking: '', outBy: me.name, outAt: stamp(), roomTotal: 0, extras: 0, paid: 0, balance: 0,
         notes: text((x.notes ? x.notes + ' · ' : '') + mark + (u.b ? ' (booking ' + u.b.id + ')' : '') + ': ' + reason, 1000) });
       var r = find('rooms', 'room', x.room); if (r && r.stay === x.id) db.set('rooms', r, { status: 'Ready', stay: '', updated: stamp(), by: me.name });
     });
@@ -5377,7 +5533,7 @@ function deskCore(db, hooks) {
   };
 
   /* ================= Approvals ================= */
-  var APPROVABLE = ['laundryEdit', 'laundryDelete', 'editCharge', 'refund', 'voidPayment', 'payAmount', 'updateStay', 'bookingUpdate', 'discount', 'bookingCancel', 'bookingCloseEdit', 'bookingReopen', 'bookingRefund', 'undoCheckout', 'undoCheckin'];
+  var APPROVABLE = ['laundryEdit', 'laundryDelete', 'editCharge', 'refund', 'voidPayment', 'payAmount', 'updateStay', 'bookingUpdate', 'discount', 'bookingCancel', 'bookingCloseEdit', 'bookingReopen', 'bookingRefund', 'undoCheckout', 'undoCheckin', 'shift'];
   function reqView(r) { return { id: r.id, at: r.at, by: r.by, type: r.type, summary: r.summary, reason: r.reason, status: r.status, decidedBy: r.decidedBy, decidedAt: r.decidedAt, decisionNote: r.decisionNote }; }
   api.requests = function (req) {
     var me = auth(req); needMgr(me);
@@ -5412,7 +5568,12 @@ function deskCore(db, hooks) {
     db.all('stays').forEach(function (s) {
       var end = s.status === 'In house' && s.checkout < today() ? today() : s.checkout; // a guest leaving today does not hold tonight (owner, 30 Dec 2026)
       if ((s.status === 'In house' || s.status === 'Checked out') && overlaps(s.checkin, end, from, to))
-        bars.push({ room: Number(s.room), kind: s.status === 'In house' ? 'stay' : 'past', id: s.id, guest: nm(s.guest), guests: s.guests, from: s.checkin, to: end });
+        legsOf(s).forEach(function (g, i, L) { // one bar for each room of the stay
+          var to2 = i === L.length - 1 ? end : g.to; if (!(g.from < to2) || !overlaps(g.from, to2, from, to)) return;
+          var b = { room: g.room, kind: s.status === 'In house' ? 'stay' : 'past', id: s.id, guest: nm(s.guest), guests: s.guests, from: g.from, to: to2 };
+          if (L.length > 1) { b.shift = [i && L[i - 1].nights > 0 ? 'from room ' + L[i - 1].room : '', i < L.length - 1 ? 'to room ' + L[i + 1].room : ''].filter(Boolean).join(', then '); if (!g.done) b.planned = true; }
+          bars.push(b);
+        });
     });
     db.all('bookings').forEach(function (b) {
       if (b.status === 'Confirmed' && overlaps(b.checkin, b.checkout, from, to))
@@ -5577,7 +5738,7 @@ function deskCore(db, hooks) {
     var many = d.rooms && d.rooms.length > 1;
     var roomRow = function (x, gross) {
       return '<tr><td class="c">' + (++sl) + '</td><td class="mono">' + ROOM_HSN + '</td><td><b>Room accommodation' + (many ? ' · Room ' + esc(x.no) : '') + '</b><small>' + (many ? '' : 'Room ' + esc(x.no) + ' · ') + esc(x.type) +
-        ' · ' + day(x.checkin) + ' to ' + day(x.checkout) + ' · ' + x.guests + (x.guests > 1 ? ' guests' : ' guest') + '</small></td>' +
+        ' · ' + day(x.checkin) + ' to ' + day(x.checkout) + ' · ' + x.guests + (x.guests > 1 ? ' guests' : ' guest') + (x.shiftFrom ? '<br>Shifted from Room ' + esc(x.shiftFrom) + ' on ' + day(x.checkin) : '') + '</small></td>' +
         '<td class="c">' + x.nights + ' Night' + (x.nights > 1 ? 's' : '') + '</td><td class="r">' + num(x.tariff) + '</td><td class="c">' + ROOM_GST + '%</td><td class="r">' + num(gross) + '</td></tr>';
     };
     var rows = many ? d.rooms.map(function (x) { return roomRow(x, r2(x.tariff * x.nights)); }).join('')
@@ -5614,7 +5775,7 @@ function deskCore(db, hooks) {
         '<div class="brand"><img class="logo" src="' + esc(opt.logo || HOTEL.logo) + '" alt="' + HOTEL.name + '" width="150"></div>' +
         (qr ? '<div class="qr">' + qr + '<span>Scan to view this bill online</span></div>' : '<div></div>') +
         '<div class="doc"><h1>TAX INVOICE</h1><div class="orig">Original for Recipient</div><table class="kv">' +
-          kv('Invoice No.', '<b class="mono">' + esc(d.no) + '</b>') + kv('Invoice Date', day(d.date)) + kv(many ? 'Room Nos.' : 'Room No.', esc(d.room.no)) + (many ? kv('Rooms', d.rooms.length) : '') +
+          kv('Invoice No.', '<b class="mono">' + esc(d.no) + '</b>') + kv('Invoice Date', day(d.date)) + kv(many ? 'Room Nos.' : 'Room No.', esc(d.room.no)) + (many && !d.shift ? kv('Rooms', d.rooms.length) : '') +
           kv('Arrival', dayTime(d.inAt && String(d.inAt).slice(0, 10) === d.checkin ? d.inAt : d.checkin)) + kv('Departure', dayTime(d.outAt || d.checkout)) + kv('Guests (Pax)', d.guests) +
           kv('Booking Ref.', d.booking ? '<span class="mono">' + esc(d.booking) + '</span>' : '') +
         '</table></div>' +

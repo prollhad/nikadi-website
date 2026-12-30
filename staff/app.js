@@ -54,6 +54,7 @@
     not_checked_out: 'This guest is not checked out.', undo_too_late: 'It is more than 7 days since the check-out.', room_taken: 'Another guest is already in this room. Move one of them to another room first.',
     room_booked: 'This room is booked for another guest in those dates. Choose an earlier leaving date or move the booking first.', bad_checkout_date: 'The leaving date cannot be in the past.', no_room: 'This room no longer exists.',
     ask_manager_nights: 'Charging fewer nights than the guest stayed needs a manager. Ask the manager or owner to check this guest out.',
+    shift_pending: 'This guest was due to shift to another room before today. On the room page tap “Shift now” if they moved, or “Cancel the shift”, then check out.', shift_date: 'Pick a night of this stay for the shift.', shift_before: 'The guest already shifted once. Pick that day or a later one.', same_room: 'The guest is already in this room. Pick another room.', no_shift: 'No room shift is planned.', shift_early: 'The shift is planned for a later day.',
     too_early: 'This booking starts on a later date. If the guest came early, edit the booking dates first.', too_many_requests: 'Too many requests. Try again later.'
   };
   if ('serviceWorker' in navigator) { var hadSw = !!navigator.serviceWorker.controller, swReloaded = false;
@@ -162,7 +163,7 @@
   function approvalNote() { return rcp() ? '<div class="note gold"><b>Needs approval</b>Money already recorded can only be changed by a manager. This will be sent to the manager, and it happens once they approve it.</div>' : ''; }
   function goLabel(txt) { return rcp() ? 'Send for approval' : txt; }
   function owner() { return S.me && S.me.role === 'Owner'; }
-  function kind(r) { return r.status === 'Needs cleaning' ? 'dirty' : r.status === 'Occupied' ? (r.stay && r.stay.leavesToday ? 'out' : 'occ') : r.arriving ? 'arr' : 'ready'; }
+  function kind(r) { return r.status === 'Needs cleaning' ? 'dirty' : r.status === 'Occupied' ? (r.stay && r.stay.leavesToday ? 'out' : 'occ') : r.arriving || r.shiftIn ? 'arr' : 'ready'; }
   var KLABEL = { ready: 'Ready', occ: 'Occupied', out: 'Leaves today', dirty: 'Needs cleaning', arr: 'Arriving today' };
   function roomOf(n) { return (S.st.rooms || []).filter(function (r) { return Number(r.room) === Number(n); })[0]; }
   function toast(msg) {
@@ -809,12 +810,13 @@
         var k = kind(r), s = r.stay;
         if (isDummy(r)) return '<button type="button" class="tile k-dummy" data-room="' + r.room + '" data-dummy="1" aria-label="Room ' + r.room + ', booked">' +
           '<span class="n">' + r.room + '</span><span class="ty">' + esc(r.type) + '</span><span class="g">' + esc(dummyGuest(r.room).name) + '<small>' + dummyGuest(r.room).sub + '</small></span><span class="st"><span>Booked</span></span></button>';
-        var g = s ? esc(s.guest) + '<small>' + s.guests + (s.guests > 1 ? ' guests' : ' guest') + ' · till ' + esc(dShort(s.checkout)) + '</small>'
+        var g = s ? esc(s.guest) + '<small>' + s.guests + (s.guests > 1 ? ' guests' : ' guest') + ' · till ' + esc(dShort(s.checkout)) + (s.shift ? '<br><b class="warn-t">' + (s.shift.on <= S.st.today ? 'Shifts to room ' + s.shift.room + ' today' : 'Room ' + s.shift.room + ' from ' + esc(dShort(s.shift.on))) + '</b>' : '') + '</small>'
           : r.arriving && k === 'arr' ? esc(r.arriving.guest) + '<small>' + (r.arriving.comp === HOLD ? 'On hold' : (r.arriving.comp ? 'Free stay · ' : '') + 'Booked · ' + (r.arriving.late ? 'was due earlier' : 'arrives today')) + '</small>'
-          : k === 'dirty' ? '<small>' + esc(r.by ? 'Since ' + tShort(r.updated) : 'Clean before next guest') + '</small>' : '<small>' + esc(r.beds) + '</small>';
+          : r.shiftIn && k === 'arr' ? esc(r.shiftIn.guest) + '<small>Shifting from room ' + r.shiftIn.from + ' today</small>'
+          : k === 'dirty' ? '<small>' + (r.shiftIn ? '<b class="warn-t">Needed today: guest shifts from room ' + r.shiftIn.from + '</b><br>' : '') + esc(r.by ? 'Since ' + tShort(r.updated) : 'Clean before next guest') + '</small>' : '<small>' + esc(r.beds) + '</small>';
         var bal = s && s.comp ? '<span class="bal comp">Free · ' + esc(s.comp) + '</span>' : mgr() && s && s.balance > 0 ? '<span class="bal">' + inr(s.balance) + ' due</span>' : '';
         if (r.service) bal += '<span class="hk-tag ' + (r.service.done ? 'done' : '') + '">' + (r.service.done ? '✓ Serviced' : 'Housekeeping') + '</span>';
-        var face = { k: k, g: g, label: KLABEL[k], bal: bal }, nx = r.next, two = '';
+        var face = { k: k, g: g, label: s && s.shift && s.shift.on <= S.st.today ? 'Shifts to ' + s.shift.room : r.shiftIn && k === 'arr' ? 'From room ' + r.shiftIn.from : KLABEL[k], bal: bal }, nx = r.next, two = '';
         if (nx) {
           var lab = nx.comp === HOLD ? 'On hold next' : 'Arriving today';
           FLIP[r.room] = [face, { k: 'arr', g: (nx.guest ? esc(nx.guest) : 'Next guest') + '<small>' + (nx.guests ? nx.guests + (nx.guests > 1 ? ' guests' : ' guest') + ' · ' : '') + (nx.late ? 'was due earlier' : nx.comp && nx.comp !== HOLD ? 'free stay' : 'booked') + '</small>', label: lab, bal: '' }];
@@ -972,6 +974,13 @@
       };
       return;
     }
+    if (r.shiftIn) {
+      body.innerHTML = '<div class="note gold"><b>' + esc(r.shiftIn.guest) + ' shifts here from room ' + r.shiftIn.from + ' today</b>This room is ready. When the guest has moved, open the stay and tap “Shift now”.</div>' +
+        '<button class="btn btn-gold big-cta" id="si" type="button">Open the stay in room ' + r.shiftIn.from + '</button><button class="btn btn-line" id="rl" type="button">Bedding &amp; towels in this room</button>';
+      $('#si', body).onclick = function () { $('h2', body.parentNode).textContent = 'Room ' + r.shiftIn.from; body.innerHTML = '<div class="loading">Loading bill…</div>'; loadStay(body, r.shiftIn.stay); };
+      $('#rl', body).onclick = function () { openRoomLinen(r.room); };
+      return;
+    }
     body.innerHTML = (r.arriving && r.arriving.comp === HOLD ? '<div class="note gold"><b>On hold for: ' + esc(r.arriving.guest) + '</b>' + (mgr() ? 'When the guest is here, open the hold and fill in the details. <button class="linkbtn" type="button" id="ob">Open hold</button>' : '') + '</div>' : r.arriving ? '<div class="note gold"><b>Booked: ' + esc(r.arriving.guest) + '</b>' + (r.arriving.late ? 'This booking was due earlier and has not checked in.' : 'Arrives today.') +
         (mgr() ? ' <button class="linkbtn" type="button" id="ob">Open booking</button>' : '') + '</div>' : '') +
       '<div class="note"><b>Ready for guests</b>' + esc(r.beds) + (mgr() ? ' · usual rate ' + inr(r.rate) + ' per night' : '') + '</div>' +
@@ -1069,6 +1078,7 @@
       '</dl>';
     if (s.comp) h += '<div class="note comp-note"><b>Free stay · ' + esc(s.comp) + '</b>' + (s.compRef ? esc(s.compRef) : 'No charge') + ' · items given are counted and taken from stock</div>';
     if (m && s.companions && s.companions.length) h += '<div class="note"><b>Other guests in the room</b>' + s.companions.map(esc).join(' · ') + '</div>';
+    h += legBox(s);
     if (s.member) h += memberBox(s.member, false);
     if (s.service) h += serviceBox(s.service);
     if (inHouse) h += kitBox(s);
@@ -1084,12 +1094,12 @@
       h += '<div class="bill"><h3>Items given (free stay)</h3>' + (s.charges.length ? s.charges.map(function (c) {
         return '<div class="bl tap" data-charge="' + esc(c.id) + '"><span class="t">' + esc(itemQty(c)) + freeTag(c.note && freeWhy(c.note)) + '</span><span class="d">' + esc(tShort(c.at)) + ' · ' + esc(c.by) + (c.note ? ' · ' + esc(c.note) : '') + '</span></div>';
       }).join('') : '<div class="bl"><span class="d">Nothing given yet</span></div>') + '</div>' +
-        '<div class="btns">' + (inHouse ? '<button class="btn btn-gold" id="b-add" type="button">Add item</button><button class="btn btn-quiet" id="b-edit" type="button">Edit / extend</button><button class="btn btn-quiet" id="b-out" type="button">Check out</button>' : '') + '</div>';
+        '<div class="btns">' + (inHouse ? '<button class="btn btn-gold" id="b-add" type="button">Add item</button><button class="btn btn-line" id="b-shift" type="button">Extend / shift room</button><button class="btn btn-quiet" id="b-edit" type="button">Edit</button><button class="btn btn-quiet" id="b-out" type="button">Check out</button>' : '') + '</div>';
       if (inHouse && s.undoIn && mgr()) h += undoInBox(s.undoIn, s.undoInRooms, !!s.booking);
       if (!inHouse && s.undo) h += s.undo === 'ok' ? '<div class="undo-box"><b>Checked out by mistake?</b><span>If the guest is still staying, bring the room back.</span><button class="btn btn-line" id="b-undo" type="button">' + (rcp() ? 'Ask manager to reverse check-out' : 'Reverse check-out') + '</button></div>' : '';
     } else if (m) {
       h += '<div class="bill"><h3>Bill</h3>' +
-        '<div class="bl sum"><span class="t">Room · ' + s.nights + (s.nights > 1 ? ' nights' : ' night') + ' × ' + inr(s.rate) + '</span><span class="d">' + esc(s.rateNote || 'Agreed rate per night') + '</span><span class="a">' + inr(s.roomTotal + (s.discount || 0)) + '</span></div>' + (s.discount ? '<div class="bl paid"><span class="t">' + esc(s.discText) + '</span><span class="a">− ' + inr(s.discount) + '</span></div>' : '') +
+        (s.legs ? s.legs.filter(function (g) { return g.nights > 0; }).map(function (g) { return '<div class="bl sum"><span class="t">Room ' + g.room + ' · ' + nn(g.nights) + ' × ' + inr(g.rate) + '</span><span class="d">' + esc(dShort(g.from)) + ' to ' + esc(dShort(g.to)) + (g.done ? '' : ' · planned') + (s.rateNote ? ' · ' + esc(s.rateNote) : '') + '</span><span class="a">' + inr(g.nights * g.rate) + '</span></div>'; }).join('') : '<div class="bl sum"><span class="t">Room · ' + s.nights + (s.nights > 1 ? ' nights' : ' night') + ' × ' + inr(s.rate) + '</span><span class="d">' + esc(s.rateNote || 'Agreed rate per night') + '</span><span class="a">' + inr(s.roomTotal + (s.discount || 0)) + '</span></div>') + (s.discount ? '<div class="bl paid"><span class="t">' + esc(s.discText) + '</span><span class="a">− ' + inr(s.discount) + '</span></div>' : '') +
         s.charges.map(function (c) {
           return '<div class="bl tap' + (S.st.fine && c.item === S.st.fine.item ? ' fine' : '') + '" data-charge="' + esc(c.id) + '"><span class="t">' + (c.mats ? esc(itemQty(c)) : esc(c.item) + ' × ' + c.qty) + (isFree(c) ? freeTag(c.note && freeWhy(c.note)) : '') + '</span>' +
             '<span class="d">' + esc(tShort(c.at)) + ' · ' + esc(c.by) + (c.note ? ' · ' + esc(c.note) : '') + '</span><span class="a">' + (isFree(c) ? '₹0' : inr(c.total)) + '</span></div>';
@@ -1105,7 +1115,7 @@
         (can('bills') ? '<button class="btn btn-line" id="b-rcpt" type="button">Payment receipt</button>' : '') +
         (S.st.fine && (inHouse || approver()) ? '<button class="btn btn-danger" id="b-fine" type="button">Add fine ' + inr(S.st.fine.amount) + '</button>' : '') +
         (s.paid > 0 ? '<button class="btn btn-quiet" id="b-ref" type="button">' + (s.balance < 0 ? 'Refund ' + inr(-s.balance) : 'Refund money') + '</button>' : '') +
-        (inHouse ? '<button class="btn btn-quiet" id="b-edit" type="button">Edit / extend</button><button class="btn btn-quiet" id="b-out" type="button">Check out</button>' : '') + '</div>';
+        (inHouse ? '<button class="btn btn-line" id="b-shift" type="button">Extend / shift room</button><button class="btn btn-quiet" id="b-edit" type="button">Edit</button><button class="btn btn-quiet" id="b-out" type="button">Check out</button>' : '') + '</div>';
       if (inHouse && s.undoIn) h += undoInBox(s.undoIn, s.undoInRooms, !!s.booking);
       if (!inHouse && s.undo) h += s.undo === 'ok'
         ? '<div class="undo-box"><b>Checked out by mistake?</b><span>If the guest is still staying, bring the room back.</span><button class="btn btn-line" id="b-undo" type="button">' + (rcp() ? 'Ask manager to reverse check-out' : 'Reverse check-out') + '</button></div>'
@@ -1145,6 +1155,8 @@
     if ((b = $('#b-rcpt', body))) b.onclick = function () { openReceipt({ stay: s.id }); };
     if ((b = $('#b-fine', body))) b.onclick = function () { openFine(s, body); };
     if ((b = $('#b-edit', body))) b.onclick = function () { openEdit(s, body); };
+    if ((b = $('#b-shift', body))) b.onclick = function () { openShift(s, body); };
+    wireLegBox(s, body);
     if ((b = $('#b-ref', body))) b.onclick = function () { openRefund('stay', s, body); };
     if (m) $$('[data-pay].tap', body).forEach(function (row) { row.onclick = function () { var p = s.payments.filter(function (x) { return x.id === row.dataset.pay; })[0]; if (p) openVoid(p, 'stay', body); }; });
     if ((b = $('#b-out', body))) b.onclick = function () { openCheckOut(s, body); };
@@ -2122,9 +2134,112 @@
     };
   }
 
+  /* ---------- Extend a stay / shift the guest to another room (owner, 30 Dec 2026) ---------- */
+  /* the rooms of a stay with their nights and rate, for any dates: [{room, from, to, nights, rate}] */
+  function legRows(s, cin, cout, rates) {
+    var L = s.legs && s.legs.length ? s.legs : [{ room: s.room, from: cin, rate: s.rate }];
+    function cl(d) { return d < cin ? cin : d > cout ? cout : d; }
+    return L.map(function (g, i) { var a = i ? cl(g.from) : cin, b = i < L.length - 1 ? cl(L[i + 1].from) : cout; return { room: g.room, from: a, to: b, nights: Math.max(0, nights(a, b)), rate: Number(rates ? rates[i] : g.rate) || 0 }; }).filter(function (g) { return g.nights > 0; });
+  }
+  function legTotal(rows) { return rows.reduce(function (a, g) { return a + g.nights * g.rate; }, 0); }
+  function rateFields(s, id, label) { // one rate, or one for each room of the stay
+    if (!s.legs) return field(label, '<input class="input" id="' + id + '" inputmode="numeric" value="' + esc(s.rate) + '">');
+    return '<input type="hidden" id="' + id + '" value="' + esc(s.rate) + '">' + s.legs.map(function (g, i) {
+      return g.nights > 0 ? field(label.replace('per night', 'per night · Room ' + g.room + ' (' + dShort(g.from) + ' to ' + dShort(g.to) + ')'), '<input class="input" data-legr="' + i + '" inputmode="numeric" value="' + esc(g.rate) + '">') : ''; }).join('');
+  }
+  function rateRead(s, id, root) { return s.legs.map(function (g, i) { var x = $('[data-legr="' + i + '"]', root); return x ? Number(x.value.replace(/\D/g, '')) || 0 : g.rate; }); }
+  function legBox(s) {
+    if (!s.legs) return '';
+    var rows = s.legs.filter(function (g) { return g.nights > 0; }), x = s.shift, h = '';
+    if (rows.length > 1) h += '<div class="note"><b>Rooms during this stay</b>' + rows.map(function (g) { return 'Room ' + g.room + ' · ' + esc(dShort(g.from)) + ' to ' + esc(dShort(g.to)) + ' · ' + nn(g.nights) + (g.done ? '' : ' (planned)'); }).join('<br>') + '</div>';
+    if (x) h += '<div class="note gold" id="legbox"><b>' + (x.due ? 'Shifts to room ' + x.room + (x.on < S.st.today ? ' (was due ' + esc(dShort(x.on)) + ')' : ' today') : 'Shifts to room ' + x.room + ' on ' + esc(dShort(x.on))) + '</b>' +
+      (x.due ? (x.status === 'Ready' ? 'Room ' + x.room + ' is ready. Tap when the guest has moved.' : x.status === 'Occupied' ? 'Room ' + x.room + ' still has a guest. Check them out and clean it first.' : 'Room ' + x.room + ' must be cleaned first.') : 'Room ' + x.room + ' is kept for this guest on the calendar.') +
+      (mgr() ? (x.due && x.status === 'Ready' ? '<div class="field"><span>Room ' + s.room + ' after the shift</span>' + seg('sh-from', ['Needs cleaning', 'Back to ready'], 'Needs cleaning') + '</div><button class="btn btn-gold big-cta" type="button" id="sh-now">Shift now to room ' + x.room + '</button>' : '') + '<button class="btn btn-quiet" type="button" id="sh-no">' + (x.ext ? 'Cancel these extra nights' : 'Cancel the shift') + '</button><p class="err" id="sh-err" role="alert"></p>' : '') + '</div>';
+    return h;
+  }
+  function wireLegBox(s, body) {
+    var x = $('#legbox', body), b; if (!x) return; wireSegs(x);
+    if ((b = $('#sh-now', x))) b.onclick = function () { var ready = segVal(x, 'sh-from') === 'Back to ready'; submit(b, $('#sh-err', x), 'deskShiftNow', { id: s.id, fromReady: ready }, function (r) { shifted(s, r, ready, body); }); };
+    var c = $('#sh-no', x); if (c) c.onclick = function () { if (!c.dataset.sure) { c.dataset.sure = 1; c.textContent = 'Tap again: ' + (s.shift.ext ? 'guest leaves on ' + dShort(s.shift.on) : 'guest stays in room ' + s.room); return; } submit(c, $('#sh-err', x), 'deskShiftCancel', { id: s.id }, function (r) { toast('Shift cancelled'); X.cal = null; drawStay(body, r.stay); refresh(); }); };
+  }
+  function shifted(s, r, ready, body) { vibrate(); toast('Shifted to room ' + r.stay.room + '. Room ' + s.room + (ready ? ' is ready again.' : ' needs cleaning.')); X.cal = null; drawStay(body, r.stay); var t = body.parentNode && $('h2,.sh-t', body.parentNode); if (t && !body.contains(t)) t.textContent = 'Room ' + r.stay.room; refresh(); }
+  function openShift(s, parentBody) {
+    var t = S.st.today, body = openSheet('Extend / shift · Room ' + s.room), M = ['Extend, same room', 'Extend, other room'], D = null, pick = 0, seq = 0, typed = false;
+    var minD = s.checkin; (s.legs || []).forEach(function (g, i) { if (i && g.done) minD = g.from; });
+    var canShift = s.checkout > t || s.checkout > addDays(minD, 1); if (canShift) M.push('Shift room');
+    var maxD = addDays(s.checkout, -1), defD = t < minD ? minD : t > maxD ? maxD : t;
+    body.innerHTML = '<div class="note"><b>' + esc(s.guest) + '</b>Room ' + s.room + ' · ' + esc(dShort(s.checkin)) + ' to ' + esc(dShort(s.checkout)) + (s.comp ? ' · free stay' : ' · ' + inr(s.rate) + ' per night') + '</div>' +
+      '<div class="field"><span>What do you want to do?</span>' + seg('sx-m', M, M[0]) + '</div>' +
+      '<div class="field" id="sx-nw"><span>Extra nights</span>' + stepper('sx-n', 1, 1, 60) + '</div>' +
+      '<div id="sx-dw" hidden>' + field('In the new room from the night of', '<input class="input" type="date" id="sx-d" min="' + esc(minD) + '" max="' + esc(maxD) + '" value="' + esc(defD) + '">') + '</div>' +
+      '<div class="field" id="sx-rw" hidden><span id="sx-rl">New room</span><div class="pick" id="sx-r"></div></div>' +
+      (s.comp ? '' : '<div class="field" id="sx-pw" hidden><span>Price in the new room</span>' + seg('sx-p', ['Same price', 'Different price'], 'Same price') + '<div id="sx-ow" hidden><input class="input" id="sx-o" inputmode="numeric" aria-label="Price per night in the new room"><small class="small" id="sx-oh"></small></div></div>') +
+      '<div class="field" id="sx-tw" hidden><span>When does the guest move?</span>' + seg('sx-t', ['Now', 'Later'], 'Later') + '<small class="small" id="sx-th"></small></div>' +
+      '<div class="field" id="sx-fw" hidden><span>Room ' + s.room + ' after the shift</span>' + seg('sx-f', ['Needs cleaning', 'Back to ready'], 'Needs cleaning') + '</div>' +
+      '<div class="calc" id="sx-c"></div>' + (rcp() ? '<div id="sx-ww" hidden>' + field('Reason for this price (goes to the manager)', '<input class="input" id="sx-w" maxlength="200">', true) + '</div>' : '') +
+      '<p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" id="go" type="button">Save</button>';
+    function mode() { return M.indexOf(segVal(body, 'sx-m')); }
+    function ask() { return { id: s.id, mode: mode() === 2 ? 'shift' : 'extend', nights: Number($('#sx-n', body).textContent), from: $('#sx-d', body).value }; }
+    function load() {
+      var me = ++seq; D = null; draw();
+      api('deskShiftRooms', ask()).then(function (r) { if (me !== seq) return; D = r; $('#err', body).textContent = ''; var x = room(); if (!x || !x.free) pick = 0; draw(); }, function (e) { if (me === seq) $('#err', body).textContent = errText(e); });
+    }
+    function room() { return D && D.rooms.filter(function (r) { return r.room === pick; })[0]; }
+    function same() { return !s.comp && segVal(body, 'sx-p') !== 'Different price'; }
+    function price() { return s.comp ? 0 : same() ? D.rate : Number($('#sx-o', body).value.replace(/\D/g, '')) || 0; }
+    function draw() {
+      var m = mode(), other = m > 0, x = room(), can0 = !!D, now = false;
+      $('#sx-nw', body).hidden = m === 2; $('#sx-dw', body).hidden = m !== 2; $('#sx-rw', body).hidden = !other;
+      if ($('#sx-pw', body)) $('#sx-pw', body).hidden = !(other && x);
+      if (D && other) {
+        $('#sx-rl', body).textContent = 'New room · ' + dShort(D.from) + ' to ' + dShort(D.to);
+        $('#sx-r', body).innerHTML = D.rooms.map(function (r) { var ok = r.free && r.room !== D.room; return '<button type="button" data-room="' + r.room + '" aria-pressed="' + (r.room === pick) + '"' + (ok ? '' : ' disabled') + (r.why ? ' title="' + esc(r.why) + '"' : '') + '><b>' + r.room + '</b><small>' + esc(r.room === D.room ? 'Now' : ok ? r.type.replace('Deluxe ', '') : 'Taken') + '</small></button>'; }).join('');
+      }
+      if (x && !s.comp) {
+        var o = $('#sx-o', body); $('#sx-ow', body).hidden = same(); if (!typed) o.value = x.usual;
+        $('#sx-oh', body).textContent = 'Usual price of room ' + x.room + ': ' + inr(x.usual) + ' per night';
+      }
+      var today0 = other && x && D && D.from <= t; $('#sx-tw', body).hidden = !today0;
+      if (today0) {
+        var rd = x.status === 'Ready'; $$('[data-seg="sx-t"] button', body)[0].disabled = !rd;
+        if (!rd) $$('[data-seg="sx-t"] button', body).forEach(function (b, i) { b.setAttribute('aria-pressed', i === 1); });
+        $('#sx-th', body).textContent = rd ? 'Later: tap “Shift now” in the room when the guest moves.' : x.status === 'Occupied' ? 'Room ' + x.room + ' still has a guest. Tap “Shift now” after it is free and cleaned.' : 'Room ' + x.room + ' must be cleaned first, then tap “Shift now”.';
+        now = segVal(body, 'sx-t') === 'Now';
+      }
+      $('#sx-fw', body).hidden = !now;
+      var c = $('#sx-c', body), go = $('#go', body); go.disabled = true; c.innerHTML = '';
+      if (!D) { c.textContent = 'Checking the rooms…'; return; }
+      if (!other) {
+        var r0 = D.rooms.filter(function (r) { return r.room === D.room; })[0];
+        if (!r0.free) { c.innerHTML = 'Room ' + r0.room + ' is taken from ' + esc(dShort(D.from)) + ' (' + esc(r0.why) + '). Choose <b>Extend, other room</b>.'; return; }
+      } else if (!x) { c.textContent = 'Pick the new room.'; return; }
+      var rows = (s.legs && s.legs.length ? s.legs : [{ room: s.room, from: s.checkin, rate: s.rate, done: true }]).filter(function (g) { return m !== 2 || g.done || g.from < D.from; }).map(function (g) { return { room: g.room, from: g.from, rate: g.rate }; });
+      if (other) rows.push({ room: x.room, from: D.from, rate: price() });
+      rows = legRows({ legs: rows }, s.checkin, D.to); var tot = legTotal(rows);
+      c.innerHTML = rows.map(function (g) { return 'Room ' + g.room + ' · ' + esc(dShort(g.from)) + ' to ' + esc(dShort(g.to)) + ' · ' + nn(g.nights) + (s.comp ? '' : ' × ' + inr(g.rate)); }).join('<br>') + (s.comp ? '' : '<br>Room total <b>' + inr(tot) + '</b>' + discLine(s, tot));
+      var special = other && !s.comp && price() !== D.rate && price() !== x.usual; if ($('#sx-ww', body)) $('#sx-ww', body).hidden = !special;
+      go.disabled = other && !s.comp && !(price() > 0);
+      go.textContent = rcp() && special ? 'Send for approval' : m === 0 ? 'Extend to ' + dShort(D.to) : now ? 'Shift now to room ' + x.room : m === 1 ? 'Extend in room ' + x.room : 'Plan the shift to room ' + x.room;
+    }
+    wireSegs(body, draw);
+    $('[data-seg="sx-m"]', body).onclick = function (e) { var b = e.target.closest('button'); if (!b) return; $$('button', this).forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); pick = 0; load(); };
+    wireSteppers(body, load); $('#sx-d', body).onchange = load;
+    $('#sx-r', body).onclick = function (e) { var b = e.target.closest('button'); if (!b || b.disabled) return; pick = Number(b.dataset.room); typed = false; draw(); };
+    if ($('#sx-o', body)) $('#sx-o', body).oninput = function () { typed = true; draw(); };
+    load();
+    $('#go', body).onclick = function () {
+      var d = ask(), other = mode() > 0, ready = segVal(body, 'sx-f') === 'Back to ready';
+      if (other) { d.room = pick; d.same = !s.comp && same(); if (!d.same && !s.comp) d.rate = price(); d.now = !$('#sx-tw', body).hidden && segVal(body, 'sx-t') === 'Now'; d.fromReady = d.now && ready; }
+      if ($('#sx-w', body)) d.reason = $('#sx-w', body).value;
+      submit(this, $('#err', body), 'deskShift', d, function (r) {
+        closeSheet(); if (r.moved) return shifted(s, r, ready, parentBody);
+        vibrate(); toast(!other ? 'Extended to ' + dShort(r.stay.checkout) : 'Saved: room ' + d.room + ' from ' + dShort(D.from)); X.cal = null; drawStay(parentBody, r.stay); refresh();
+      });
+    };
+  }
+
   function openEdit(s, parentBody) {
     var body = openSheet('Edit stay · Room ' + s.room);
-    var free = S.st.rooms.filter(function (r) { return r.status === 'Ready'; });
     body.innerHTML = field('Guest name', '<input class="input" id="f-guest" maxlength="80" value="' + esc(s.guest) + '">', true) +
       field('Phone', nkPhoneHtml('f-phone', s.phone || '')) + waConsentHtml(s.waOk ? true : s.phone ? false : undefined, s.waOffers, true) +
       '<div class="field"><span>Guests</span>' + stepper('f-guests', s.guests, 1, 20) + '</div>' + compBox() +
@@ -2132,27 +2247,27 @@
       field('Check-out', '<input class="input" type="date" id="f-out" value="' + esc(s.checkout) + '">') + '</div>' +
       '<div class="btns"><button class="btn btn-quiet" type="button" id="x1">+1 night</button><button class="btn btn-quiet" type="button" id="x2">+2 nights</button></div>' +
       (s.comp ? field('Free stay reference', '<input class="input" id="f-cref" maxlength="120" value="' + esc(s.compRef || '') + '">') + '<input type="hidden" id="f-rate" value=""><input type="hidden" id="f-rnote" value="">' :
-      field('Agreed rate per night (₹)', '<input class="input" id="f-rate" inputmode="numeric" value="' + s.rate + '">') +
+      rateFields(s, 'f-rate', 'Agreed rate per night (₹)') +
       field('Rate note', '<input class="input" id="f-rnote" maxlength="160" value="' + esc(s.rateNote || '') + '">') + discBox(s)) +
       (!s.comp && rcp() ? '<p class="small">Changing the rate or the discount needs a manager\'s approval. Write why below.</p>' + field('Reason for the change', '<input class="input" id="f-why" maxlength="200">') : '') +
       '<div class="calc" id="calc"></div>' +
-      field('Move to another room', '<select class="input" id="f-room"><option value="">Stay in room ' + s.room + '</option>' + free.map(function (r) { return '<option value="' + r.room + '">Room ' + r.room + ' · ' + esc(r.type) + '</option>'; }).join('') + '</select>') +
-      '<div class="field" id="f-fromw" hidden><span>Room ' + s.room + ' after the move</span>' + seg('fromst', ['Needs cleaning', 'Back to ready'], 'Needs cleaning') + '<small class="small">Back to ready: the guest did not use it, nothing changes there.</small></div>' +
+      '<p class="small">To give the guest another room, close this and tap “Extend / shift room”.</p>' +
       field('Notes', '<textarea class="input" id="f-notes" rows="2" maxlength="300">' + esc(s.notes || '') + '</textarea>') +
       (s.comp ? '' : '<details class="billx" open><summary>Company bill (GST)</summary>' + gstBox('f', s) + field('Email for the bill', '<input class="input" id="f-mail" type="email" inputmode="email" autocomplete="off" maxlength="80" value="' + esc(s.email || '') + '" placeholder="Optional">') + '</details>') +
       '<p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" id="go" type="button">Save changes</button>';
     if (!s.comp) wireGst('f', body);
     function calc() {
       var n = nights($('#f-in', body).value, $('#f-out', body).value), rate = Number($('#f-rate', body).value.replace(/\D/g, '')) || 0;
+      if (n > 0 && s.legs && !s.comp) { var rows = legRows(s, $('#f-in', body).value, $('#f-out', body).value, rateRead(s, 'f-rate', body)), sum = legTotal(rows); $('#calc', body).innerHTML = rows.map(function (g) { return 'Room ' + g.room + ': ' + nn(g.nights) + ' × ' + inr(g.rate); }).join('<br>') + ' = <b>' + inr(sum) + '</b>' + discLine(discRead(body), sum); return; }
       $('#calc', body).innerHTML = n > 0 ? (s.comp ? n + (n > 1 ? ' nights' : ' night') + ' · free stay' : n + (n > 1 ? ' nights' : ' night') + ' × ' + inr(rate) + ' = <b>' + inr(n * rate) + '</b>' + discLine(discRead(body), n * rate)) : 'Check-out must be after check-in';
     }
     if (!s.comp) discWire(body, function () { calc(); });
     ['#f-in', '#f-out', '#f-rate'].forEach(function (x) { $(x, body).addEventListener('input', calc); });
+    $$('[data-legr]', body).forEach(function (x) { x.addEventListener('input', calc); });
     $('#x1', body).onclick = function () { $('#f-out', body).value = addDays($('#f-out', body).value, 1); calc(); };
     $('#x2', body).onclick = function () { $('#f-out', body).value = addDays($('#f-out', body).value, 2); calc(); };
     wireSteppers(body, function () { compDraw(body, Number($('#f-guests', body).textContent)); }); calc(); compDraw(body, s.guests, s.companions || []);
     wireSegs(body);
-    $('#f-room', body).addEventListener('change', function () { $('#f-fromw', body).hidden = !this.value; });
     $('#go', body).onclick = function () {
       var d = { id: s.id, companions: compVal(body), guest: $('#f-guest', body).value, phone: nkPhoneVal('f-phone', body), guests: Number($('#f-guests', body).textContent),
         checkin: $('#f-in', body).value, checkout: $('#f-out', body).value, rate: $('#f-rate', body).value.replace(/[^\d]/g, ''), rateNote: $('#f-rnote', body).value, notes: $('#f-notes', body).value };
@@ -2160,10 +2275,9 @@
       if (s.comp) { delete d.rate; delete d.rateNote; d.compRef = $('#f-cref', body).value; } else Object.assign(d, discRead(body), gstVals('f', body), { email: $('#f-mail', body).value.trim() });
       var wok2 = waConsentVal(body, d.phone); if (wok2 != null) { d.waOk = wok2; d.waOffers = wok2 && segVal(body, 'waoff') === 'Yes'; }
       if ($('#f-why', body)) d.reason = $('#f-why', body).value;
-      if ($('#f-room', body).value) { d.room = Number($('#f-room', body).value); d.fromReady = segVal(body, 'fromst') === 'Back to ready'; }
+      if (s.legs && !s.comp) { d.legRates = rateRead(s, 'f-rate', body); delete d.rate; }
       submit(this, $('#err', body), 'deskUpdateStay', d, function (res) {
-        toast(d.room ? 'Moved to room ' + d.room + '. Room ' + s.room + (d.fromReady ? ' is ready again.' : ' needs cleaning.') : 'Stay updated');
-        if (d.room) { after(2); return; }
+        toast('Stay updated');
         closeSheet(); drawStay(parentBody, res.stay);
       });
     };
@@ -2199,10 +2313,12 @@
       '<p class="err" id="err" role="alert"></p><div id="conf"></div>' +
       '<button class="btn btn-gold big-cta" id="go" type="button">Check out and make bill</button>' +
       '<p class="small">After check-out the room turns red until someone marks it as cleaned.</p>';
-    function bal() { var nn = Number($('#f-n', body).textContent); return nn * s.rate - discCut(s, nn * s.rate) + extrasFor(s, nn) - s.paid; }
+    function bal() { var nn = Number($('#f-n', body).textContent); var g = legTotal(outRows(nn)); return g - discCut(s, g) + extrasFor(s, nn) - s.paid; }
+    function outRows(n) { return legRows(Object.assign({}, s, { legs: s.legs && s.legs.filter(function (g) { return g.done; }) }), s.checkin, addDays(s.checkin, n)); } // a shift that is still planned does not count: the guest is leaving
     function sum() {
       var nn = Number($('#f-n', body).textContent), b = bal();
-      $('#sum', body).innerHTML = '<div class="bl"><span class="t">Room · ' + nn + ' × ' + inr(s.rate) + '</span><span class="a">' + inr(nn * s.rate) + '</span></div>' + (discCut(s, nn * s.rate) ? '<div class="bl paid"><span class="t">' + esc(s.discText) + '</span><span class="a">− ' + inr(discCut(s, nn * s.rate)) + '</span></div>' : '') +
+      var rows = outRows(nn), g = legTotal(rows);
+      $('#sum', body).innerHTML = rows.map(function (x) { return '<div class="bl"><span class="t">Room ' + (rows.length > 1 ? x.room + ' ' : '') + '· ' + x.nights + ' × ' + inr(x.rate) + '</span><span class="a">' + inr(x.nights * x.rate) + '</span></div>'; }).join('') + (discCut(s, g) ? '<div class="bl paid"><span class="t">' + esc(s.discText) + '</span><span class="a">− ' + inr(discCut(s, g)) + '</span></div>' : '') +
         '<div class="bl"><span class="t">Extras</span><span class="a">' + inr(extrasFor(s, nn)) + '</span></div><div class="bl paid"><span class="t">Paid</span><span class="a">− ' + inr(s.paid) + '</span></div>' +
         '<div class="bl due"><span class="t">' + (b > 0 ? 'Collect now' : b < 0 ? 'Refund to guest' : 'Fully paid') + '</span><span class="a">' + inr(Math.abs(b)) + '</span></div>';
       $('#conf', body).innerHTML = ''; var g = $('#go', body); if (g) g.hidden = false;
@@ -2983,7 +3099,9 @@
     var leaving = inHouse.filter(function (r) { return r.stay.leavesToday; });
     var dirty = st.rooms.filter(function (r) { return r.status === 'Needs cleaning'; });
     function row(r) { return '<div class="bl tap" data-room="' + r.room + '"><span class="t">Room ' + r.room + ' · ' + esc(r.stay.guest) + '</span><span class="d">' + r.stay.guests + ' guests · ' + esc(dShort(r.stay.checkin)) + ' to ' + esc(dShort(r.stay.checkout)) + '</span><span class="a">' + (r.stay.balance > 0 ? inr(r.stay.balance) + ' due' : 'Paid') + '</span></div>'; }
-    var arrivals = '<div class="panel"><div class="sec-h"><h2>Arriving</h2><span class="small">confirmed bookings</span></div><div class="list">' + (st.arrivals.length ? st.arrivals.map(function (b) {
+    var shifting = inHouse.filter(function (r) { return r.stay.shift && r.stay.shift.on <= st.today; });
+    var shiftP = shifting.length ? '<div class="panel attn"><div class="sec-h"><h2>Shifting rooms today</h2></div><div class="list">' + shifting.map(function (r) { return '<div class="bl tap" data-room="' + r.room + '"><span class="t">Room ' + r.room + ' → Room ' + r.stay.shift.room + ' · ' + esc(r.stay.guest) + '</span><span class="d">' + (r.stay.shift.on < st.today ? 'was due ' + esc(dShort(r.stay.shift.on)) : 'today') + '</span><span class="a"><span class="pill gold">Open</span></span></div>'; }).join('') + '</div></div>' : '';
+    var arrivals = shiftP + '<div class="panel"><div class="sec-h"><h2>Arriving</h2><span class="small">confirmed bookings</span></div><div class="list">' + (st.arrivals.length ? st.arrivals.map(function (b) {
       return '<div class="bl tap" data-booking="' + esc(b.id) + '"><span class="t">' + esc(b.guest) + ' · Room ' + b.rooms.join(', ') + '</span><span class="d">' + (b.comp === HOLD ? '' : b.guests + ' guests · ') + (b.checkin < st.today ? 'was due ' + esc(dShort(b.checkin)) : 'today') + (b.comp === HOLD ? ' · on hold' : ' · advance ' + inr(b.advancePaid)) + '</span><span class="a"><span class="pill gold">' + (b.comp === HOLD ? 'Open' : 'Check in') + '</span></span></div>';
     }).join('') : '<div class="bl"><span class="d">No booked arrivals today</span></div>') + '</div></div>';
     var leavingP = '<div class="panel"><div class="sec-h"><h2>Leaving today</h2></div><div class="list">' + (leaving.length ? leaving.map(row).join('') : '<div class="bl"><span class="d">No one leaves today</span></div>') + '</div></div>';
@@ -3135,7 +3253,7 @@
         c.bars.filter(function (b) { return b.room === r.room; }).forEach(function (b) {
           var s0 = Math.max(0, nights(c.from, b.from)), e0 = Math.min(c.days, nights(c.from, b.to));
           if (e0 <= s0) return;
-          g += '<button type="button" class="cal-bar b-' + (b.comp === HOLD ? 'hold' : b.kind) + (nights(c.from, b.from) < 0 ? ' cut-l' : '') + (nights(c.from, b.to) > c.days ? ' cut-r' : '') + '" style="grid-row:' + row + ';grid-column:' + (s0 + 2) + ' / ' + (e0 + 2) + '" data-kind="' + b.kind + '" data-id="' + esc(b.id) + '" title="' + esc(b.guest + ' · ' + dShort(b.from) + ' to ' + dShort(b.to)) + '">' + (b.comp === HOLD ? 'Hold: ' : '') + esc(b.guest) + (b.guests && b.comp !== HOLD ? ' · ' + b.guests : '') + '</button>';
+          g += '<button type="button" class="cal-bar b-' + (b.comp === HOLD ? 'hold' : b.kind) + (nights(c.from, b.from) < 0 ? ' cut-l' : '') + (nights(c.from, b.to) > c.days ? ' cut-r' : '') + '" style="grid-row:' + row + ';grid-column:' + (s0 + 2) + ' / ' + (e0 + 2) + '" data-kind="' + b.kind + '" data-id="' + esc(b.id) + '" title="' + esc(b.guest + ' · ' + dShort(b.from) + ' to ' + dShort(b.to) + (b.shift ? ' · ' + b.shift : '')) + '">' + (b.comp === HOLD ? 'Hold: ' : '') + esc(b.guest) + (b.guests && b.comp !== HOLD ? ' · ' + b.guests : '') + '</button>';
         });
       });
       var fr = c.rooms.length + 2;
@@ -3202,9 +3320,9 @@
       '<div class="counts"><div class="count c-ready"><b>' + fr + '</b><span>Free</span></div><div class="count c-arr"><b>' + bk + '</b><span>Booked</span></div><div class="count c-occ"><b>' + occ + '</b><span>' + (d < c.today ? 'Stayed' : 'Staying') + '</span></div><div class="count"><b>' + rows.length + '</b><span>Rooms</span></div></div>' +
       '<div class="list daylist">' + rows.map(function (o) {
         var x = o.x, k = x ? (x.comp === HOLD ? 'hold' : x.kind === 'booked' ? 'arr' : x.kind === 'past' ? 'past' : 'occ') : (d === c.today && o.r.status === 'Needs cleaning' ? 'dirty' : 'ready');
-        var label = x ? (x.kind === 'booked' ? (x.comp === HOLD ? 'On hold' : x.comp ? 'Reserved · free' : 'Booked') : x.kind === 'past' ? 'Stayed' : 'Staying') : (k === 'dirty' ? 'Free · to clean' : 'Free');
+        var label = x ? (x.kind === 'booked' ? (x.comp === HOLD ? 'On hold' : x.comp ? 'Reserved · free' : 'Booked') : x.kind === 'past' ? 'Stayed' : x.planned ? 'Shifting in' : 'Staying') : (k === 'dirty' ? 'Free · to clean' : 'Free');
         return '<div class="bl' + (x || mgr() ? ' tap' : '') + ' k-' + k + '"' + (x ? ' data-bar="1" data-kind="' + x.kind + '" data-id="' + esc(x.id) + '"' : mgr() ? ' data-new="' + o.r.room + '"' : '') + '>' +
-          '<span class="t"><i class="dot"></i>Room ' + o.r.room + ' · ' + esc(o.r.type.replace('Deluxe ', '')) + '</span><span class="d">' + (x ? esc(x.guest) + ' · ' + esc(dShort(x.from)) + ' to ' + esc(dShort(x.to)) : esc(o.r.beds) + (out[o.r.room] ? ' · after today’s check-out' : '')) + '</span><span class="a">' + label + '</span></div>';
+          '<span class="t"><i class="dot"></i>Room ' + o.r.room + ' · ' + esc(o.r.type.replace('Deluxe ', '')) + '</span><span class="d">' + (x ? esc(x.guest) + ' · ' + esc(dShort(x.from)) + ' to ' + esc(dShort(x.to)) + (x.shift ? ' · shifts ' + esc(x.shift) : '') : esc(o.r.beds) + (out[o.r.room] ? ' · after today’s check-out' : '')) + '</span><span class="a">' + label + '</span></div>';
       }).join('') + '</div></div>';
   }
   document.addEventListener('click', function (e) {
@@ -3942,7 +4060,7 @@
   }
 
   /* ---------- Approvals (managers) / My requests (reception) ---------- */
-  var TYPE_LABEL = { editCharge: 'Bill item', refund: 'Refund', voidPayment: 'Payment correction', payAmount: 'Payment amount change', updateStay: 'Rate change', bookingUpdate: 'Rate change', bookingCancel: 'Cancellation', bookingCloseEdit: 'Cancellation changed', bookingReopen: 'Cancellation reversed', bookingRefund: 'Refund', undoCheckout: 'Reverse check-out', undoCheckin: 'Reverse check-in' };
+  var TYPE_LABEL = { editCharge: 'Bill item', refund: 'Refund', voidPayment: 'Payment correction', payAmount: 'Payment amount change', updateStay: 'Rate change', bookingUpdate: 'Rate change', bookingCancel: 'Cancellation', bookingCloseEdit: 'Cancellation changed', bookingReopen: 'Cancellation reversed', bookingRefund: 'Refund', undoCheckout: 'Reverse check-out', undoCheckin: 'Reverse check-in', shift: 'Room shift price' };
   var REQ = null;
   function viewApprovals(v) {
     var title = approver() ? 'Approvals' : 'My requests';
@@ -4089,17 +4207,17 @@
         if (!er) return;
         /* room */
         er.className = '';
-        er.innerHTML = field('Rate per night (₹, incl. GST)', '<input class="input" id="e-rate" inputmode="numeric" value="' + esc(st.rate) + '">') +
+        er.innerHTML = rateFields(st, 'e-rate', 'Rate per night (₹, incl. GST)') +
           field('Discount name on the bill (optional)', '<input class="input" id="e-note" maxlength="60" value="' + esc(/^Booking /.test(st.rateNote || '') ? '' : st.rateNote || '') + '" placeholder="e.g. Festival offer, Repeat guest">') + discBox(st) +
           '<div class="field"><span>Check-in</span><div class="input ro">' + esc(dShort(st.checkin)) + '</div></div>' +
           field('Check-out date', '<input class="input" id="e-out" type="date" value="' + esc(st.checkout) + '" min="' + esc(st.checkin) + '">') +
           '<div class="field"><span>Guests</span>' + stepper('e-g', st.guests, 1, 20) + '</div>' +
-          '<p class="small">Now: ' + st.nights + ' night' + (st.nights > 1 ? 's' : '') + ' × ' + inr(st.rate) + (st.discount ? ' − ' + inr(st.discount) + ' discount' : '') + ' = ' + inr(st.roomTotal) + '. The usual price stays on the bill and the difference shows as a discount.</p>' +
+          '<p class="small">Now: ' + st.nights + ' night' + (st.nights > 1 ? 's' : '') + (st.legs ? '' : ' × ' + inr(st.rate)) + (st.discount ? ' − ' + inr(st.discount) + ' discount' : '') + ' = ' + inr(st.roomTotal) + '. The usual price stays on the bill and the difference shows as a discount.</p>' +
           '<p class="err" id="e-rerr" role="alert"></p><button class="btn btn-gold" type="button" id="e-rsave">Save room changes</button>';
         wireSegs(er); wireSteppers(er); discWire(er);
         $('#e-rsave', er).onclick = function () {
           var x = this; busy(x, true); $('#e-rerr', er).textContent = '';
-          api('deskUpdateStay', { id: st.id, discKind: discRead(er).discKind, discVal: discRead(er).discVal, rate: $('#e-rate', er).value.replace(/\D/g, ''), rateNote: $('#e-note', er).value.trim(), checkout: $('#e-out', er).value, guests: Number($('#e-g', er).textContent) })
+          api('deskUpdateStay', { id: st.id, discKind: discRead(er).discKind, discVal: discRead(er).discVal, rate: st.legs ? undefined : $('#e-rate', er).value.replace(/\D/g, ''), legRates: st.legs ? rateRead(st, 'e-rate', er) : undefined, rateNote: $('#e-note', er).value.trim(), checkout: $('#e-out', er).value, guests: Number($('#e-g', er).textContent) })
             .then(function () { return refresh(b, 'Room changes saved. Bill, sales and member points are updated.'); }, function (e) { busy(x, false); $('#e-rerr', er).textContent = errText(e); });
         };
         /* items: quantity, free or paid, and the total the guest actually paid */
@@ -4614,7 +4732,7 @@
 
   /* ---------- Change log (owner only, new server): who changed what ---------- */
   var CL = { rows: null, who: '', more: true, people: [] };
-  var CL_ACT = { deskCheckIn: 'Check-in', deskCheckOut: 'Check-out', deskUpdateStay: 'Edit stay', deskCharge: 'Item added', deskEditCharge: 'Item changed', deskPay: 'Payment', deskRefund: 'Refund', deskVoidPayment: 'Payment cancelled',
+  var CL_ACT = { deskCheckIn: 'Check-in', deskCheckOut: 'Check-out', deskUpdateStay: 'Edit stay', deskShift: 'Extend / shift room', deskShiftNow: 'Guest shifted room', deskShiftCancel: 'Room shift cancelled', deskCharge: 'Item added', deskEditCharge: 'Item changed', deskPay: 'Payment', deskRefund: 'Refund', deskVoidPayment: 'Payment cancelled',
     deskPayAmount: 'Payment amount changed', deskBookingSave: 'Booking', deskBookingConfirm: 'Booking confirmed', deskBookingCancel: 'Booking cancelled', deskBookingCloseEdit: 'Cancellation changed', deskBookingReopen: 'Cancellation reversed', deskBookingUpdate: 'Booking changed', deskRoomStatus: 'Room status', deskServiceDone: 'Housekeeping',
     deskStock: 'Stock', deskExpenseSave: 'Expense', deskCommissionSave: 'Commission', deskCashMove: 'Cash moved', deskCashCount: 'Cash counted', deskCashRemove: 'Cash entry removed', deskIdSave: 'ID copy', deskItemSave: 'Item / price', deskItemBack: 'Item brought back', deskStaffSave: 'Team', deskApprove: 'Approval', deskKit: 'Free kit', deskBillEdit: 'Bill edited',
     deskOwnBillSave: 'Own bill', timer: 'Automatic (timer)', 'whatsapp-webhook': 'WhatsApp bot', join: 'Member joined (website)', book: 'Booking (website)' };
@@ -4665,6 +4783,7 @@
     ['Housekeeping', [
       ['Guest staying on', 'Housekeeping → the room → Checklist: tick water, towels, dental kit, morning kit, bathroom, both dustbins, floor, bedding. "Housekeeping done" works only when all is ticked.'],
       ['After check-out (red room)', 'Tap the red room → Open cleaning checklist → tick everything fresh → "Room is ready". The room turns green.'],
+      ['Extend or shift a guest', 'Open the room → Extend / shift room. Extend in the same room, extend in another room, or shift from a chosen night, at the same price or a different one. When the guest really moves, tap “Shift now” in their room. The bill shows each room with its own nights.'],
       ['Giving items', 'Add item → choose the room and the item (water, dental kit, mattress…). Free items are shown as free; stock goes down by itself.'],
       ['Stock', 'Stock shows what is in storage and what to buy (red). Tell reception when something runs out.']]],
     ['Reception', [
