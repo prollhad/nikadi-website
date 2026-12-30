@@ -4663,7 +4663,7 @@
       ['Slow internet?', 'The app keeps working: wait for "Saved" before closing. If something says "Try again", tap the button again; nothing is saved twice.'],
       ['Mistakes', 'Money mistakes (payments, refunds, rates) are corrected, never deleted: tap the payment or item and choose the correction. The owner sees every change.']]],
     ['Housekeeping', [
-      ['Guest staying on', 'Housekeeping → the room → Checklist: tick water, towels, dental kit, bathroom, both dustbins, floor, bedding. "Housekeeping done" works only when all is ticked.'],
+      ['Guest staying on', 'Housekeeping → the room → Checklist: tick water, towels, dental kit, morning kit, bathroom, both dustbins, floor, bedding. "Housekeeping done" works only when all is ticked.'],
       ['After check-out (red room)', 'Tap the red room → Open cleaning checklist → tick everything fresh → "Room is ready". The room turns green.'],
       ['Giving items', 'Add item → choose the room and the item (water, dental kit, mattress…). Free items are shown as free; stock goes down by itself.'],
       ['Stock', 'Stock shows what is in storage and what to buy (red). Tell reception when something runs out.']]],

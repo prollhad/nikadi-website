@@ -17,7 +17,7 @@ var DESK_DAILY_FREE = { 'Water bottle': 2 };
 var DESK_HK_FRESH = 'Put fresh', DESK_HK_KEPT = 'Kept the used ones (tidied)';
 var DESK_HK_WATER = ['No water needed', '1 given', '2 given', '3 given', '4 given'];
 var DESK_EXTRA_NOTE = 'Extra bedding and towels'; // extra linen given to a staying guest: written on the room, never on the bill
-var DESK_HK_STAY = [['water', 'Water bottles', DESK_HK_WATER], ['towels', 'Towels', [DESK_HK_FRESH, DESK_HK_KEPT], { 'Towel': 2, 'Bath mat': 1 }], ['dental', 'Dental kit', ['Not needed', '1 given', '2 given', '3 given']],
+var DESK_HK_STAY = [['water', 'Water bottles', DESK_HK_WATER], ['towels', 'Towels', [DESK_HK_FRESH, DESK_HK_KEPT], { 'Towel': 2, 'Bath mat': 1 }], ['dental', 'Dental kit', ['Not needed', '1 given', '2 given', '3 given']], ['morning', 'Morning kit', ['Not needed', '1 given', '2 given', '3 given']],
   ['bathroom', 'Bathroom cleaned'], ['binRoom', 'Dustbin in the room checked'], ['binToilet', 'Dustbin in the toilet checked'], ['floor', 'Floor cleaned'],
   ['bedding', 'Bedsheet, pillow covers, blanket cover', [DESK_HK_FRESH, DESK_HK_KEPT], { 'Bedsheet (king size)': 1, 'Pillow cover': 2, 'Blanket cover (king size)': 1 }], ['runner', 'Bed runner', [DESK_HK_FRESH, DESK_HK_KEPT], { 'Bed runner': 1 }]];
 var DESK_HK_OUT = [['water', 'Water bottles put in the room', DESK_HK_WATER], ['towels', 'Towels', [DESK_HK_FRESH, DESK_HK_KEPT], { 'Towel': 2, 'Bath mat': 1 }], ['kit', 'Used dental kit / toiletries removed'], ['bathroom', 'Bathroom cleaned'],
@@ -1958,13 +1958,16 @@ function deskCore(db, hooks) {
     if (!serviceDue(s)) fail('no_service_today');
     if (serviceOf(s.id)) fail('already_done');
     if (req.check && req.check.water === true) req.check.water = '2 given'; // an app not yet updated still sends a plain tick
+    if (req.check && req.check.morning == null) req.check.morning = 'Not needed'; // an app not yet updated does not ask about the morning kit
     var checks = hkCheck(DESK_HK_STAY, req.check);
     hkLinen(DESK_HK_STAY, req.check, r.room, me.name);
     var day = nightsBetween(s.checkin, today()) + 1, ids = [], given = [];
     var dk = parseInt(req.check.dental, 10) || 0, extra = dk ? [{ item: 'Dental kit', qty: dk }] : [];
+    var mk = parseInt(req.check.morning, 10) || 0, mkItem = KITS['Morning kit'].filter(function (n) { return find('items', 'item', n); })[0] || 'Morning kit';
+    if (mk) extra.push({ item: mkItem, qty: mk });
     var wq = parseInt(req.check.water, 10) || 0; // how many bottles were really given (0 = guest did not need water): only these leave the stock
     if (wq) extra.unshift({ item: 'Water bottle', qty: wq });
-    dailyFree().filter(function (d) { return d.item !== 'Water bottle'; }).concat(extra).forEach(function (d) {
+    dailyFree().filter(function (d) { return d.item !== 'Water bottle' && KITS['Morning kit'].indexOf(d.item) < 0; }).concat(extra).forEach(function (d) {
       var it = find('items', 'item', d.item), cid = id('C');
       db.add('charges', { id: cid, at: stamp(), stay: s.id, room: r.room, item: d.item, qty: d.qty, price: 0, total: 0, free: 'Yes', note: 'Daily housekeeping (day ' + day + ')', by: me.name, removed: '' });
       if (it && yes(it.track)) moveStock(it, -d.qty, 'Free daily housekeeping', r.room, me.name);
