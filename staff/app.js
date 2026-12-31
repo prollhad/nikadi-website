@@ -1004,18 +1004,26 @@
       return esc(x.tag) + ' · ' + x.pieces + (x.pieces === 1 ? ' piece' : ' pieces') + ' · ' + (x.clear ? 'all received' : { 'Waiting for approval': 'not taken by the laundry yet', 'At laundry': 'at the laundry', 'Return to check': 'back, not counted yet', 'Part returned': 'some not back yet' }[x.status] || 'difference to check') + (mgr() && !s.comp ? (x.billed ? ' · on the bill' : ' · <b class="warn-t" style="display:inline">not on the bill</b>') : ''); }).join('<br>') + (out ? '' : '<br><button class="linkbtn" type="button" id="cl-go">Open guest laundry →</button>') + '</div>';
   }
   /* bought for the guest: we paid at a shop, the guest pays back the same amount; no GST, not in the bill total */
+  function dueOf(s) { return (Number(s.balance) || 0) + (Number(s.buyDue) || 0); } // all the guest still has to pay: room bill + purchases (owner, 31 Dec 2026)
+  function buyLine(p) { var n = NikadiBill.buyName(p.what); return '<span class="t">' + esc(n.t) + (p.photo ? ' 📷' : '') + '</span><span class="d">' + (n.d ? esc(n.d) + ' · ' + esc(n.day) + '<br>' : '') + 'Purchased for the guest, no GST · ' + esc(tShort(p.at)) + ' · ' + esc(p.by) + '</span>'; }
+  function buyRows(s) { // inside the room's bill: the purchases, the full total, and what was paid for them
+    var L = s.bought || []; if (!L.length) return '';
+    return L.map(function (p) { return '<div class="bl tap" data-bgt="' + esc(p.id) + '">' + buyLine(p) + '<span class="a">' + inr(p.amount) + '</span></div>'; }).join('') +
+      '<div class="bl sum"><span class="t">Total to pay</span><span class="d">Room and extras + purchases</span><span class="a">' + inr(s.roomTotal + s.extras + L.reduce(function (a, p) { return a + p.amount; }, 0)) + '</span></div>' +
+      L.map(function (p) { return p.pays.map(function (x) { return '<div class="bl paid"><span class="t">Paid for ' + esc(NikadiBill.buyName(p.what).t) + ' · ' + esc(x.method) + '</span><span class="d">' + esc(tShort(x.at)) + ' · ' + esc(x.by) + (x.ref ? ' · Ref ' + esc(x.ref) : '') + '</span><span class="a">− ' + inr(x.amount) + '</span></div>'; }).join(''); }).join('');
+  }
   function boughtBox(s, out) {
-    var L = (s.bought || []).filter(function (p) { return !out || !p.paidAt; }), due = L.reduce(function (a, p) { return a + (p.paidAt ? 0 : p.amount); }, 0); if (!L.length) return '';
-    return '<div class="bill bgt"><h3>Purchased for the guest <small>no GST, not in the bill total</small></h3>' + L.map(function (p) {
-      return '<div class="bl' + (out ? '' : ' tap') + '" data-bgt="' + esc(p.id) + '"><span class="t">' + esc(p.what) + (p.photo ? ' 📷' : '') + '</span><span class="d">' + esc(tShort(p.at)) + ' · ' + esc(p.by) + ' · ' + (p.paidAt ? 'paid by ' + esc(p.method) : '<b class="warn-t">not paid yet</b>') + '</span><span class="a">' + inr(p.amount) + '</span></div>'; }).join('') +
-      (due ? '<div class="bl due"><span class="t">Guest still pays for these</span><span class="a">' + inr(due) + '</span></div><button class="btn btn-gold" type="button" id="bgt-pay" data-due="' + due + '">Take ' + inr(due) + ' for these</button>' : '') + '</div>';
+    var L = (s.bought || []).filter(function (p) { return !out || !p.paidAt; }), due = L.reduce(function (a, p) { return a + p.left; }, 0); if (!L.length) return '';
+    return '<div class="bill bgt"><h3>Purchased for the guest <small>no GST' + (out && !s.comp ? ', added to the amount below' : '') + '</small></h3>' + L.map(function (p) {
+      return '<div class="bl' + (out ? '' : ' tap') + '" data-bgt="' + esc(p.id) + '"><span class="t">' + esc(NikadiBill.buyName(p.what).t) + (p.photo ? ' 📷' : '') + '</span><span class="d">' + (NikadiBill.buyName(p.what).d ? esc(NikadiBill.buyName(p.what).d + ' · ' + NikadiBill.buyName(p.what).day) + '<br>' : '') + esc(tShort(p.at)) + ' · ' + esc(p.by) + ' · ' + (p.paidAt ? 'paid by ' + esc(p.method) : '<b class="warn-t">not paid yet</b>') + '</span><span class="a">' + inr(p.amount) + '</span></div>'; }).join('') +
+      (due ? '<div class="bl due"><span class="t">Guest still pays for these</span><span class="a">' + inr(due) + '</span></div><button class="' + (s.comp ? 'btn btn-gold' : 'linkbtn') + '" type="button" id="bgt-pay" data-due="' + due + '"' + (s.comp ? '' : ' style="margin:12px 20px 16px"') + '>Take ' + (s.comp ? '' : 'only ') + inr(due) + ' for these' + (s.comp ? '' : ' now') + '</button>' : '') + '</div>';
   }
   function openBought(s, parentBody) {
     var body = openSheet('Purchased for the guest · Room ' + s.room), photo = null;
     body.innerHTML = field('What did we purchase', '<input class="input" id="bg-w" maxlength="120" placeholder="e.g. Medicine from the pharmacy">', true) + field('Price at the shop (₹)', '<input class="input" id="bg-a" inputmode="numeric">', true) +
       '<div class="field"><span>Photo of the shop bill</span><label class="btn btn-line ph-add" id="bg-l">📷 Take a photo<input type="file" accept="image/*" id="bg-f" hidden></label><div class="ph-grid" id="bg-p"></div></div>' +
       shopBox() + '<div id="bg-s" hidden>' + field('Which shop do we owe', '<input class="input" id="bg-sn" maxlength="60" placeholder="e.g. Mayapur Pharmacy">', true) + '</div><div class="field"><span>The guest pays</span>' + seg('bg-pay', ['Now', 'At check-out'], 'Now') + '</div><div id="bg-m"><div class="field"><span>Paid by</span>' + seg('method', S.st.methods, 'Cash') + '</div>' + refField('bg-r') + '</div>' +
-      '<div class="note"><b>No GST</b>Write only the exact shop price, nothing added. It shows on the bill as “Purchased on your behalf, at your request”, separate from our charges.</div><p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" type="button" id="go">Save</button>';
+      '<div class="note"><b>No GST</b>Write only the exact shop price, nothing added. It is added to the guest’s bill and to the amount to pay.</div><p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" type="button" id="go">Save</button>';
     function lab() { $('#bg-s', body).hidden = segVal(body, 'shopPot') !== 'Not paid yet'; var now = segVal(body, 'bg-pay') === 'Now', a = Number($('#bg-a', body).value.replace(/\D/g, '')) || 0; $('#bg-m', body).hidden = !now; $('#go', body).textContent = now ? 'Save · received ' + inr(a) : 'Save · collect ' + inr(a) + ' at check-out'; }
     wireSegs(body, lab); $('#bg-a', body).oninput = lab; lab();
     $('#bg-f', body).onchange = function () { var f = this.files[0]; if (!f) return; shrinkPhoto(f).then(function (p) { photo = p; $('#bg-p', body).innerHTML = '<img src="' + p.url + '" alt="Shop bill" style="width:110px;border-radius:8px">'; }, function () { toast('Could not read this photo'); }); };
@@ -1035,7 +1043,7 @@
         L.map(function (k) { return '<div class="cpk"><h3>' + esc(k.name) + '</h3>' + k.rows.map(function (x) {
           return '<div class="cpr"><span><b>' + esc(x.name) + '</b><small>' + esc(x.time) + (x.deliver && k.delivery ? '<br>+ ' + inr(k.delivery) + ' delivery once, any number' : '') + '</small></span>' + (x.price ? '<span class="cpp">' + inr(x.price) + '</span>' : '<input class="input cpi" data-own="' + esc(x.key) + '" inputmode="numeric" placeholder="₹ each" aria-label="Price of ' + esc(k.name + ' ' + x.name) + '">') +
             '<span class="lc-q"><button type="button" data-d="-1" aria-label="Less">−</button><input class="input" data-k="' + esc(x.key) + '" data-p="' + x.price + '"' + (x.deliver ? ' data-dl="' + k.id + '"' : '') + ' inputmode="numeric" placeholder="0" aria-label="' + esc(k.name + ' ' + x.name) + '"><button type="button" data-d="1" aria-label="More">+</button></span></div>'; }).join('') + '</div>'; }).join('') +
-        '<div class="field"><span>Has the guest paid</span>' + seg('cp-pay', ['Paid now', 'Put on the bill'], 'Paid now') + '</div><div id="cp-m"><div class="field"><span>The guest paid by</span>' + seg('method', S.st.methods, 'Cash') + '</div>' + refField('bg-r') + '</div>' + shopBox() + '<div class="note"><b>No GST</b>It shows on the bill as “Purchased on your behalf, at your request”.</div>' +
+        '<div class="field"><span>Has the guest paid</span>' + seg('cp-pay', ['Paid now', 'Put on the bill'], 'Paid now') + '</div><div id="cp-m"><div class="field"><span>The guest paid by</span>' + seg('method', S.st.methods, 'Cash') + '</div>' + refField('bg-r') + '</div>' + shopBox() + '<div class="note"><b>No GST</b>It is added to the guest’s bill and to the amount to pay.</div>' +
         '<div class="clsum"><p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" type="button" id="go"></button></div>';
       function own(k) { var i = $('[data-own="' + k + '"]', body); return i ? Number(i.value.replace(/\D/g, '')) || 0 : 0; }
       function day() { var w = segVal(body, 'cp-w'); return DAY[w] || $('#cp-d', body).value; }
@@ -1075,10 +1083,10 @@
   }
   function openBoughtOne(p, s, parentBody) {
     var body = openSheet(p.what), can1 = approver() || (!p.paidAt && p.by === S.me.name);
-    body.innerHTML = '<dl class="facts"><div><dt>Shop price</dt><dd>' + inr(p.amount) + '</dd></div><div><dt>Purchased</dt><dd>' + esc(tShort(p.at)) + '<small> · ' + esc(p.by) + '</small></dd></div><div><dt>Guest</dt><dd>' + (p.paidAt ? 'Paid by ' + esc(p.method) + (p.ref ? ' ' + esc(p.ref) : '') + '<small> · ' + esc(tShort(p.paidAt)) + ', ' + esc(p.paidTo) + '</small>' : 'Not paid yet') + '</dd></div>' + (p.pot ? '<div><dt>The shop</dt><dd>' + (p.pot === 'Not paid yet' ? 'See “Shops we owe”' : 'Paid from ' + esc(p.pot)) + '</dd></div>' : '') + '</dl>' + (p.photo ? '<div id="bg-ph" class="small">Loading the shop bill…</div>' : '') +
+    body.innerHTML = '<dl class="facts"><div><dt>Shop price</dt><dd>' + inr(p.amount) + '</dd></div><div><dt>Purchased</dt><dd>' + esc(tShort(p.at)) + '<small> · ' + esc(p.by) + '</small></dd></div><div><dt>Guest</dt><dd>' + (p.paidAt ? 'Paid by ' + esc(p.method) + (p.ref ? ' ' + esc(p.ref) : '') + '<small> · ' + esc(tShort(p.paidAt)) + ', ' + esc(p.paidTo) + '</small>' : p.pays.length ? inr(p.amount - p.left) + ' paid, ' + inr(p.left) + ' not paid yet' : 'Not paid yet') + '</dd></div>' + (p.pot ? '<div><dt>The shop</dt><dd>' + (p.pot === 'Not paid yet' ? 'See “Shops we owe”' : 'Paid from ' + esc(p.pot)) + '</dd></div>' : '') + '</dl>' + (p.photo ? '<div id="bg-ph" class="small">Loading the shop bill…</div>' : '') +
       '<p class="err" id="err" role="alert"></p>' + (can1 ? '<button class="btn btn-danger" type="button" id="bg-x">Remove</button>' : '<p class="small">Only a manager can remove this.</p>');
     if (p.photo) api('deskBoughtPhoto', { id: p.id }).then(function (r) { $('#bg-ph', body).innerHTML = '<img src="' + r.data + '" alt="Shop bill" style="max-width:100%;border-radius:10px">'; }, function () { $('#bg-ph', body).textContent = 'Could not load the photo.'; });
-    if (can1) $('#bg-x', body).onclick = function () { var b = this; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = p.paidAt ? 'Give ' + inr(p.amount) + ' back and tap again' : 'Tap again to remove'; return; } submit(b, $('#err', body), 'deskBoughtRemove', { id: p.id }, function (r) { toast('Removed'); closeSheet(); drawStay(parentBody, r.stay); refresh(); }); };
+    if (can1) $('#bg-x', body).onclick = function () { var b = this; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = p.pays.length ? 'Give ' + inr(p.amount - p.left) + ' back and tap again' : 'Tap again to remove'; return; } submit(b, $('#err', body), 'deskBoughtRemove', { id: p.id }, function (r) { toast('Removed'); closeSheet(); drawStay(parentBody, r.stay); refresh(); }); };
   }
   function drawStay(body, s) {
     var m = mgr(), inHouse = s.status === 'In house';
@@ -1115,17 +1123,18 @@
           return '<div class="bl tap' + (S.st.fine && c.item === S.st.fine.item ? ' fine' : '') + '" data-charge="' + esc(c.id) + '"><span class="t">' + (c.mats ? esc(itemQty(c)) : esc(c.item) + ' × ' + c.qty) + (isFree(c) ? freeTag(c.note && freeWhy(c.note)) : '') + '</span>' +
             '<span class="d">' + esc(tShort(c.at)) + ' · ' + esc(c.by) + (c.note ? ' · ' + esc(c.note) : '') + '</span><span class="a">' + (isFree(c) ? '₹0' : inr(c.total)) + '</span></div>';
         }).join('') +
-        '<div class="bl sum"><span class="t">Total</span><span class="d">Room ' + inr(s.roomTotal) + ' + extras ' + inr(s.extras) + '</span><span class="a">' + inr(s.roomTotal + s.extras) + '</span></div>' +
+        '<div class="bl sum"><span class="t">Total</span><span class="d">Room ' + inr(s.roomTotal) + ' + extras ' + inr(s.extras) + '</span><span class="a">' + inr(s.roomTotal + s.extras) + '</span></div>' + buyRows(s) +
         s.payments.map(function (p) {
           return '<div class="bl ' + (p.amount < 0 ? 'refund' : 'paid') + (p.method === 'From advance' ? '' : ' tap') + '" data-pay="' + esc(p.id) + '"><span class="t">' + (p.method === 'From advance' ? 'Advance (booking)' : (p.amount < 0 ? 'Refunded · ' : 'Paid · ') + esc(p.method)) + '</span><span class="d">' + esc(tShort(p.at)) + ' · ' + esc(p.by) + (p.ref ? ' · Ref ' + esc(p.ref) : '') + (p.note ? ' · ' + esc(p.note) : '') + '</span><span class="a">' + (p.amount < 0 ? '+ ' + inr(-p.amount) : '− ' + inr(p.amount)) + '</span></div>';
         }).join('') +
-        '<div class="bl due"><span class="t">' + (s.balance > 0 ? 'Balance due' : s.balance < 0 ? 'Refund due to guest' : 'Fully paid') + '</span><span class="a">' + inr(Math.abs(s.balance)) + '</span></div></div>' +
+        '<div class="bl due"><span class="t">' + (dueOf(s) > 0 ? 'Balance due' : dueOf(s) < 0 ? 'Refund due to guest' : 'Fully paid') + '</span>' + (s.buyDue > 0 && dueOf(s) > 0 ? '<span class="d">' + (s.balance > 0 ? 'Room ' + inr(s.balance) + ' + purchases ' + inr(s.buyDue) : 'For the purchases') + '</span>' : '') + '<span class="a">' + inr(Math.abs(dueOf(s))) + '</span></div></div>' +
+        (s.buyDue > 0 && s.balance > 0 ? '<button class="linkbtn" type="button" id="bgt-pay" data-due="' + s.buyDue + '">Take only ' + inr(s.buyDue) + ' for the purchases</button>' : '') +
         '<p class="small">Tap an extra to change or remove it. Tap a payment to correct a mistake.' + (rcp() ? ' Changes to recorded money go to the manager for approval.' : '') + '</p>';
       h += '<div class="btns">' + (inHouse ? '<button class="btn btn-gold" id="b-add" type="button">Add item</button>' : '') +
         '<button class="btn btn-line" id="b-pay" type="button">Take payment</button>' + (inHouse || approver() ? '<button class="btn btn-line" id="b-disc" type="button">' + (s.discount ? 'Change discount' : 'Give discount') + '</button>' : '') +
         (can('bills') ? '<button class="btn btn-line" id="b-rcpt" type="button">Payment receipt</button>' : '') +
         (S.st.fine && (inHouse || approver()) ? '<button class="btn btn-danger" id="b-fine" type="button">Add fine ' + inr(S.st.fine.amount) + '</button>' : '') +
-        (s.paid > 0 ? '<button class="btn btn-quiet" id="b-ref" type="button">' + (s.balance < 0 ? 'Refund ' + inr(-s.balance) : 'Refund money') + '</button>' : '') +
+        (s.paid > 0 ? '<button class="btn btn-quiet" id="b-ref" type="button">' + (dueOf(s) < 0 ? 'Refund ' + inr(-dueOf(s)) : 'Refund money') + '</button>' : '') +
         (inHouse ? '<button class="btn btn-line" id="b-shift" type="button">Extend / shift room</button><button class="btn btn-quiet" id="b-edit" type="button">Edit</button><button class="btn btn-quiet" id="b-out" type="button">Check out</button>' : '') + '</div>';
       if (inHouse && s.undoIn) h += undoInBox(s.undoIn, s.undoInRooms, !!s.booking);
       if (!inHouse && s.undo) h += s.undo === 'ok'
@@ -1137,7 +1146,7 @@
       }).join('') : '<div class="bl"><span class="d">Nothing added yet</span></div>') + '</div>' +
         (inHouse ? '<button class="btn btn-gold big-cta" id="b-add" type="button">Add item to this room</button>' : '');
     }
-    if (m) h += boughtBox(s) + (inHouse || approver() ? '<button class="btn btn-line" type="button" id="b-bgt">+ Purchase for the guest</button>' : '');
+    if (m) h += (s.comp ? boughtBox(s) : '') + (inHouse || approver() ? '<button class="btn btn-line" type="button" id="b-bgt">+ Purchase for the guest</button>' : '');
     /* one bill for a guest with several rooms */
     var others = (s.billWith || []), allRooms = others.concat([Number(s.room)]).sort(function (a, c) { return a - c; });
     if (mgr() && inHouse && !s.comp && (others.length || s.billSolo)) {
@@ -2166,15 +2175,15 @@
 
   function openPay(s, parentBody) {
     var body = openSheet('Take payment · Room ' + s.room);
-    body.innerHTML = '<div class="calc">Balance due: <b>' + inr(Math.max(0, s.balance)) + '</b></div>' +
-      field('Amount (₹)', '<input class="input" id="f-amt" inputmode="numeric" value="' + (s.balance > 0 ? s.balance : '') + '">', true) +
+    body.innerHTML = '<div class="calc">Balance due: <b>' + inr(Math.max(0, dueOf(s))) + '</b>' + (s.buyDue > 0 ? '<br><small>Room ' + inr(Math.max(0, s.balance)) + ' + purchases ' + inr(s.buyDue) + '</small>' : '') + '</div>' +
+      field('Amount (₹)', '<input class="input" id="f-amt" inputmode="numeric" value="' + (dueOf(s) > 0 ? dueOf(s) : '') + '">', true) +
       '<div class="field"><span>Paid by</span>' + seg('method', S.st.methods, 'Cash') + '</div>' + refField('f-ref') +
       field('Note', '<input class="input" id="f-note" maxlength="120" placeholder="Optional">') +
       '<p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" id="go" type="button">Save payment</button>';
     wireSegs(body);
     $('#go', body).onclick = function () {
       submit(this, $('#err', body), 'deskPay', { id: s.id, amount: $('#f-amt', body).value.replace(/[^\d]/g, ''), method: segVal(body, 'method'), ref: $('#f-ref', body).value, note: $('#f-note', body).value },
-        function (res) { vibrate(); toast(res.shared ? 'Saved: ' + res.shared.map(function (x) { return inr(x.amount) + ' to room ' + x.room; }).join(', ') : 'Payment saved'); closeSheet(); drawStay(parentBody, res.stay); });
+        function (res) { vibrate(); toast(res.shared ? 'Saved: ' + res.shared.map(function (x) { return inr(x.amount) + ' to room ' + x.room; }).join(', ') : res.buy > 0 ? 'Saved, with ' + inr(res.buy) + ' for the purchases' : 'Payment saved'); closeSheet(); drawStay(parentBody, res.stay); });
     };
   }
 
@@ -2327,7 +2336,7 @@
     };
   }
 
-  function wireOutBought(s, body) { var b = $('#bgt-pay', body); if (b) b.onclick = function () { openBoughtPay(s, Number(b.dataset.due), function (st) { s.bought = st.bought; $('#o-bgt', body).innerHTML = '<div class="note ok"><b>Paid</b>The guest paid for the purchases.</div>'; }); }; }
+  function wireOutBought(s, body, redo) { var b = $('#bgt-pay', body); if (b) b.onclick = function () { openBoughtPay(s, Number(b.dataset.due), function (st) { s.bought = st.bought; s.buyDue = st.buyDue; $('#o-bgt', body).innerHTML = '<div class="note ok"><b>Paid</b>The guest paid for the purchases.</div>'; if (redo) redo(); }); }; }
   function openCheckOutFree(s) {
     if (!can('checkin')) { toast('Your role cannot check guests out. Ask the owner.'); return; }
     var body = openSheet('Check out · Room ' + s.room, 'out'), n = Math.max(1, nights(s.checkin, S.st.today));
@@ -2357,17 +2366,17 @@
       '<p class="err" id="err" role="alert"></p><div id="conf"></div>' +
       '<button class="btn btn-gold big-cta" id="go" type="button">Check out and make bill</button>' +
       '<p class="small">After check-out the room turns red until someone marks it as cleaned.</p>';
-    function bal() { var nn = Number($('#f-n', body).textContent); var g = legTotal(outRows(nn)); return g - discCut(s, g) + extrasFor(s, nn) - s.paid; }
+    function bal() { var nn = Number($('#f-n', body).textContent); var g = legTotal(outRows(nn)); return g - discCut(s, g) + extrasFor(s, nn) - s.paid + (s.buyDue || 0); } // with what was purchased for the guest
     function outRows(n) { return legRows(Object.assign({}, s, { legs: s.legs && s.legs.filter(function (g) { return g.done; }) }), s.checkin, addDays(s.checkin, n)); } // a shift that is still planned does not count: the guest is leaving
     function sum() {
       var nn = Number($('#f-n', body).textContent), b = bal();
       var rows = outRows(nn), g = legTotal(rows);
       $('#sum', body).innerHTML = rows.map(function (x) { return '<div class="bl"><span class="t">Room ' + (rows.length > 1 ? x.room + ' ' : '') + '· ' + x.nights + ' × ' + inr(x.rate) + '</span><span class="a">' + inr(x.nights * x.rate) + '</span></div>'; }).join('') + (discCut(s, g) ? '<div class="bl paid"><span class="t">' + esc(s.discText) + '</span><span class="a">− ' + inr(discCut(s, g)) + '</span></div>' : '') +
-        '<div class="bl"><span class="t">Extras</span><span class="a">' + inr(extrasFor(s, nn)) + '</span></div><div class="bl paid"><span class="t">Paid</span><span class="a">− ' + inr(s.paid) + '</span></div>' +
+        '<div class="bl"><span class="t">Extras</span><span class="a">' + inr(extrasFor(s, nn)) + '</span></div>' + (s.buyDue > 0 ? '<div class="bl"><span class="t">Purchased for the guest</span><span class="d">' + esc((s.bought || []).filter(function (p) { return p.left > 0; }).map(function (p) { var n = NikadiBill.buyName(p.what); return n.t + (n.d ? ' ' + n.day : ''); }).join(', ')) + ' · no GST</span><span class="a">' + inr(s.buyDue) + '</span></div>' : '') + '<div class="bl paid"><span class="t">Paid</span><span class="a">− ' + inr(s.paid) + '</span></div>' +
         '<div class="bl due"><span class="t">' + (b > 0 ? 'Collect now' : b < 0 ? 'Refund to guest' : 'Fully paid') + '</span><span class="a">' + inr(Math.abs(b)) + '</span></div>';
       $('#conf', body).innerHTML = ''; var g = $('#go', body); if (g) g.hidden = false;
     }
-    wireSteppers(body, sum); sum(); wireOutBought(s, body); wireGst('b', body);
+    wireSteppers(body, sum); sum(); wireOutBought(s, body, sum); wireGst('b', body);
     wireTitleSeg(body);
     function billArgs() { return { sendEmail: false, title: titleVal(body, 'b-title'), email: $('#b-mail', body).value.trim(), company: gstVals('b', body).company, gstin: gstVals('b', body).gstin, address: gstVals('b', body).address }; }
     function outDone(res) { vibrate(); toast('Checked out. Room ' + s.room + ' needs cleaning.'); after(2); if (res && res.bill) setTimeout(function () { openBill(res.bill, { emailed: res.emailed, auto: true }); }, 350); }
@@ -2391,8 +2400,8 @@
           '<p class="err" id="perr" role="alert"></p><button class="btn btn-gold big-cta" id="pgo" type="button">Save payment and check out</button>';
         wireSegs(pb);
         $('#pgo', pb).onclick = function () {
-          var x = this; busy(x, true);
-          api('deskPay', { id: s.id, amount: $('#p-amt', pb).value.replace(/\D/g, ''), method: segVal(pb, 'method'), ref: $('#p-ref', pb).value, note: 'At check-out' })
+          var x = this, amt = Number($('#p-amt', pb).value.replace(/\D/g, '')) || 0; busy(x, true);
+          api('deskPay', { id: s.id, amount: amt, buy: Math.min(s.buyDue || 0, Math.max(0, amt - Math.max(0, b - (s.buyDue || 0)))), method: segVal(pb, 'method'), ref: $('#p-ref', pb).value, note: 'At check-out' })
             .then(function () { return api('deskCheckOut', Object.assign({ id: s.id, nights: nn }, billArgs())); })
             .then(function (res) { vibrate(); toast('Paid and checked out. Room ' + s.room + ' needs cleaning.'); after(3); if (res && res.bill) setTimeout(function () { openBill(res.bill, { emailed: res.emailed, auto: true }); }, 350); }, function (e) { busy(x, false); $('#perr', pb).textContent = errText(e); });
         };
@@ -4358,8 +4367,8 @@
     function draw(b, msg) {
       var d = billData(b), c = NikadiBill.compute(d), ph = nkPhoneOk(b.phone), st = billStatus(b);
       body.innerHTML = '<div class="note"><b>' + esc(d.guest.company || d.guest.name) + '</b>Room ' + esc(d.room.no) + ' · ' + esc(dShort(d.checkin)) + ' – ' + esc(dShort(d.checkout)) + ' · Tax invoice ' + esc(b.no) + '</div>' +
-        '<div class="bill"><div class="bl"><span class="t">Total (incl. GST)</span><span class="a">' + inr(c.total) + '</span></div>' +
-        '<div class="bl paid"><span class="t">Paid</span><span class="a">' + inr(c.paid - c.refunded) + '</span></div>' +
+        '<div class="bill"><div class="bl"><span class="t">Total (incl. GST)</span><span class="a">' + inr(c.total) + '</span></div>' + (c.buy ? '<div class="bl"><span class="t">Purchased for the guest (no GST)</span><span class="a">' + inr(c.buy) + '</span></div><div class="bl sum"><span class="t">Total to pay</span><span class="a">' + inr(c.grand) + '</span></div>' : '') +
+        '<div class="bl paid"><span class="t">Paid</span><span class="a">' + inr(c.paid + c.buyPaid - c.refunded) + '</span></div>' +
         '<div class="bl due"><span class="t">' + (Math.abs(c.due) < 0.5 ? 'Fully paid' : c.due > 0 ? 'Still due' : 'To refund') + '</span><span class="a">' + inr(Math.abs(c.due)) + '</span></div></div>' +
         '<div class="bstat k-' + st.k + '">' + ICON.bills + '<span>' + esc(st.t) + '</span></div>' +
         '<p class="ok-note" id="bmsg"' + (msg ? '' : ' hidden') + '>' + esc(msg || '') + '</p>' +

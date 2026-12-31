@@ -94,9 +94,14 @@
     var sum = function (k) { return r2(tax.reduce(function (s, x) { return s + x[k]; }, 0)); };
     var paid = r2((d.payments || []).reduce(function (s, x) { return s + Number(x.amount || 0); }, 0));
     var refunded = r2((d.refunds || []).reduce(function (s, x) { return s + Number(x.amount || 0); }, 0));
-    return { roundOff: roundOff, roomGross: roomGross, disc: disc, extras: extras, total: total, tax: tax, taxable: sum('taxable'), cgst: sum('cgst'), sgst: sum('sgst'), gstTotal: sum('tax'),
-      paid: paid, refunded: refunded, due: r2(total - paid + refunded) };
+    /* purchased for the guest (shop price, no GST): outside the invoice value, but in the total to pay */
+    var buy = r2((d.bought || []).reduce(function (s, x) { return s + Number(x.amount || 0); }, 0)), buyPaid = r2((d.bought || []).reduce(function (s, x) { return s + buyPaysOf(x).reduce(function (n, y) { return n + Number(y.amount || 0); }, 0); }, 0));
+    return { buy: buy, buyPaid: buyPaid, grand: r2(total + buy), roundOff: roundOff, roomGross: roomGross, disc: disc, extras: extras, total: total, tax: tax, taxable: sum('taxable'), cgst: sum('cgst'), sgst: sum('sgst'), gstTotal: sum('tax'),
+      paid: paid, refunded: refunded, due: r2(total + buy - paid - buyPaid + refunded) };
   }
+  function buyPaysOf(x) { return x.pays ? x.pays : x.method ? [{ date: x.date, method: x.method, ref: '', amount: x.amount }] : []; }
+  /* "Prasadam for 30 Dec: 4 × Vrinda’s Pizzeria, Vrinda’s Lunch Thali; Delivery ₹30" → name and details */
+  function buyName(what) { var m = /^Prasadam(?: coupons)? for ([^:]+): ([\s\S]*)$/.exec(String(what || '')); return m ? { t: 'Prasadam', day: m[1], d: m[2].replace(/Vrinda’s Pizzeria, Vrinda’s/g, 'Vrinda’s').replace(/; Delivery (₹\d+)/g, ', with delivery $1') } : { t: String(what || ''), day: '', d: '' }; }
 
   /* the state a GST number belongs to: its first two digits */
   var STATES = { '01': 'Jammu and Kashmir', '02': 'Himachal Pradesh', '03': 'Punjab', '04': 'Chandigarh', '05': 'Uttarakhand', '06': 'Haryana', '07': 'Delhi', '08': 'Rajasthan', '09': 'Uttar Pradesh', '10': 'Bihar', '11': 'Sikkim', '12': 'Arunachal Pradesh', '13': 'Nagaland', '14': 'Manipur', '15': 'Mizoram', '16': 'Tripura', '17': 'Meghalaya', '18': 'Assam', '19': 'West Bengal', '20': 'Jharkhand', '21': 'Odisha', '22': 'Chhattisgarh', '23': 'Madhya Pradesh', '24': 'Gujarat', '26': 'Dadra and Nagar Haveli and Daman and Diu', '27': 'Maharashtra', '29': 'Karnataka', '30': 'Goa', '31': 'Lakshadweep', '32': 'Kerala', '33': 'Tamil Nadu', '34': 'Puducherry', '35': 'Andaman and Nicobar Islands', '36': 'Telangana', '37': 'Andhra Pradesh', '38': 'Ladakh' };
@@ -106,11 +111,10 @@
   /* things we bought for the guest: shop price only, outside the invoice */
   function boughtBox(d) {
     var L = d.bought || []; if (!L.length) return '';
-    var due = L.reduce(function (a, x) { return a + (x.method ? 0 : x.amount); }, 0), all = L.reduce(function (a, x) { return a + x.amount; }, 0);
-    return '<section class="pays bought"><div class="lbl">Purchased on your behalf, at your request</div><div class="tbl-wrap"><table class="ptab"><thead><tr><th>Date</th><th>Item purchased</th><th>Paid by guest</th><th class="r">Amount (₹)</th></tr></thead><tbody>' +
-      L.map(function (x) { return '<tr><td>' + day(x.date) + '</td><td>' + esc(x.what) + '</td><td>' + (x.method ? esc(x.method) : '<b>Not paid yet</b>') + '</td><td class="r">' + num(x.amount) + '</td></tr>'; }).join('') +
-      '</tbody><tfoot><tr><td colspan="3" class="r"><b>' + (due ? 'To pay for these' : 'Paid separately') + '</b></td><td class="r"><b>' + num(due || all) + '</b></td></tr></tfoot></table></div>' +
-      '<div class="small">A courtesy service for our guests. You pay only the actual shop price, with no service charge and no GST added. It is not part of the invoice total above.</div></section>';
+    return '<section class="bought"><div class="lbl">Purchased on your behalf, at your request</div><div class="tbl-wrap"><table class="ptab"><thead><tr><th>Date</th><th>Item purchased</th><th class="r">Amount (₹)</th></tr></thead><tbody>' +
+      L.map(function (x) { var n = buyName(x.what); return '<tr><td>' + day(x.date) + '</td><td><b>' + esc(n.t) + '</b>' + (n.d ? '<br>' + esc(n.d) : '') + '</td><td class="r">' + num(x.amount) + '</td></tr>'; }).join('') +
+      '</tbody><tfoot><tr><td colspan="2" class="r"><b>Total of purchases (no GST)</b></td><td class="r"><b>' + num(L.reduce(function (a, x) { return a + Number(x.amount || 0); }, 0)) + '</b></td></tr></tfoot></table></div>' +
+      '<div class="small">A courtesy service for our guests: the actual shop price, with no service charge and no GST. Not part of the invoice value for GST; added to the total to pay below.</div></section>';
   }
   /* guest laundry: the slip (count, no prices) and the laundry bill (guest price + GST; already in the room bill) */
   function laundryHTML(d, opt) {
@@ -162,6 +166,8 @@
 
     var pays = (d.payments || []).map(function (p) {
       return '<tr><td>' + day(p.date) + '</td><td>' + esc(p.label) + '</td><td>' + esc(p.method) + '</td><td class="mono">' + esc(p.ref || '—') + '</td><td class="r">' + num(p.amount) + '</td></tr>';
+    }).join('') + (d.bought || []).map(function (x) { return buyPaysOf(x).map(function (p) {
+      return '<tr><td>' + day(p.date) + '</td><td>For ' + (buyName(x.what).d ? 'prasadam' : esc(x.what)) + '</td><td>' + esc(p.method) + '</td><td class="mono">' + esc(p.ref || '—') + '</td><td class="r">' + num(p.amount) + '</td></tr>'; }).join('');
     }).join('') + (d.refunds || []).map(function (p) {
       return '<tr><td>' + day(p.date) + '</td><td>Refund to guest</td><td>' + esc(p.method) + '</td><td class="mono">' + esc(p.ref || '—') + '</td><td class="r">' + num(-p.amount) + '</td></tr>';
     }).join('');
@@ -202,6 +208,8 @@
       '<tbody>' + rows + '</tbody><tfoot><tr><td colspan="6" class="r">Total (inclusive of GST)</td><td class="r">' + num(r2(c.total - c.roundOff)) + '</td></tr></tfoot></table></div>' +
       '<p class="incl">All rates are inclusive of GST. Tax is not charged in addition to the amounts above.</p>' +
 
+      boughtBox(d) +
+
       '<section class="split">' +
         '<div class="taxbox"><div class="lbl">GST summary (included in the total)</div><div class="tbl-wrap"><table class="tax"><thead><tr><th>HSN / SAC</th><th class="r">Taxable value</th><th class="c">CGST</th><th class="r">CGST amt</th><th class="c">SGST</th><th class="r">SGST amt</th><th class="r">Total tax</th><th class="r">Amount</th></tr></thead>' +
           '<tbody>' + taxRows + '</tbody><tfoot><tr><td>Total</td><td class="r">' + num(c.taxable) + '</td><td></td><td class="r">' + num(c.cgst) + '</td><td></td><td class="r">' + num(c.sgst) + '</td><td class="r">' + num(c.gstTotal) + '</td><td class="r">' + num(r2(c.total - c.roundOff)) + '</td></tr></tfoot></table></div>' +
@@ -214,16 +222,16 @@
           (c.extras ? '<div class="srow"><span>Other charges</span><span>' + num(c.extras) + '</span></div>' : '') +
           (c.roundOff ? '<div class="srow"><span>Round off</span><span>' + num(c.roundOff) + '</span></div>' : '') +
           '<div class="srow tot"><span>Invoice total</span><span>₹' + num(c.total) + '</span></div>' +
-          '<div class="srow"><span>Amount received</span><span>' + num(-c.paid) + '</span></div>' +
+          (c.buy ? '<div class="srow"><span>Purchased for you (no GST)</span><span>' + num(c.buy) + '</span></div><div class="srow tot"><span>Total to pay</span><span>₹' + num(c.grand) + '</span></div>' : '') +
+          '<div class="srow"><span>Amount received</span><span>' + num(-r2(c.paid + c.buyPaid)) + '</span></div>' +
           (c.refunded ? '<div class="srow"><span>Refunded</span><span>' + num(c.refunded) + '</span></div>' : '') +
           '<div class="srow bal' + (settled ? ' ok' : '') + '"><span>' + (settled ? 'Balance' : c.due > 0 ? 'Balance payable' : 'Refundable to guest') + '</span><span>₹' + num(Math.abs(c.due)) + '</span></div>' +
-          '<div class="words"><b>Amount in words:</b> Indian Rupees ' + words(c.total) + ' Only</div>' +
+          '<div class="words"><b>' + (c.buy ? 'Invoice total' : 'Amount') + ' in words:</b> Indian Rupees ' + words(c.total) + ' Only</div>' +
         '</div>' +
       '</section>' +
 
       (pays ? '<section class="pays"><div class="lbl">Payments received</div><div class="tbl-wrap"><table class="ptab"><thead><tr><th>Date</th><th>Particulars</th><th>Mode</th><th>Transaction / Ref. No.</th><th class="r">Amount (₹)</th></tr></thead><tbody>' + pays + '</tbody></table></div></section>' : '') +
 
-      boughtBox(d) +
       (m ? '<section class="member"><b>Nikadi Membership · ' + esc(m.level) + '</b>' +
         (m.saved ? '<span>Saved on this stay: <b>' + inr(m.saved) + '</b></span>' : '') +
         (m.earned != null ? '<span>Points earned: <b>' + m.earned + '</b></span>' : '') +
@@ -287,7 +295,7 @@
     '.pays{margin-top:18px}.ptab th{text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.03em;color:#3d474b;background:#f2f5f6;padding:6px;border-bottom:1px solid #cfd6d9}',
     '.ptab th.r{text-align:right}.ptab td{padding:6px;border-bottom:1px solid #eef1f2}',
     '.member{margin-top:16px;display:flex;flex-wrap:wrap;gap:6px 22px;padding:9px 14px;border-left:3px solid #156b82;background:#f0f6f8;color:#3d474b}.member>b{color:#156b82}',
-    '.bought{border:1px dashed #a9823c;background:#fbf7ef;padding:11px 14px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.bought .lbl{color:#9a6a1a}.bought .ptab th{background:transparent}',
+    '.bought{margin-top:14px;border:1px dashed #a9823c;background:#fbf7ef;padding:11px 14px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.bought .lbl{color:#9a6a1a}.bought .ptab th{background:transparent}',
     '.decl{margin-top:16px}.decl p{margin:0;font-size:10.5px;color:#52606a;line-height:1.5}',
     '.sign{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:22px;font-size:11px;color:#3d474b}',
     '.sign{align-items:end}.sign .line{border-top:1px solid #1d2326;margin:4px 0 5px;height:0}.sign .r{text-align:right}.sign .sig{display:block;width:230px;max-width:100%;height:auto;margin:0 0 0 auto}.sign small{display:block;color:#8a9499;margin-top:2px}',
@@ -576,7 +584,7 @@
         row('Tax invoice', '<span style="font-family:Menlo,Consolas,monospace">' + esc(d.no) + '</span>') +
         row('Stay', (d.rooms && d.rooms.length > 1 ? 'Rooms ' : 'Room ') + esc(d.room.no) + ' · ' + day(d.checkin) + ' – ' + day(d.checkout)) +
         (c.disc ? row('You saved', inr(c.disc)) : '') +
-        row('Total (incl. GST)', inr(c.total), true) +
+        row('Total (incl. GST)', inr(c.total), true) + (c.buy ? row('Purchased for you (no GST)', inr(c.buy)) + row('Total to pay', inr(c.grand), true) : '') +
         row(paid ? 'Payment' : c.due > 0 ? 'Balance due' : 'To be refunded to you', paid ? 'Paid in full ✓' : inr(Math.abs(c.due)), true) +
       '</table></td></tr>' +
       (m && m.earned ? p('As our ' + esc(m.level) + ' member, you earned <b>' + m.earned + ' points</b> on this stay' + (m.balance != null ? ' and now have <b>' + grp(String(m.balance)) + ' points</b>' : '') + '. Thank you for being part of the Nikadi family.') : '') +
@@ -598,7 +606,7 @@
       'Thank you so much for staying with us at *Nikadi Guest House*. It was a real pleasure to have you, and we hope your time in Sri Dham Mayapur was peaceful and full of blessings.\n\n' +
       (opt.link ? 'Here is your bill:\n' : 'Your bill is attached as a PDF:\n') +
       '*Tax Invoice ' + d.no + '*' + (d.rooms && d.rooms.length > 1 ? ' · Rooms ' + d.room.no : '') + '\n' +
-      'Total ' + inr(c.total) + ' (incl. GST) · ' + (paid ? 'Paid in full ✅' : c.due > 0 ? 'Balance due ' + inr(c.due) : 'To be refunded ' + inr(-c.due)) + '\n' +
+      'Total ' + inr(c.total) + ' (incl. GST)' + (c.buy ? ' + ' + inr(c.buy) + ' purchased for you = ' + inr(c.grand) : '') + ' · ' + (paid ? 'Paid in full ✅' : c.due > 0 ? 'Balance due ' + inr(c.due) : 'To be refunded ' + inr(-c.due)) + '\n' +
       (opt.link && d.url ? d.url + '\n' : '') +
       (opt.link ? (d.laundry || []).map(function (l) { return 'Laundry bill ' + l.tag + ' (already in the total): ' + l.url + '\n'; }).join('') : '') +
       (m && m.earned ? '\n⭐ As our ' + m.level + ' member, you earned ' + m.earned + ' points on this stay' + (m.balance != null ? '. Your balance is now ' + grp(String(m.balance)) + ' points' : '') + '.\n' : '') +
@@ -607,6 +615,6 @@
       'With warm regards,\nTeam Nikadi Guest House\n' + HOTEL.phone;
   }
 
-  root.NikadiBill = { laundryHTML: laundryHTML, noShowHTML: noShowHTML, confirmHTML: confirmHTML, receiptHTML: receiptHTML, receiptCompute: receiptCompute, receiptWhatsApp: receiptWhatsApp, billHTML: billHTML, billEmail: billEmail, billEmailSubject: billEmailSubject, greetName: greetName, TITLES: TITLES, billWhatsApp: billWhatsApp, compute: compute, words: words, inr: inr, HOTEL: HOTEL, ROOM_HSN: ROOM_HSN, ROOM_GST: ROOM_GST };
+  root.NikadiBill = { buyName: buyName, laundryHTML: laundryHTML, noShowHTML: noShowHTML, confirmHTML: confirmHTML, receiptHTML: receiptHTML, receiptCompute: receiptCompute, receiptWhatsApp: receiptWhatsApp, billHTML: billHTML, billEmail: billEmail, billEmailSubject: billEmailSubject, greetName: greetName, TITLES: TITLES, billWhatsApp: billWhatsApp, compute: compute, words: words, inr: inr, HOTEL: HOTEL, ROOM_HSN: ROOM_HSN, ROOM_GST: ROOM_GST };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.NikadiBill;
 })(typeof window !== 'undefined' ? window : typeof globalThis !== 'undefined' ? globalThis : this);
