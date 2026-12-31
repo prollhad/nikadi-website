@@ -1076,3 +1076,16 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .cashrow{display:flex;align-items:center;gap:14px;width:100%;margin-top:12px;padding:14px 16px;border:1px solid var(--line-soft);border-radius:var(--r);background:var(--panel);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .cashrow span{flex:1;min-width:0;display:grid;gap:2px}.cashrow small{color:var(--muted);font-size:.78rem}.cashrow b{font-family:var(--num);font-weight:500;font-size:1.25rem;color:var(--gold-hi)}.cashrow i{color:var(--muted);font-style:normal}
 .c-plus{color:var(--green)}.c-minus{color:var(--red)}
+/* move an ID to the right room */
+.idc-view-bar.six{grid-template-columns:repeat(6,minmax(0,1fr))}@media (max-width:560px){.idc-view-bar.six{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.idc-move{position:fixed;inset:0;z-index:310;background:rgba(10,12,14,.88);display:flex;align-items:flex-end;justify-content:center}
+.idc-move-in{width:100%;max-width:620px;max-height:94dvh;overflow:auto;background:var(--bg,#14100b);border:1px solid var(--line);border-radius:20px 20px 0 0;padding:16px 16px 0}
+@media (min-width:700px){.idc-move{align-items:center}.idc-move-in{border-radius:20px}}
+.idc-move-top{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:1.15rem}.idc-move p{margin:14px 0 8px;color:var(--muted)}.idc-move p b{color:var(--ink)}
+.idc-move-pics{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px}
+.idc-move button[aria-pressed]{color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:12px;font:inherit;text-align:left;cursor:pointer}
+.idc-move button[aria-pressed=true]{border-color:var(--gold-hi,#e0be7a);background:rgba(224,190,122,.14)}
+.idc-move-pics button{padding:6px;display:grid;gap:5px;align-content:start}.idc-move-pics button[aria-pressed=false]{opacity:.5}
+.idc-move-pics img{width:100%;height:78px;object-fit:contain;background:#fff;border-radius:7px}.idc-move small{color:var(--muted);font-size:.78rem}
+.idc-move-rooms,.idc-move-rooms details[open]{display:grid;gap:8px}.idc-move-rooms button{width:100%;padding:12px 14px;display:grid;gap:2px;min-height:48px}.idc-move-rooms b{font-weight:500}.idc-move-rooms summary{padding:12px 2px;color:var(--gold-hi,#e0be7a);cursor:pointer}
+.idc-move-go{position:sticky;bottom:0;background:var(--bg,#14100b);padding:12px 0 max(14px,env(safe-area-inset-bottom))}.idc-move-go .btn{width:100%;margin:0}

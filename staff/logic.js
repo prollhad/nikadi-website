@@ -158,7 +158,7 @@ var DESK_SCHEMA = {
     ['guest', 'For guest'], ['room', 'Room / booking', 's'], ['amount', 'Amount (₹)', 'n'], ['method', 'Paid by'], ['ref', 'Transaction no.', 's'], ['note', 'Note'],
     ['by', 'Entered by'], ['at', 'Entered at', 't'], ['edited', 'Last changed'], ['removed', 'Removed'], ['pot', 'Cash taken from']] },
   guestids: { sheet: 'Guest ID copies', lazy: true, cols: [['id', 'ID'], ['at', 'Saved at', 't'], ['stay', 'Stay ID'], ['room', 'Room', 'n'], ['guest', 'Guest name'], ['kind', 'Page'], ['slot', 'Box', 'n'],
-    ['label', 'What'], ['file', 'Photo (Drive file ID)', 's'], ['by', 'Saved by'], ['removed', 'Removed'], ['folder', 'In stay folder (system)', 's']] },
+    ['label', 'What'], ['file', 'Photo (Drive file ID)', 's'], ['by', 'Saved by'], ['removed', 'Removed'], ['folder', 'In stay folder (system)', 's'], ['moved', 'Moved from']] },
   archive: { sheet: 'Drive records (system)', lazy: true, hidden: true, cols: [['stay', 'Stay ID'], ['cin', 'Check-in (filed under)', 's'], ['folder', 'Stay folder (Drive ID)', 's'], ['details', 'Stay details file', 's'],
     ['key', 'Details version (system)', 's'], ['bill', 'Bill file', 's'], ['billAt', 'Bill PDF saved', 's'], ['notes', 'Night notes (system)', 's'], ['dirty', 'To update', 's'], ['at', 'Last saved', 't'], ['error', 'Last error']] },
   regs: { sheet: 'Guest registrations', lazy: true, cols: [['id', 'ID'], ['at', 'Received', 't'], ['name', 'Guest'], ['phone', 'Phone', 's'], ['email', 'Email'], ['checkin', 'Check-in', 'd'], ['checkout', 'Check-out', 'd'], ['booking', 'Booking'], ['status', 'Status'], ['seenBy', 'Seen by'], ['data', 'Card (all fields)', 's']] },
@@ -420,7 +420,7 @@ function deskCore(db, hooks) {
   var AREA_OF = {}; // actions that belong to one page: refused when the role does not have that page
   [['checkin', 'checkIn checkOut undoCheckin undoCheckout bookingCheckIn'], ['bookings', 'bookings booking confirmation bookingCreate bookingUpdate bookingConfirm bookingAdvance bookingPay bookingCancel bookingKeep bookingMerge bookingNotSame hold holdRelease bookingNoShow bookingRefund bookingCloseEdit bookingReopen'],
    ['calendar', 'calendar'], ['bills', 'bills bill billSolo billPdf billSchedule billSend billWhatsApp receipts receipt receiptForStay receiptSave receiptDelete'], ['whatsapp', 'waToSend waHandDone waKit waEnquiry waKitDone waKitSent waSeen waOut waSend waChats waChat waPhoto waDone waMark'],
-   ['regs', 'registrations'], ['idcopy', 'idStays idList idGet idSave idRemove'], ['expenses', 'expenses expenseSave expenseRemove expenseGst expensePhoto'], ['commission', 'commissions commissionSave commissionRemove'],
+   ['regs', 'registrations'], ['idcopy', 'idStays idList idGet idSave idRemove idMove'], ['expenses', 'expenses expenseSave expenseRemove expenseGst expensePhoto'], ['commission', 'commissions commissionSave commissionRemove'],
    ['reports', 'report caReport'], ['housekeeping', 'housekeeping serviceDone serviceUndo'], ['add', 'charge'], ['stock', 'stock'],
    ['attendance', 'attendance live attendanceExit attendanceWifi'], ['employees', 'employees employee employeeSave employeeRemove empWebSet empDocSave empDocGet empDocRemove payrollMonth payrollSave payslipSign empPay payrollReopen payslipData'],
    ['changelog', 'changeLog'], ['admin', 'siteStats siteHistory'], ['approve', 'requestDecide']].forEach(function (x) { x[1].split(' ').forEach(function (k) { AREA_OF[k] = x[0]; }); });
@@ -2458,11 +2458,13 @@ function deskCore(db, hooks) {
      Page 'id': 3 people × front/back (Aadhaar / driving licence size). Page 'pp': passport front, passport back, visa. */
   var ID_SLOTS = { id: ['Person 1 · front', 'Person 1 · back', 'Person 2 · front', 'Person 2 · back', 'Person 3 · front', 'Person 3 · back'],
     pp: ['Passport · front (photo page)', 'Passport · back (last page)', 'Visa'] };
+  var ID_MAX = { id: 40, pp: 30 }; // more A4 pages can be added: up to 20 people, 10 passports
+  function idLabel(kind, slot) { return kind === 'id' ? 'Person ' + (Math.floor(slot / 2) + 1) + ' · ' + (slot % 2 ? 'back' : 'front') : ID_SLOTS.pp[slot % 3] + (slot > 2 ? ' · guest ' + (Math.floor(slot / 3) + 1) : ''); }
   function idsOf(sid) { return db.all('guestids').filter(function (x) { return x.stay === sid && !x.removed; }); }
   /* one person's ID = front + back (or passport + visa), so count IDs, not photos */
   function idCount(rows) {
     var seen = {};
-    rows.forEach(function (x) { seen[x.kind === 'pp' ? 'pp' : 'id' + Math.floor(Number(x.slot) / 2)] = 1; });
+    rows.forEach(function (x) { seen[x.kind === 'pp' ? 'pp' + Math.floor(Number(x.slot) / 3) : 'id' + Math.floor(Number(x.slot) / 2)] = 1; });
     return Object.keys(seen).length;
   }
   function idView(x) { return { id: x.id, kind: x.kind, slot: Number(x.slot), label: x.label, by: x.by, at: x.at }; }
@@ -2492,11 +2494,11 @@ function deskCore(db, hooks) {
   api.idSave = function (req) {
     var me = auth(req); needMgr(me);
     var s = stay(req.stay), kind = ID_SLOTS[req.kind] ? req.kind : fail('bad_kind'), slot = Math.round(Number(req.slot));
-    if (!(slot >= 0 && slot < ID_SLOTS[kind].length)) fail('bad_slot');
+    if (!(slot >= 0 && slot < ID_MAX[kind])) fail('bad_slot');
     if (!hooks.savePhoto) fail('photos_unavailable');
     var data = String(req.data || '').replace(/^data:image\/\w+;base64,/, '');
     if (!/^[A-Za-z0-9+\/=]+$/.test(data) || data.length > 4000000) fail('bad_photo');
-    var day = today(), label = ID_SLOTS[kind][slot];
+    var day = today(), label = idLabel(kind, slot);
     var folder = '';
     try { folder = stayFolder(s); } catch (e) { folder = ''; }
     var file = hooks.savePhoto(data, 'ID · ' + label.replace(/[^\w ()]+/g, ' ').replace(/\s+/g, ' ') + ' · ' + String(s.guest).replace(/[^\w .-]+/g, '') + '.jpg', day.slice(0, 7), 'Nikadi Guest IDs', folder);
@@ -2510,6 +2512,35 @@ function deskCore(db, hooks) {
     var x = find('guestids', 'id', req.id) || fail('not_found');
     if (!x.removed) { db.set('guestids', x, { removed: stamp() + ' · ' + me.name }); if (hooks.trashFile) try { hooks.trashFile(x.file); } catch (e) {} archiveMark(x.stay); }
     return { list: idsOf(x.stay).map(idView) };
+  };
+  /* an ID taken in the wrong room goes to the right stay (owner, 31 Dec 2026). The photo itself is kept: only its stay and box change, nothing already there is replaced. */
+  api.idMove = function (req) {
+    var me = auth(req); needMgr(me);
+    var want = (Array.isArray(req.ids) ? req.ids : []).map(String).filter(function (v, i, a) { return a.indexOf(v) === i; }).slice(0, 80), to = stay(req.to); if (!want.length) fail('bad_request');
+    if (to.status === 'Reversed') fail('not_found');
+    var rows = want.map(function (i) { var x = find('guestids', 'id', i); if (!x || x.removed) fail('not_found'); return x; }), from = rows[0].stay;
+    if (from === to.id || rows.some(function (x) { return x.stay !== from; })) fail('bad_request');
+    var there = idsOf(to.id), names = [];
+    ['id', 'pp'].forEach(function (kind) {
+      var per = kind === 'id' ? 2 : 3, used = {}, groups = {};
+      there.forEach(function (x) { if (x.kind === kind) used[Number(x.slot)] = 1; });
+      rows.forEach(function (x) { if (x.kind === kind) { var g = Math.floor(Number(x.slot) / per); (groups[g] = groups[g] || []).push(x); } });
+      Object.keys(groups).map(Number).sort(function (a, b) { return a - b; }).forEach(function (g) { // one person stays together: front and back
+        var L = groups[g], t = -1, max = ID_MAX[kind] / per, i, k;
+        if (kind === 'id' && L.length === 1) { // only a front or a back: it completes the one person there who misses exactly that side
+          var side = Number(L[0].slot) % 2, half = []; for (i = 0; i < max; i++) if (used[i * 2 + 1 - side] && !used[i * 2 + side]) half.push(i);
+          if (half.length === 1) t = half[0];
+        }
+        for (i = 0; t < 0 && i < max; i++) { var free = true; for (k = 0; k < per; k++) if (used[i * per + k]) free = false; if (free) t = i; }
+        if (t < 0) fail('id_full');
+        L.forEach(function (x) {
+          var slot = t * per + Number(x.slot) % per, label = idLabel(kind, slot); used[slot] = 1; names.push(label);
+          db.set('guestids', x, { stay: to.id, room: to.room, guest: to.guest, slot: slot, label: label, moved: 'Room ' + x.room + ' · ' + x.guest + ' · ' + stamp() + ' · ' + me.name });
+        });
+      });
+    });
+    archiveMark(from); archiveMark(to.id); // the photos go to the right folder in Drive with the next save
+    return { room: to.room, guest: to.guest, moved: names, list: idsOf(from).map(idView) };
   };
   function comView(c) {
     return { id: c.id, date: c.date, name: c.name, type: c.type, phone: c.phone, vehicle: c.vehicle, guest: c.guest, room: c.room, amount: Number(c.amount || 0), method: c.method, pot: c.pot || '', ref: c.ref, note: c.note, by: c.by, at: c.at, edited: c.edited };

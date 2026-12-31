@@ -435,7 +435,7 @@
       el.innerHTML = '<div class="idc-top"><div class="seg idc-kind">' + Object.keys(LAYOUTS).map(function (k) { return '<button type="button" data-kind="' + k + '" aria-pressed="' + (k === state.kind) + '">' + LAYOUTS[k].title + '</button>'; }).join('') + '</div>' +
         (st ? '<div class="idc-stay"><b>Room ' + esc(st.room) + ' · ' + esc(st.guest) + '</b><span>' + esc(opt.stayLine || '') + '</span></div>' :
         '<div class="idc-info"><input class="input" id="idc-g" placeholder="Guest name (printed on top, optional)" maxlength="60" value="' + esc(state.info.guest) + '"><input class="input" id="idc-r" placeholder="Room" maxlength="10" value="' + esc(state.info.room) + '"></div>') +
-        '<div class="idc-actions"><button class="btn btn-gold" type="button" id="idc-print">🖨 Print A4</button><button class="btn btn-line" type="button" id="idc-pdf">Download PDF</button><button class="btn btn-quiet" type="button" id="idc-clear">Clear all</button></div></div>' +
+        '<div class="idc-actions"><button class="btn btn-gold" type="button" id="idc-print">🖨 Print A4</button><button class="btn btn-line" type="button" id="idc-pdf">Download PDF</button>' + (canMove() ? '<button class="btn btn-line" type="button" id="idc-move">Wrong room? Move</button>' : '') + '<button class="btn btn-quiet" type="button" id="idc-clear">Clear all</button></div></div>' +
         '<p class="small">Drag a photo or PDF of the ID onto a box, or tap a box to take / choose a photo or PDF. The ID is found, cut out from the background, straightened and sharpened automatically. Tap a taken ID to <b>view it big, rotate it, fix the corners, replace or delete</b> it. ' +
         (st ? 'Each copy is <b>saved to this stay</b> in Google Drive (Nikadi Guest House Records › year › month › check-in day), so you can open and print it again later. ' : 'Photos stay on this device only and are not saved anywhere. ') +
         'Got more than ' + (state.kind === 'id' ? '4 people' : 'one guest') + '? Tap <b>Add another page</b> below.</p>' +
@@ -452,6 +452,7 @@
       }
       var clr = el.querySelector('#idc-clear');
       if (st) clr.remove(); else clr.onclick = function () { state.slots[state.kind] = []; state.pages[state.kind] = 1; draw(); };
+      if (el.querySelector('#idc-move')) el.querySelector('#idc-move').onclick = function () { moveBox(null); };
       el.querySelector('#idc-addpage').onclick = function () { state.pages[state.kind]++; draw(); };
       var delp = el.querySelector('#idc-delpage'); if (delp) delp.onclick = function () { askRemovePage(); };
       el.querySelector('#idc-print').onclick = function () { printPage(); };
@@ -511,11 +512,12 @@
       var ov = document.createElement('div'); ov.className = 'idc-view';
       ov.innerHTML = '<div class="idc-view-top"><b>' + esc(name) + '</b><span class="idc-view-st"></span><button type="button" class="idc-x" data-a="close" aria-label="Close">✕</button></div>' +
         '<div class="idc-view-pic"><img alt="' + esc(name) + '"></div>' +
-        '<div class="idc-view-bar">' +
+        '<div class="idc-view-bar' + (st && opt.move ? ' six' : '') + '">' +
         '<button type="button" data-a="left"><span>↺</span>Rotate left</button>' +
         '<button type="button" data-a="right"><span>↻</span>Rotate right</button>' +
         '<button type="button" data-a="adj"><span>⌗</span>Crop again</button>' +
         '<button type="button" data-a="new"><span>📷</span>Replace</button>' +
+        (st && opt.move ? '<button type="button" data-a="move"><span>⇄</span>Move room</button>' : '') +
         '<button type="button" data-a="del" class="del"><span>🗑</span>Delete</button></div>' +
         '<div class="idc-view-ask" hidden><p>Delete this ID copy' + (st ? ' from the stay' : '') + '?</p><div><button type="button" class="btn btn-quiet" data-a="no">Keep it</button><button type="button" class="btn btn-quiet danger" data-a="yes">Delete</button></div></div>';
       document.body.appendChild(ov);
@@ -536,6 +538,7 @@
         if (a === 'left' || a === 'right') { turn(kind, i, a === 'left' ? -1 : 1).then(show); return; }
         if (a === 'adj') { close(); adjust(i); return; }
         if (a === 'new') { close(); pick(i); return; }
+        if (a === 'move') { var c = state.slots[kind][i]; if (!c || !c.saved || !c.fid) { if (opt.toast) opt.toast('Wait until it is saved'); return; } close(); moveBox({ kind: kind, i: i }); return; }
         if (a === 'del') { ask.hidden = false; return; }
         if (a === 'no') { ask.hidden = true; return; }
         if (a === 'yes') { close(); removeSlot(kind, i); }
@@ -543,6 +546,40 @@
       ov.querySelectorAll('[data-a]').forEach(function (b) { b.onclick = function () { act(b.dataset.a); }; });
       ov.onclick = function (e) { if (e.target === ov) close(); };
       show();
+    }
+    /* taken in the wrong room: choose the photos, choose the right room; nothing is deleted */
+    function savedSlots() { var a = []; Object.keys(LAYOUTS).forEach(function (k) { state.slots[k].forEach(function (s, i) { if (s && s.saved && !s.saving && s.fid) a.push({ kind: k, i: i, s: s }); }); }); return a; }
+    function canMove() { return !!(st && opt.move && opt.rooms && savedSlots().length); }
+    function moveBox(from) {
+      var L = savedSlots(), to = null, ov = document.createElement('div'); ov.className = 'idc-move';
+      function group(x) { return x.kind + Math.floor(x.i / (x.kind === 'id' ? 2 : 3)); }
+      var on = L.map(function (x) { return from ? group(x) === group(from) : true; });
+      ov.innerHTML = '<div class="idc-move-in"><div class="idc-move-top"><b>Move ID to another room</b><button type="button" class="idc-x" data-a="no" aria-label="Close">✕</button></div>' +
+        '<p>1. Which photos? Now in <b>Room ' + esc(st.room) + ' · ' + esc(st.guest) + '</b></p><div class="idc-move-pics">' + L.map(function (x, n) { return '<button type="button" data-n="' + n + '" aria-pressed="' + on[n] + '"><img alt="" src="' + (x.s.out || '') + '"><small>' + esc(slotName(x.kind, x.i)) + '</small></button>'; }).join('') + '</div>' +
+        '<p>2. Which room is right?</p><div class="idc-move-rooms">Loading…</div><div class="idc-move-go"><button type="button" class="btn btn-gold big-cta" data-a="go" disabled>Move</button></div></div>';
+      document.body.appendChild(ov); working++;
+      var go = ov.querySelector('[data-a="go"]'), box = ov.querySelector('.idc-move-rooms'), shut = false;
+      function close() { if (shut) return; shut = true; working--; document.removeEventListener('keydown', key); ov.remove(); }
+      function key(e) { if (e.key === 'Escape') close(); }
+      document.addEventListener('keydown', key);
+      function lab() { var n = on.filter(Boolean).length; go.disabled = !n || !to; go.textContent = !n ? 'Choose the photos' : !to ? 'Choose the room' : 'Move ' + n + (n > 1 ? ' photos' : ' photo') + ' to Room ' + to.room + ' · ' + String(to.guest).split(' ')[0]; }
+      ov.querySelectorAll('[data-n]').forEach(function (b) { b.onclick = function () { var n = +b.dataset.n; on[n] = !on[n]; b.setAttribute('aria-pressed', on[n]); lab(); }; });
+      ov.querySelector('[data-a="no"]').onclick = close; ov.onclick = function (e) { if (e.target === ov) close(); };
+      opt.rooms().then(function (R) {
+        R = R.filter(function (r) { return r.id !== st.id; });
+        function row(r) { return '<button type="button" data-to="' + esc(r.id) + '" aria-pressed="false"><b>Room ' + esc(r.room) + ' · ' + esc(r.guest) + '</b><small>' + esc(r.line) + ' · ' + (r.ids ? r.ids + (r.ids > 1 ? ' IDs' : ' ID') + ' there' : 'no ID yet') + '</small></button>'; }
+        var now = R.filter(function (r) { return r.now; }), past = R.filter(function (r) { return !r.now; });
+        box.innerHTML = (now.length ? now.map(row).join('') : '<p>Nobody else is staying now.</p>') + (past.length ? '<details><summary>Already checked out</summary>' + past.map(row).join('') + '</details>' : '');
+        box.querySelectorAll('[data-to]').forEach(function (b) { b.onclick = function () { to = R.filter(function (r) { return r.id === b.dataset.to; })[0]; box.querySelectorAll('[data-to]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); lab(); }; });
+      }, function () { box.textContent = 'Could not load the rooms. Close and try again.'; });
+      go.onclick = function () {
+        var pick = L.filter(function (x, n) { return on[n]; }); go.disabled = true; go.textContent = 'Moving…';
+        opt.move(pick.map(function (x) { return x.s.fid; }), to.id).then(function (r) {
+          pick.forEach(function (x) { if (state.slots[x.kind][x.i] === x.s) state.slots[x.kind][x.i] = null; });
+          close(); draw(); if (opt.toast) opt.toast('Moved to Room ' + r.room + ' · ' + r.guest);
+        }, function (e) { lab(); if (opt.toast) opt.toast(opt.errText ? opt.errText(e) : 'Could not move it. Nothing was changed.'); });
+      };
+      lab();
     }
     function withSrc(s) {
       if (s.src) return Promise.resolve(s);

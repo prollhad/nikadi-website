@@ -1209,6 +1209,16 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
   const e0 = (await call('deskExpenses', { token: ow })), pd = await call('deskClothPaid', { token: ow, pot: 'Reception cash', kind: 'personal', method: 'Cash' }); ok(pd.paid === 40 && JSON.stringify(await call('deskExpenses', { token: ow })) === JSON.stringify(e0), 'personal is not a guest house expense');
   ok((await call('deskClothPaid', { token: ow, pot: 'Reception cash', kind: 'guest', method: 'Cash' })).paid === 140, 'guest laundry paid');
   console.log('guest and personal laundry: true');
+  /* ID copies: page 2 saves, and an ID in the wrong room moves without being deleted */
+  { const hs = (await call('deskIdStays', { token: ow })).list, [A, B] = hs, sv = (s, kind, slot) => call('deskIdSave', { token: ow, stay: s.id, kind, slot, data: 'AAAA' }), li = async s => (await call('deskIdList', { token: ow, stay: s.id })).list.map(x => x.kind + x.slot).sort().join();
+  for (const s of [A, B]) for (const x of (await call('deskIdList', { token: ow, stay: s.id })).list) await call('deskIdRemove', { token: ow, id: x.id });
+  ok((await sv(A, 'id', 7)).saved.label === 'Person 4 · back' && (await sv(A, 'id', 99)).error === 'bad_slot', 'person 4 saves');
+  const a0 = (await sv(A, 'id', 0)).saved, a1 = (await sv(A, 'id', 1)).saved, p0 = (await sv(A, 'pp', 0)).saved; await sv(B, 'id', 0); await sv(B, 'id', 1);
+  const files = () => DB.records.filter(r => r.tbl === 'guestids' && !r.data.removed).length, n0 = files(), mv = await call('deskIdMove', { token: ow, ids: [a0.id, a1.id, p0.id], to: B.id });
+  ok(mv.ok && mv.moved.join() === 'Person 2 · front,Person 2 · back,Passport · front (photo page)' && files() === n0 && await li(A) === 'id7' && await li(B) === 'id0,id1,id2,id3,pp0', 'moved, nothing replaced ' + JSON.stringify(mv));
+  ok((await call('deskIdMove', { token: ow, ids: [a0.id], to: B.id })).error === 'bad_request', 'same room');
+  await call('deskIdMove', { token: ow, ids: [a1.id], to: A.id }); ok(await li(A) === 'id3,id7' || await li(A) === 'id1,id7', 'back alone ' + await li(A)); await call('deskIdMove', { token: ow, ids: [a1.id], to: B.id }); ok(await li(B) === 'id0,id1,id2,id3,pp0', 'a lone back joins its front');
+  console.log('move an ID to the right room: true'); }
   /* cash in reception and office */
   { const R = 'Reception cash', O = 'Office cash', cs = async k => (await call('deskCash', { token: k || ow })).sums;
   await call('deskTeamSave', { token: ow, name: 'Mgr One', pin: '730911', role: 'Manager', active: true }); await call('deskTeamSave', { token: ow, name: 'Mgr Two', pin: '730922', role: 'Manager', active: true });

@@ -20,6 +20,7 @@
     old_record: 'This record is more than a few months old and is kept in the archive Sheet. It can be viewed but not changed.',
     drive_unavailable: 'Google Drive is not connected here.',
     too_big: 'This bill is too long to save.',
+    id_full: 'There is no free box left in that room.',
     cash_pot: 'Choose which cash was used: Reception cash or Office cash.', cash_shop: 'Choose what we paid the shop from.', cash_managers: 'Only managers can collect or move the cash, and only from another manager.', cash_two: 'The person who gives and the person who collects must be two different managers.',
     cash_start: 'First write how much cash is in Reception and in the Office now.', cash_short: 'That is more than the cash that is there. Check the amount.', cash_note: 'Write where the money went.',
     director_not_shown: 'Directors are not shown on the website.', job_not_shown: 'Only managers, reception and housekeeping can be shown on the website.', category_required: 'Choose what kind of expense it is.', date_future: 'The date can\'t be in the future.', bad_photo: 'That photo could not be uploaded. Try another photo.', photos_unavailable: 'Photo upload is not set up yet. Save without the photo for now.', not_found: 'That entry was not found. Refresh and try again.',
@@ -1476,7 +1477,9 @@
         load: function () { return api('deskIdList', { stay: st.id }).then(function (r) { return r.list; }); },
         fetch: function (id) { return api('deskIdGet', { id: id }).then(function (r) { return r.data; }); },
         save: function (kind, slot, data) { return api('deskIdSave', { stay: st.id, kind: kind, slot: slot, data: data }).then(function (r) { return r.saved; }); },
-        remove: function (id) { return api('deskIdRemove', { id: id }); }
+        remove: function (id) { return api('deskIdRemove', { id: id }); },
+        rooms: function () { return api('deskIdStays', { q: '' }).then(function (r) { return r.list.map(function (x) { return { id: x.id, room: x.room, guest: x.guest, ids: x.ids, now: x.status === 'In house', line: dShort(x.checkin) + ' → ' + dShort(x.checkout) }; }); }); },
+        move: function (ids, to) { return api('deskIdMove', { ids: ids, to: to }).then(function (r) { IDC.list = null; return r; }); }, errText: errText
       });
       return;
     }
@@ -4734,7 +4737,7 @@
   var CL = { rows: null, who: '', more: true, people: [] };
   var CL_ACT = { deskCheckIn: 'Check-in', deskCheckOut: 'Check-out', deskUpdateStay: 'Edit stay', deskShift: 'Extend / shift room', deskShiftNow: 'Guest shifted room', deskShiftCancel: 'Room shift cancelled', deskCharge: 'Item added', deskEditCharge: 'Item changed', deskPay: 'Payment', deskRefund: 'Refund', deskVoidPayment: 'Payment cancelled',
     deskPayAmount: 'Payment amount changed', deskBookingSave: 'Booking', deskBookingConfirm: 'Booking confirmed', deskBookingCancel: 'Booking cancelled', deskBookingCloseEdit: 'Cancellation changed', deskBookingReopen: 'Cancellation reversed', deskBookingUpdate: 'Booking changed', deskRoomStatus: 'Room status', deskServiceDone: 'Housekeeping',
-    deskStock: 'Stock', deskExpenseSave: 'Expense', deskCommissionSave: 'Commission', deskCashMove: 'Cash moved', deskCashCount: 'Cash counted', deskCashRemove: 'Cash entry removed', deskIdSave: 'ID copy', deskItemSave: 'Item / price', deskItemBack: 'Item brought back', deskStaffSave: 'Team', deskApprove: 'Approval', deskKit: 'Free kit', deskBillEdit: 'Bill edited',
+    deskStock: 'Stock', deskExpenseSave: 'Expense', deskCommissionSave: 'Commission', deskCashMove: 'Cash moved', deskIdMove: 'ID moved to another room', deskCashCount: 'Cash counted', deskCashRemove: 'Cash entry removed', deskIdSave: 'ID copy', deskItemSave: 'Item / price', deskItemBack: 'Item brought back', deskStaffSave: 'Team', deskApprove: 'Approval', deskKit: 'Free kit', deskBillEdit: 'Bill edited',
     deskOwnBillSave: 'Own bill', timer: 'Automatic (timer)', 'whatsapp-webhook': 'WhatsApp bot', join: 'Member joined (website)', book: 'Booking (website)' };
   function clAct(a) { return CL_ACT[a] || String(a || '').replace(/^desk/, '').replace(/([a-z])([A-Z])/g, '$1 $2') || 'Change'; }
   function clVal(v) { if (v && typeof v === 'object') return v.$d ? String(v.$d).slice(0, 16).replace('T', ' ') : JSON.stringify(v).slice(0, 60); v = String(v == null ? '' : v); return v.length > 60 ? v.slice(0, 60) + '…' : v; }
