@@ -355,7 +355,7 @@
   }
   function go(tab) {
     closeAllSheetsQuiet();
-    S.tab = tab; if (tab === 'approvals') REQ = null; if (tab === 'reports') REP.data = null; if (tab === 'bills') { BILLS.list = null; RCPT.list = null; } if (tab === 'attendance') ATT.data = null; if (tab === 'housekeeping') HK.data = null; if (tab === 'expenses') EXP.data = null; if (tab === 'cash') CSH.data = null; if (tab === 'commission') COM.data = null; if (tab === 'idcopy') { IDC.stay = null; IDC.list = null; } if (tab === 'whatsapp') WA.list = null; if (tab === 'regs') REGS.list = null; if (tab === 'changelog') CL.rows = null; if (tab === 'laundry') { LAU.data = null; LAU.cl = null; } nav(); render(); window.scrollTo(0, 0);
+    S.tab = tab; if (tab === 'approvals') REQ = null; if (tab === 'reports') REP.data = null; if (tab === 'bills') { BILLS.view = 'bills'; BILLS.list = null; RCPT.list = null; } if (tab === 'attendance') ATT.data = null; if (tab === 'housekeeping') HK.data = null; if (tab === 'expenses') EXP.data = null; if (tab === 'cash') CSH.data = null; if (tab === 'commission') COM.data = null; if (tab === 'idcopy') { IDC.stay = null; IDC.list = null; } if (tab === 'whatsapp') WA.list = null; if (tab === 'regs') REGS.list = null; if (tab === 'changelog') CL.rows = null; if (tab === 'laundry') { LAU.data = null; LAU.cl = null; } nav(); render(); window.scrollTo(0, 0);
     if (tab === 'calendar' || tab === 'bookings') loadExtra();
   }
 
@@ -4609,7 +4609,7 @@
     var b = $('#rcpt-new', v); if (b) b.onclick = function () { openReceipt({}); };
     $$('[data-rcpt]', v).forEach(function (x) { x.onclick = function () { openReceipt({ id: RCPT.list[+x.dataset.rcpt].id }); }; });
   }
-  var BILLS = { list: null, q: '', found: null, seq: 0 };
+  var BILLS = { list: null, q: '', found: null, seq: 0, view: 'bills' };
   function viewBills(v) {
     if (!BILLS.list) {
       v.innerHTML = '<div><p class="kicker">Front desk</p><h1>Bills</h1></div><div class="loading">Loading bills…</div>';
@@ -4629,10 +4629,13 @@
       if (!q.length) return esc(t);
       return String(t || '').split(new RegExp('(' + q.join('|') + ')', 'i')).map(function (p, n) { return n % 2 ? '<mark class="hit">' + esc(p) + '</mark>' : esc(p); }).join('');
     }
+    /* Bills or Payment receipts: one at a time; the choice stays at the top while scrolling (owner, 31 Dec 2026) */
+    function tabs() { return '<div class="b-tabs" role="tablist">' + [['bills', 'Bills'], ['receipts', 'Payment receipts']].concat(owner() ? [['own', 'My own bills']] : []).map(function (t) { return '<button type="button" role="tab" data-bt="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>'; }
+    function showTab() { $$('[data-bv]', v).forEach(function (x) { x.hidden = x.dataset.bv !== BILLS.view; }); $$('[data-bt]', v).forEach(function (x) { x.setAttribute('aria-selected', x.dataset.bt === BILLS.view); }); }
     v.innerHTML = '<div class="hrow"><div><p class="kicker">Front desk</p><h1>Bills</h1></div><button class="btn btn-quiet" type="button" id="brf">Refresh</button></div>' +
       '<input class="input" type="search" id="bq" autocomplete="off" placeholder="Search any guest’s name, phone, room or bill no." aria-label="Search bills" value="' + esc(BILLS.q) + '" style="margin:0 0 14px">' +
-      '<div id="b-found"></div><div id="b-all">' + receiptsBox() + ownBox() +
-      (L.length ? '<p class="small">Last ' + L.length + ' bills</p>' + rows(L) : '<p class="small">No bills yet. A bill is made automatically when a guest checks out (from 13 Nov 2026 onwards). Open it here to view, send or edit it.</p>') + '</div>';
+      '<div id="b-found"></div><div id="b-all">' + tabs() + '<div data-bv="receipts">' + receiptsBox() + '</div>' + (owner() ? '<div data-bv="own">' + ownBox() + '</div>' : '') + '<div data-bv="bills">' +
+      (L.length ? '<p class="small">Last ' + L.length + ' bills</p>' + rows(L) : '<p class="small">No bills yet. A bill is made automatically when a guest checks out (from 13 Nov 2026 onwards). Open it here to view, send or edit it.</p>') + '</div></div>';
     function wire(box, L) { $$('[data-i]', box).forEach(function (x) { x.onclick = function () { openBill({ stay: L[+x.dataset.i].stay, no: L[+x.dataset.i].no }); }; }); }
     function drawFound() {
       var on = BILLS.q.trim().length > 0, F = $('#b-found', v), A = $('#b-all', v); A.hidden = on; F.hidden = !on; if (!on) { F.innerHTML = ''; return; }
@@ -4650,7 +4653,12 @@
       }, 350);
     };
     $('#brf', v).onclick = function () { BILLS.list = null; OWN.list = null; RCPT.list = null; BILLS.q = ''; BILLS.found = null; BILLS.seq++; render(); };
-    wireOwnBox(v); wireReceiptsBox(v); wire($('#b-all', v), L); drawFound();
+    wireOwnBox(v); wireReceiptsBox(v); wire($('#b-all', v), L); drawFound(); showTab();
+    var T = $('.b-tabs', v), bar = $('.bar');
+    var top = bar && bar.offsetHeight && /sticky|fixed/.test(getComputedStyle(bar).position) ? bar.offsetHeight : 0; T.style.top = top + 'px';
+    $$('[data-bt]', v).forEach(function (b) { b.onclick = function () {
+      BILLS.view = b.dataset.bt; showTab(); [document.body, window].forEach(function (sc) { var y = $('#b-all', v).getBoundingClientRect().top - top; if (y < 0) sc.scrollBy({ top: y, behavior: 'instant' }); }); // the new list starts at its first line
+    }; });
   }
 
   /* ---------- Owner's own bills (Owner only): write any bill by hand, nothing is sent from the guest house number ---------- */
