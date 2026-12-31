@@ -5877,7 +5877,7 @@ function deskCore(db, hooks) {
   /* ================= Bought for the guest (owner, 28 Dec 2026) =================
      We buy something at the guest's request and the guest pays back the shop price. Not our sale: no GST, never in the invoice total, the sales or the expenses. */
   function boughtOf(sid) { return db.all('purchases').filter(function (p) { return p.stay === sid && !p.removed; }); }
-  function boughtLine(p) { return { date: String(p.at).slice(0, 10), what: p.what, amount: Number(p.amount || 0), method: p.paidAt ? p.method : '', photo: !!p.photo }; }
+  function boughtLine(p) { return { date: p.day || String(p.at).slice(0, 10), what: p.what, amount: Number(p.amount || 0), method: p.paidAt ? p.method : '', photo: !!p.photo }; }
   function boughtView(p) { return { id: p.id, at: p.at, what: p.what, amount: Number(p.amount || 0), photo: !!p.photo, by: p.by, method: p.method || '', ref: p.ref || '', paidAt: p.paidAt || '', paidTo: p.paidTo || '', day: p.day || '', given: p.given || '' }; }
   function boughtPayFields(req, me) {
     if (METHODS.indexOf(req.method) < 0) fail('method_required');
@@ -5889,27 +5889,29 @@ function deskCore(db, hooks) {
   var COUPONS = [['gada', 'Gada Prasadam Hall', [['lunch', 'Prasadam Lunch', '1:00 to 2:00 PM', 80], ['dinner', 'Prasadam Dinner', '8:30 to 9:30 PM', 50]]], ['gita', 'Gita Prasadam Hall', [['lunch', 'Prasadam Lunch', '1:00 to 1:30 PM', 70], ['dinner', 'Prasadam Dinner', '8:30 to 9:00 PM', 45]]],
     ['sulabh', 'Sulabh Prasadam Hall', [['lunch', 'Prasadam Lunch', '12:00 to 4:00 PM', 50]]], ['ishodyan', 'Ishodyan Bhavan Thali', [['lunch', 'Prasadam Lunch', '1:00 to 2:00 PM', 150], ['dinner', 'Prasadam Dinner', '8:30 to 9:00 PM', 100]]],
     ['prabhupada', 'Vamsi Prasadam Hall (Prabhupada Kitchen)', [['lunch', 'Prasadam Lunch', '1:00 to 2:00 PM', 150], ['special', 'Prabhupada Thali (Royal Thali)', '1:00 to 2:00 PM', 300], ['dinner', 'Prasadam Dinner', '7:45 to 9:00 PM', 80]]],
-    ['vrinda', 'Vrinda’s Pizzeria', [['thali', 'Special Lunch Thali', '12:00 to 2:30 PM', 250]]]]; // Vrinda’s: owner, 28 Dec; not an ISKCON coupon
+    ['vrinda', 'Vrinda’s Pizzeria', [['thali', 'Special Lunch Thali', '12:00 to 2:30 PM', 250], ['lunch', 'Vrinda’s Lunch Thali', '12:00 to 2:30 PM', 130, 1]], 30]]; // Vrinda’s: owner, 28 Dec; not an ISKCON coupon. Lunch Thali (31 Dec): one delivery charge per order, any number of thalis; the special thali comes free
   /* Ekadashi: our coupon service is off (owner, 28 Dec 2026). 2027 from ISKCON Asansol's calendar, checked against the moon at Mayapur; Jan 2028 worked out the same way. Add 2028 at the end of 2027. */
   var EKADASHI = '2027-01-03 2027-01-19 2027-02-02 2027-02-17 2027-03-04 2027-03-19 2027-04-02 2027-04-17 2027-05-02 2027-05-16 2027-06-01 2027-06-15 2027-06-30 2027-07-14 2027-07-30 2027-08-13 2027-08-28 2027-09-12 2027-09-26 2027-10-11 2027-10-26 2027-11-10 2027-11-24 2027-12-09 2027-12-23 2028-01-08 2028-01-22'.split(' ');
   function couponList() {
     var c = jget(cfgGet('coupons'), {});
-    return COUPONS.map(function (k) { return { id: k[0], name: k[1], rows: k[2].map(function (r) { var o = c[k[0] + '.' + r[0]] || {}; return { key: k[0] + '.' + r[0], name: r[1], time: o.time || r[2], price: o.price != null ? Number(o.price) : r[3] }; }) }; });
+    return COUPONS.map(function (k) { var g = { id: k[0], name: k[1], rows: k[2].map(function (r) { var o = c[k[0] + '.' + r[0]] || {}; return { key: k[0] + '.' + r[0], name: r[1], time: o.time || r[2], price: o.price != null ? Number(o.price) : r[3], deliver: !!r[4] }; }) };
+      if (k[3] != null) { var dl = c[k[0] + '.delivery']; g.delivery = dl && dl.price != null ? Number(dl.price) : k[3]; } return g; });
   }
   api.coupons = function () { var t = today(); return { list: couponList(), off: EKADASHI.filter(function (d) { return d >= t; }) }; }; // public: the services page of the website
   api.couponPrices = function (req) {
     var me = auth(req); needApprover(me); var c = {}, o = req.rows && typeof req.rows === 'object' ? req.rows : {};
-    couponList().forEach(function (k) { k.rows.forEach(function (r) { var n = o[r.key] || r, p = Math.round(Number(n.price) || 0); if (p < 0 || p > 5000) fail('invalid_amount'); c[r.key] = { price: p, time: text(n.time, 40) || r.time }; }); });
+    couponList().forEach(function (k) { k.rows.forEach(function (r) { var n = o[r.key] || r, p = Math.round(Number(n.price) || 0); if (p < 0 || p > 5000) fail('invalid_amount'); c[r.key] = { price: p, time: text(n.time, 40) || r.time }; });
+      if (k.delivery != null) { var d = o[k.id + '.delivery'], q = d ? Math.round(Number(d.price) || 0) : k.delivery; if (q < 0 || q > 5000) fail('invalid_amount'); c[k.id + '.delivery'] = { price: q }; } });
     cfgSet('coupons', JSON.stringify(c)); return { list: couponList() };
   };
   api.couponSave = function (req) {
     var me = auth(req); if (!isMgr(me)) fail('not_allowed');
     var s = stay(req.stay); if (s.status !== 'In house') needApprover(me);
     var day = String(req.day || ''), it = req.items && typeof req.items === 'object' ? req.items : {}, own = req.prices && typeof req.prices === 'object' ? req.prices : {}, L = [], sum = 0, keep = {};
-    if (!/^\d{4}-\d\d-\d\d$/.test(day) || day < today() || day > addDays(today(), 60)) fail('coupon_day'); if (EKADASHI.indexOf(day) >= 0) fail('coupon_ekadashi');
-    couponList().forEach(function (k) { k.rows.forEach(function (r) { var n = Math.round(Number(it[r.key]) || 0); if (n <= 0) return; if (n > 60) fail('invalid_amount'); var p = r.price || Math.round(Number(own[r.key]) || 0); if (!(p > 0) || p > 5000) fail('coupon_price'); sum += n * p; keep[r.key] = { n: n, p: p }; L.push(n + ' × ' + k.name.replace(/ \(.*/, '') + ', ' + r.name); }); });
+    if (!/^\d{4}-\d\d-\d\d$/.test(day) || day > addDays(today(), 60)) fail('coupon_day'); if (day < today() && day < s.checkin) fail('coupon_before'); if (day >= today() && EKADASHI.indexOf(day) >= 0) fail('coupon_ekadashi'); // a past day = already taken, written down later
+    couponList().forEach(function (k) { var dl = false; k.rows.forEach(function (r) { var n = Math.round(Number(it[r.key]) || 0); if (n <= 0) return; if (n > 60) fail('invalid_amount'); var p = r.price || Math.round(Number(own[r.key]) || 0); if (!(p > 0) || p > 5000) fail('coupon_price'); sum += n * p; keep[r.key] = { n: n, p: p }; L.push(n + ' × ' + k.name.replace(/ \(.*/, '') + ', ' + r.name); if (r.deliver) dl = true; }); if (dl && k.delivery > 0) { sum += k.delivery; keep[k.id + '.delivery'] = { n: 1, p: k.delivery }; L.push('Delivery ₹' + k.delivery); } });
     if (!L.length) fail('coupon_none');
-    var p = Object.assign({ id: id('U'), at: stamp(), stay: s.id, room: s.room, guest: s.guest, what: text('Prasadam coupons for ' + Number(day.slice(8)) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(day.slice(5, 7)) - 1] + ': ' + L.join('; '), 400), amount: sum, photo: '', by: me.name, removed: '', day: day, items: JSON.stringify(keep), given: '', pot: shopPot(req) }, boughtPayFields(req, me)); // paid in full, always
+    var p = Object.assign({ id: id('U'), at: stamp(), stay: s.id, room: s.room, guest: s.guest, what: text('Prasadam for ' + Number(day.slice(8)) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(day.slice(5, 7)) - 1] + ': ' + L.join('; '), 400), amount: sum, photo: '', by: me.name, removed: '', day: day, items: JSON.stringify(keep), given: day < today() ? 'Already taken · ' + stamp() + ' · ' + me.name : '', method: '', ref: '', paidAt: '', paidTo: '', pot: shopPot(req) }, req.pay === 'later' ? {} : boughtPayFields(req, me)); // paid now, or on the guest's bill (owner, 31 Dec 2026)
     db.add('purchases', p); archiveMark(s.id); afterChange(s, me, s.roomTotal);
     return { stay: stayView(s, me) };
   };
@@ -5917,8 +5919,8 @@ function deskCore(db, hooks) {
     var me = auth(req); if (!isMgr(me)) fail('not_allowed'); var p = find('purchases', 'id', req.id); if (!p || p.removed || !p.day) fail('not_found');
     db.set('purchases', p, { given: req.undo ? '' : stamp() + ' · ' + me.name }); return {};
   };
-  function couponsOpen() { // paid, not in the guest's hand yet
-    var t = today(); return db.all('purchases').filter(function (p) { return p.day && !p.given && !p.removed && p.day >= t; }).map(function (p) { return { id: p.id, room: p.room, guest: p.guest, day: p.day, what: String(p.what).split(': ').slice(1).join(': '), stay: p.stay }; }).sort(function (a, b) { return a.day < b.day ? -1 : a.day > b.day ? 1 : a.room - b.room; });
+  function couponsOpen() { // not in the guest's hand yet
+    var t = today(); return db.all('purchases').filter(function (p) { return p.day && !p.given && !p.removed && p.day >= t; }).map(function (p) { return { id: p.id, room: p.room, guest: p.guest, day: p.day, what: String(p.what).split(': ').slice(1).join(': '), due: p.paidAt ? 0 : Number(p.amount || 0), stay: p.stay }; }).sort(function (a, b) { return a.day < b.day ? -1 : a.day > b.day ? 1 : a.room - b.room; });
   }
   api.boughtSave = function (req) {
     var me = auth(req); if (!isMgr(me)) fail('not_allowed');
