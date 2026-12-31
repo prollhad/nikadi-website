@@ -1246,6 +1246,15 @@ if (!Object.values(sav2.days[5].t).every(v => v === 'full') || sav3.days[5].t[tS
   ok((await sv({ day: dd(-90) })).error === 'coupon_before', 'not before check-in');
   if (ci0 < td) { r = await sv({ day: dd(-1) }); ok(/^Already taken/.test(last(r).given) && last(r).day === dd(-1), 'taken yesterday'); }
   r = await call('deskCouponPrices', { token: ow, rows: { 'vrinda.lunch': { price: 140 }, 'vrinda.delivery': { price: 40 } } }); const web = (await call('deskCoupons')).list[5]; ok(web.delivery === 40 && web.rows[1].price === 140 && web.rows[1].time === '12:00 to 2:30 PM' && web.rows[0].price === 250, 'website gets the new price');
+  /* money we owe the kitchens */
+  { const ow1 = async () => (await call('deskOwes', { token: ow })).list, of = (L, n) => L.find(x => x.shop === n) || { owed: 0 }, V = 'Vrinda’s Pizzeria', cash = async () => (await call('deskCash', { token: ow })).sums, c0 = await cash();
+  await call('deskCouponSave', { token: ow, shopPot: 'Not paid yet', stay: s0, day: td, items: { 'vrinda.lunch': 2, 'sulabh.lunch': 1 }, pay: 'now', method: 'Cash' }); await call('deskCouponSave', { token: ow, shopPot: 'Not paid yet', stay: s0, day: td, items: { 'vrinda.lunch': 1 }, pay: 'later' });
+  ok((await call('deskBoughtSave', { token: ow, shopPot: 'Not paid yet', stay: s0, what: 'Medicine', amount: 75, pay: 'later' })).error === 'shop_name', 'name the shop'); await call('deskBoughtSave', { token: ow, shopPot: 'Not paid yet', shop: 'Pharmacy', stay: s0, what: 'Medicine', amount: 75, pay: 'later' });
+  let L = await ow1(); ok(of(L, V).owed === 500 && of(L, V).got === 320 && of(L, 'Sulabh Prasadam Hall').owed === 50 && of(L, 'Pharmacy').owed === 75, 'owed ' + JSON.stringify(L)); let c1 = await cash(); ok(c1.rec === c0.rec + 370, 'guest money in, nothing out yet');
+  ok((await call('deskOwePay', { token: ow, shop: V, amount: 900, pot: 'UPI' })).error === 'owe_over' && (await call('deskOwePay', { token: ow, shop: V, amount: 100 })).error === 'cash_shop', 'rules');
+  L = (await call('deskOwePay', { token: ow, shop: V, amount: 250, pot: 'Reception cash' })).list; ok(of(L, V).owed === 250 && of(L, V).got === 70 && of(L, V).list.length === 2 && (await cash()).rec === c1.rec - 250, 'half paid, oldest first ' + JSON.stringify(of(L, V)));
+  L = (await call('deskOwePay', { token: ow, shop: V, amount: 250, pot: 'UPI', ref: '123' })).list; ok(of(L, V).owed === 0 && !(await call('deskState', { token: ow })).owes.some(x => x.shop === V) && (await cash()).rec === c1.rec - 250, 'cleared');
+  L = (await call('deskOwePayRemove', { token: ow, id: of(L, V).pays[1].id })).list; ok(of(L, V).owed === 250 && (await cash()).rec === c1.rec, 'removed again'); console.log('shops we owe: true'); }
   console.log('lunch thali, yesterday ' + (ci0 < td) + ': true'); }
   }
 }

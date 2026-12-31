@@ -135,7 +135,9 @@ var DESK_SCHEMA = {
   charges: { sheet: 'Room charges', cols: [['id', 'ID'], ['at', 'Date', 't'], ['stay', 'Stay ID'], ['room', 'Room', 'n'], ['item', 'Item'], ['qty', 'Qty', 'n'],
     ['price', 'Unit price (₹)', 'n'], ['total', 'Total (₹)', 'n'], ['free', 'Free'], ['note', 'Note'], ['by', 'Added by'], ['removed', 'Removed'], ['from', 'Bedding taken from (clean store / reuse)'], ['net', 'Before GST (₹)', 'n'], ['gst', 'GST %', 'n'], ['mats', 'Mattresses', 's'], ['till', 'Till check-out'], ['off', 'Nights without it', 's']] },
   purchases: { sheet: 'Purchased for guests', lazy: true, cols: [['id', 'ID'], ['at', 'Date', 't'], ['stay', 'Stay ID'], ['room', 'Room', 'n'], ['guest', 'Guest'], ['what', 'What we bought'], ['amount', 'Shop price (₹, no GST)', 'n'],
-    ['photo', 'Shop bill photo (file ID)', 's'], ['by', 'Added by'], ['method', 'Guest paid by'], ['ref', 'Reference no.', 's'], ['paidAt', 'Guest paid at', 't'], ['paidTo', 'Taken by'], ['removed', 'Removed'], ['day', 'Coupons for the day'], ['items', 'Coupons', 's'], ['given', 'Coupons given to the guest'], ['pot', 'We paid the shop from']] },
+    ['photo', 'Shop bill photo (file ID)', 's'], ['by', 'Added by'], ['method', 'Guest paid by'], ['ref', 'Reference no.', 's'], ['paidAt', 'Guest paid at', 't'], ['paidTo', 'Taken by'], ['removed', 'Removed'], ['day', 'Coupons for the day'], ['items', 'Coupons', 's'], ['given', 'Coupons given to the guest'], ['pot', 'We paid the shop from'], ['shop', 'Shop (when not paid yet)']] },
+  /* what we paid later to kitchens and shops for things bought for guests (owner, 31 Dec 2026) */
+  shoppays: { sheet: 'Paid to shops', lazy: true, cols: [['id', 'ID'], ['at', 'When', 't'], ['shop', 'Shop'], ['amount', 'Amount (₹)', 'n'], ['pot', 'Paid from'], ['ref', 'Reference no.', 's'], ['note', 'Note'], ['by', 'Written by'], ['removed', 'Removed']] },
   payments: { sheet: 'Payments', cols: [['id', 'ID'], ['at', 'Date', 't'], ['stay', 'Stay ID'], ['room', 'Room', 'n'], ['amount', 'Amount (₹)', 'n'],
     ['method', 'Method'], ['note', 'Note'], ['by', 'Taken by'], ['booking', 'Booking ID'], ['ref', 'Reference no.', 's'], ['voided', 'Voided']] },
   requests: { sheet: 'Approval requests', cols: [['id', 'Request ID'], ['at', 'Date', 't'], ['by', 'Requested by'], ['type', 'Type'], ['summary', 'What'],
@@ -1676,7 +1678,7 @@ function deskCore(db, hooks) {
       pinWarn: pinWarnings(me),
       approvals: canApprove(me) ? reqs.filter(function (r) { return r.status === 'Pending'; }).length : 0,
       backToReady: true, waAuto: waAutoOn(), waConsent: true, waToSend: mgr ? waKitCount() : 0,
-      laundryOpen: laundryPending(me), couponsOpen: isMgr(me) ? couponsOpen() : [],
+      laundryOpen: laundryPending(me), couponsOpen: isMgr(me) ? couponsOpen() : [], owes: isMgr(me) ? owesNow().filter(function (x) { return x.owed; }).map(function (x) { return { shop: x.shop, owed: x.owed }; }) : [],
       laundryNew: (mgr ? db.all('laundry').filter(function (x) { return x.status === 'Waiting for approval' || x.status === 'Return to check'; }).length : 0) + clothTodo(me),
       myRequests: me.role === 'Receptionist' ? reqs.filter(function (r) { return r.status === 'Pending' && r.by === me.name; }).length : 0,
       stocklog: db.all('stocklog').slice(-15).reverse(), others: othersView(),
@@ -2294,7 +2296,8 @@ function deskCore(db, hooks) {
     if (old && old.method === 'Cash' && !old.pot) return '';
     fail('cash_pot');
   }
-  function shopPot(req) { return POTS.indexOf(req.shopPot) >= 0 ? req.shopPot : req.shopPot === 'UPI / bank' ? 'UPI / bank' : fail('cash_shop'); }
+  function shopPot(req) { return POTS.indexOf(req.shopPot) >= 0 ? req.shopPot : req.shopPot === 'UPI / bank' || req.shopPot === SHOP_LATER ? req.shopPot : fail('cash_shop'); }
+  var SHOP_LATER = 'Not paid yet';
   function cashBase() { return jget(cfgGet('cashBase'), {}); }
   function cashRows() {
     var out = [];
@@ -2306,6 +2309,7 @@ function deskCore(db, hooks) {
       if (p.paidAt && p.method === 'Cash') add(p.id + '+', p.paidAt, POTS[0], p.amount, 'Guest paid for a purchase', p.paidTo, { sub: 'Room ' + p.room + ' · ' + p.what });
     });
     db.all('expenses').forEach(function (e) { if (!e.removed && e.method === 'Cash') add(e.id, e.at, e.pot, -e.amount, 'Expense', e.by, { sub: e.category + (e.item && e.item !== e.category ? ' · ' + e.item : ''), exp: e }); });
+    db.all('shoppays').forEach(function (c) { if (!c.removed) add(c.id, c.at, c.pot, -c.amount, 'Paid to ' + c.shop, c.by, { sub: c.note }); });
     db.all('commissions').forEach(function (c) { if (!c.removed && c.method === 'Cash') add(c.id, c.at, c.pot, -c.amount, 'Commission', c.by, { sub: c.name }); });
     db.all('cash').forEach(function (c) {
       if (c.removed || c.kind === 'count') return;
@@ -3842,7 +3846,7 @@ function deskCore(db, hooks) {
      We buy something at the guest's request and the guest pays back the shop price. Not our sale: no GST, never in the invoice total, the sales or the expenses. */
   function boughtOf(sid) { return db.all('purchases').filter(function (p) { return p.stay === sid && !p.removed; }); }
   function boughtLine(p) { return { date: p.day || String(p.at).slice(0, 10), what: p.what, amount: Number(p.amount || 0), method: p.paidAt ? p.method : '', photo: !!p.photo }; }
-  function boughtView(p) { return { id: p.id, at: p.at, what: p.what, amount: Number(p.amount || 0), photo: !!p.photo, by: p.by, method: p.method || '', ref: p.ref || '', paidAt: p.paidAt || '', paidTo: p.paidTo || '', day: p.day || '', given: p.given || '' }; }
+  function boughtView(p) { return { id: p.id, at: p.at, what: p.what, amount: Number(p.amount || 0), photo: !!p.photo, by: p.by, method: p.method || '', ref: p.ref || '', paidAt: p.paidAt || '', paidTo: p.paidTo || '', day: p.day || '', given: p.given || '', pot: p.pot || '' }; }
   function boughtPayFields(req, me) {
     if (METHODS.indexOf(req.method) < 0) fail('method_required');
     var ref = text(req.ref, 40); if ((req.method === 'UPI' || req.method === 'Bank transfer') && !ref) fail('ref_required');
@@ -3886,11 +3890,48 @@ function deskCore(db, hooks) {
   function couponsOpen() { // not in the guest's hand yet
     var t = today(); return db.all('purchases').filter(function (p) { return p.day && !p.given && !p.removed && p.day >= t; }).map(function (p) { return { id: p.id, room: p.room, guest: p.guest, day: p.day, what: String(p.what).split(': ').slice(1).join(': '), due: p.paidAt ? 0 : Number(p.amount || 0), stay: p.stay }; }).sort(function (a, b) { return a.day < b.day ? -1 : a.day > b.day ? 1 : a.room - b.room; });
   }
+  /* ---- What we still owe kitchens and shops (owner, 31 Dec 2026) ----
+     Bought for a guest with "Not paid yet": the shop is owed that amount until it is written as paid, all of it or a part. Payments settle the oldest first. */
+  function owedParts(p) {
+    if (!p.items) return [{ shop: p.shop || 'Other shop', amount: Number(p.amount || 0) }];
+    var it = jget(p.items, {}), by = {}; Object.keys(it).forEach(function (k) { var g = k.split('.')[0]; by[g] = (by[g] || 0) + Number(it[k].n) * Number(it[k].p); });
+    return Object.keys(by).map(function (g) { var c = COUPONS.filter(function (k) { return k[0] === g; })[0]; return { shop: c ? c[1].replace(/ \(.*/, '') : g, amount: by[g] }; });
+  }
+  function owesNow() {
+    var M = {}, out = []; function at(n) { var k = String(n).toLowerCase(); if (!M[k]) { M[k] = { shop: n, owed: 0, got: 0, list: [], pays: [] }; out.push(M[k]); } return M[k]; }
+    db.all('purchases').filter(function (p) { return !p.removed && p.pot === SHOP_LATER; }).sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; }).forEach(function (p) {
+      owedParts(p).forEach(function (x) { at(x.shop).list.push({ id: p.id, date: p.day || String(p.at).slice(0, 10), room: p.room, guest: p.guest, what: p.day ? String(p.what).split(': ').slice(1).join(': ') : p.what, amount: x.amount, left: x.amount, got: !!p.paidAt }); });
+    });
+    db.all('shoppays').forEach(function (p) { if (!p.removed) at(p.shop).pays.push(p); });
+    out.forEach(function (x) {
+      var paid = x.pays.reduce(function (a, p) { return a + Number(p.amount || 0); }, 0); x.owed = x.list.reduce(function (a, l) { return a + l.amount; }, 0) - paid;
+      x.list.forEach(function (l) { var u = Math.min(paid, l.left); l.left -= u; paid -= u; if (l.got) x.got += l.left; }); x.list = x.list.filter(function (l) { return l.left > 0; });
+    });
+    return out.sort(function (a, b) { return b.owed - a.owed; });
+  }
+  function owesView(me) {
+    return owesNow().map(function (x) { return { shop: x.shop, owed: x.owed, got: x.got, list: x.list, pays: x.pays.slice(-10).reverse().map(function (p) { return { id: p.id, at: p.at, amount: Number(p.amount), pot: p.pot, ref: p.ref, note: p.note, by: p.by, fix: can(me, 'approve') || (p.by === me.name && String(p.at).slice(0, 10) === today()) }; }) }; });
+  }
+  api.owes = function (req) { var me = auth(req); if (!isMgr(me)) fail('not_allowed'); return { list: owesView(me) }; };
+  api.owePay = function (req) {
+    var me = auth(req); if (!isMgr(me)) fail('not_allowed');
+    var x = owesNow().filter(function (z) { return z.shop === String(req.shop || ''); })[0] || fail('not_found'), amt = money(req.amount);
+    if (!(amt > 0)) fail('invalid_amount'); if (amt > x.owed) fail('owe_over');
+    if (POTS.concat('UPI', 'Bank transfer').indexOf(req.pot) < 0) fail('cash_shop');
+    db.add('shoppays', { id: id('W'), at: stamp(), shop: x.shop, amount: amt, pot: req.pot, ref: text(req.ref, 40), note: text(req.note, 160), by: me.name, removed: '' });
+    return { list: owesView(me) };
+  };
+  api.owePayRemove = function (req) {
+    var me = auth(req); if (!isMgr(me)) fail('not_allowed'); var p = find('shoppays', 'id', req.id); if (!p || p.removed) fail('not_found');
+    if (!(p.by === me.name && String(p.at).slice(0, 10) === today())) needApprover(me);
+    db.set('shoppays', p, { removed: stamp() + ' · ' + me.name }); return { list: owesView(me) };
+  };
   api.boughtSave = function (req) {
     var me = auth(req); if (!isMgr(me)) fail('not_allowed');
     var s = stay(req.stay); if (s.status !== 'In house') needApprover(me);
     var what = text(req.what, 120), amt = money(req.amount); if (!what) fail('bought_what'); if (!(amt > 0)) fail('invalid_amount');
-    var p = { id: id('U'), at: stamp(), stay: s.id, room: s.room, guest: s.guest, what: what, amount: amt, photo: '', by: me.name, method: '', ref: '', paidAt: '', paidTo: '', removed: '', pot: shopPot(req) };
+    var p = { id: id('U'), at: stamp(), stay: s.id, room: s.room, guest: s.guest, what: what, amount: amt, photo: '', by: me.name, method: '', ref: '', paidAt: '', paidTo: '', removed: '', pot: shopPot(req), shop: '' };
+    if (p.pot === SHOP_LATER) { p.shop = text(req.shop, 60); if (!p.shop) fail('shop_name'); }
     if (req.pay === 'now') Object.assign(p, boughtPayFields(req, me));
     if (req.photo) {
       if (!hooks.savePhoto) fail('photos_unavailable'); if (!/^[A-Za-z0-9+\/=]+$/.test(String(req.photo)) || String(req.photo).length > 4000000) fail('bad_photo');

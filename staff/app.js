@@ -21,7 +21,7 @@
     drive_unavailable: 'Google Drive is not connected here.',
     too_big: 'This bill is too long to save.',
     id_full: 'There is no free box left in that room.',
-    cash_pot: 'Choose which cash was used: Reception cash or Office cash.', cash_shop: 'Choose what we paid the shop from.', cash_managers: 'Only managers can collect or move the cash, and only from another manager.', cash_two: 'The person who gives and the person who collects must be two different managers.',
+    cash_pot: 'Choose which cash was used: Reception cash or Office cash.', cash_shop: 'Choose what we paid the shop from, or “Not paid yet”.', shop_name: 'Write which shop we owe.', owe_over: 'That is more than we owe them.', cash_managers: 'Only managers can collect or move the cash, and only from another manager.', cash_two: 'The person who gives and the person who collects must be two different managers.',
     cash_start: 'First write how much cash is in Reception and in the Office now.', cash_short: 'That is more than the cash that is there. Check the amount.', cash_note: 'Write where the money went.',
     director_not_shown: 'Directors are not shown on the website.', job_not_shown: 'Only managers, reception and housekeeping can be shown on the website.', category_required: 'Choose what kind of expense it is.', date_future: 'The date can\'t be in the future.', bad_photo: 'That photo could not be uploaded. Try another photo.', photos_unavailable: 'Photo upload is not set up yet. Save without the photo for now.', not_found: 'That entry was not found. Refresh and try again.',
     wa_not_connected: 'WhatsApp is not connected yet (Settings → WhatsApp).', bad_phone_id: 'The phone number ID should be only digits.', bad_token: 'That access token looks too short. Copy the whole token.',
@@ -1014,14 +1014,14 @@
     var body = openSheet('Purchased for the guest · Room ' + s.room), photo = null;
     body.innerHTML = field('What did we purchase', '<input class="input" id="bg-w" maxlength="120" placeholder="e.g. Medicine from the pharmacy">', true) + field('Price at the shop (₹)', '<input class="input" id="bg-a" inputmode="numeric">', true) +
       '<div class="field"><span>Photo of the shop bill</span><label class="btn btn-line ph-add" id="bg-l">📷 Take a photo<input type="file" accept="image/*" id="bg-f" hidden></label><div class="ph-grid" id="bg-p"></div></div>' +
-      shopBox() + '<div class="field"><span>The guest pays</span>' + seg('bg-pay', ['Now', 'At check-out'], 'Now') + '</div><div id="bg-m"><div class="field"><span>Paid by</span>' + seg('method', S.st.methods, 'Cash') + '</div>' + refField('bg-r') + '</div>' +
+      shopBox() + '<div id="bg-s" hidden>' + field('Which shop do we owe', '<input class="input" id="bg-sn" maxlength="60" placeholder="e.g. Mayapur Pharmacy">', true) + '</div><div class="field"><span>The guest pays</span>' + seg('bg-pay', ['Now', 'At check-out'], 'Now') + '</div><div id="bg-m"><div class="field"><span>Paid by</span>' + seg('method', S.st.methods, 'Cash') + '</div>' + refField('bg-r') + '</div>' +
       '<div class="note"><b>No GST</b>Write only the exact shop price, nothing added. It shows on the bill as “Purchased on your behalf, at your request”, separate from our charges.</div><p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" type="button" id="go">Save</button>';
-    function lab() { var now = segVal(body, 'bg-pay') === 'Now', a = Number($('#bg-a', body).value.replace(/\D/g, '')) || 0; $('#bg-m', body).hidden = !now; $('#go', body).textContent = now ? 'Save · received ' + inr(a) : 'Save · collect ' + inr(a) + ' at check-out'; }
+    function lab() { $('#bg-s', body).hidden = segVal(body, 'shopPot') !== 'Not paid yet'; var now = segVal(body, 'bg-pay') === 'Now', a = Number($('#bg-a', body).value.replace(/\D/g, '')) || 0; $('#bg-m', body).hidden = !now; $('#go', body).textContent = now ? 'Save · received ' + inr(a) : 'Save · collect ' + inr(a) + ' at check-out'; }
     wireSegs(body, lab); $('#bg-a', body).oninput = lab; lab();
     $('#bg-f', body).onchange = function () { var f = this.files[0]; if (!f) return; shrinkPhoto(f).then(function (p) { photo = p; $('#bg-p', body).innerHTML = '<img src="' + p.url + '" alt="Shop bill" style="width:110px;border-radius:8px">'; }, function () { toast('Could not read this photo'); }); };
     $('#go', body).onclick = function () {
       var now = segVal(body, 'bg-pay') === 'Now';
-      submit(this, $('#err', body), 'deskBoughtSave', { stay: s.id, shopPot: segVal(body, 'shopPot'), what: $('#bg-w', body).value, amount: $('#bg-a', body).value.replace(/\D/g, ''), pay: now ? 'now' : 'later', method: now ? segVal(body, 'method') : '', ref: now ? $('#bg-r', body).value : '', photo: photo ? photo.data : '' }, function (r) { vibrate(); toast(now ? 'Saved and received' : 'Saved: collect it at check-out'); closeSheet(); drawStay(parentBody, r.stay); refresh(); });
+      submit(this, $('#err', body), 'deskBoughtSave', { stay: s.id, shopPot: segVal(body, 'shopPot'), shop: $('#bg-sn', body).value, what: $('#bg-w', body).value, amount: $('#bg-a', body).value.replace(/\D/g, ''), pay: now ? 'now' : 'later', method: now ? segVal(body, 'method') : '', ref: now ? $('#bg-r', body).value : '', photo: photo ? photo.data : '' }, function (r) { vibrate(); toast(now ? 'Saved and received' : 'Saved: collect it at check-out'); closeSheet(); drawStay(parentBody, r.stay); refresh(); });
     };
   }
   /* Prasadam for a room: which day (also one already taken), how many, paid now or on the bill. Same list and prices as the website */
@@ -1075,7 +1075,7 @@
   }
   function openBoughtOne(p, s, parentBody) {
     var body = openSheet(p.what), can1 = approver() || (!p.paidAt && p.by === S.me.name);
-    body.innerHTML = '<dl class="facts"><div><dt>Shop price</dt><dd>' + inr(p.amount) + '</dd></div><div><dt>Purchased</dt><dd>' + esc(tShort(p.at)) + '<small> · ' + esc(p.by) + '</small></dd></div><div><dt>Guest</dt><dd>' + (p.paidAt ? 'Paid by ' + esc(p.method) + (p.ref ? ' ' + esc(p.ref) : '') + '<small> · ' + esc(tShort(p.paidAt)) + ', ' + esc(p.paidTo) + '</small>' : 'Not paid yet') + '</dd></div></dl>' + (p.photo ? '<div id="bg-ph" class="small">Loading the shop bill…</div>' : '') +
+    body.innerHTML = '<dl class="facts"><div><dt>Shop price</dt><dd>' + inr(p.amount) + '</dd></div><div><dt>Purchased</dt><dd>' + esc(tShort(p.at)) + '<small> · ' + esc(p.by) + '</small></dd></div><div><dt>Guest</dt><dd>' + (p.paidAt ? 'Paid by ' + esc(p.method) + (p.ref ? ' ' + esc(p.ref) : '') + '<small> · ' + esc(tShort(p.paidAt)) + ', ' + esc(p.paidTo) + '</small>' : 'Not paid yet') + '</dd></div>' + (p.pot ? '<div><dt>The shop</dt><dd>' + (p.pot === 'Not paid yet' ? 'See “Shops we owe”' : 'Paid from ' + esc(p.pot)) + '</dd></div>' : '') + '</dl>' + (p.photo ? '<div id="bg-ph" class="small">Loading the shop bill…</div>' : '') +
       '<p class="err" id="err" role="alert"></p>' + (can1 ? '<button class="btn btn-danger" type="button" id="bg-x">Remove</button>' : '<p class="small">Only a manager can remove this.</p>');
     if (p.photo) api('deskBoughtPhoto', { id: p.id }).then(function (r) { $('#bg-ph', body).innerHTML = '<img src="' + r.data + '" alt="Shop bill" style="max-width:100%;border-radius:10px">'; }, function () { $('#bg-ph', body).textContent = 'Could not load the photo.'; });
     if (can1) $('#bg-x', body).onclick = function () { var b = this; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = p.paidAt ? 'Give ' + inr(p.amount) + ' back and tap again' : 'Tap again to remove'; return; } submit(b, $('#err', body), 'deskBoughtRemove', { id: p.id }, function (r) { toast('Removed'); closeSheet(); drawStay(parentBody, r.stay); refresh(); }); };
@@ -1649,7 +1649,7 @@
   /* ---------- Cash: Reception and Office ---------- */
   var POTS = ['Reception cash', 'Office cash'], CSH = { data: null, month: null, pot: 'All' };
   function potBox(mseg, val) { return '<div class="field" data-potfor="' + mseg + '"><span>Cash taken from <i>*</i></span>' + seg('pot', POTS, val) + '</div>'; }
-  function shopBox() { return '<div class="field"><span>We pay the shop from <i>*</i></span>' + seg('shopPot', POTS.concat('UPI / bank'), '') + '</div>'; }
+  function shopBox() { return '<div class="field"><span>We pay the shop from <i>*</i></span>' + seg('shopPot', POTS.concat('UPI / bank', 'Not paid yet'), '') + '</div>'; }
   function wirePot(body) { // only asked when it is paid in cash
     $$('[data-potfor]', body).forEach(function (f) { var m = $('[data-seg="' + f.dataset.potfor + '"]', body), show = function () { f.hidden = segVal(body, f.dataset.potfor) !== 'Cash'; }; m.addEventListener('click', show); show(); });
   }
@@ -1657,6 +1657,36 @@
   function cashStrip() { // Today page
     var c = S.st.summary && S.st.summary.cash || S.st.cash; if (!c) return '';
     return '<button type="button" class="cashrow" data-go="cash"><span><small>Cash in Reception</small><b' + (c.rec < 0 ? ' class="warn-t"' : '') + '>' + (c.rec === null ? 'Write it' : cashAmt(c.rec)) + '</b></span>' + (c.off !== undefined ? '<span><small>Cash in Office</small><b' + (c.off < 0 ? ' class="warn-t"' : '') + '>' + (c.off === null ? 'Write it' : cashAmt(c.off)) + '</b></span>' : '') + '<i aria-hidden="true">›</i></button>';
+  }
+  /* ---------- Shops we owe: bought for guests, not paid to the shop yet ---------- */
+  function oweStrip() {
+    var L = (S.st.owes || []).filter(function (x) { return x.owed > 0; }), t = L.reduce(function (a, x) { return a + x.owed; }, 0); if (!t) return '';
+    return '<button type="button" class="cashrow owe" data-owe="1"><span><small>We owe the shops</small><b>' + inr(t) + '</b><small>' + L.map(function (x) { return esc(x.shop) + ' ' + inr(x.owed); }).join(' · ') + '</small></span><i aria-hidden="true">›</i></button>';
+  }
+  function openOwes() {
+    var body = openSheet('Shops we owe'); body.innerHTML = '<div class="loading">Loading…</div>';
+    function draw(L) {
+      var open = L.filter(function (x) { return x.owed; }), t = open.reduce(function (a, x) { return a + Math.max(0, x.owed); }, 0), pays = [];
+      L.forEach(function (x) { x.pays.forEach(function (p) { pays.push(Object.assign({ shop: x.shop }, p)); }); }); pays.sort(function (a, b) { return a.at < b.at ? 1 : -1; });
+      body.innerHTML = '<div class="calc">Nikadi needs to pay: <b>' + inr(t) + '</b></div>' + (open.length ? open.map(function (x) {
+        return '<div class="cpk owek"><h3>' + esc(x.shop) + '</h3><p class="owe-a">' + (x.owed > 0 ? '<b>' + inr(x.owed) + '</b> to pay' : '<b>' + inr(-x.owed) + '</b> paid too much') + '</p>' + (x.owed > 0 ? '<p class="small">' + (x.got ? inr(x.got) + ' already collected from guests' : 'Nothing collected from guests yet') + (x.got && x.got < x.owed ? ' · ' + inr(x.owed - x.got) + ' not collected yet' : '') + '</p>' : '') +
+          x.list.map(function (l) { return '<div class="owe-l"><span>' + esc(l.what) + '<small>' + esc(dShort(l.date)) + ' · Room ' + esc(l.room) + ' · ' + esc(l.guest) + ' · ' + (l.got ? 'guest paid' : '<b class="warn-t">guest has not paid</b>') + '</small></span><b>' + inr(l.left) + (l.left < l.amount ? '<small>of ' + inr(l.amount) + '</small>' : '') + '</b></div>'; }).join('') +
+          (x.owed > 0 ? '<button class="btn btn-gold" type="button" data-pay="' + esc(x.shop) + '">Pay now</button>' : '') + '</div>'; }).join('') : '<p class="small">Nothing to pay. When something is bought for a guest and “Not paid yet” is chosen, it shows here.</p>') +
+        (pays.length ? '<h3 class="idc-h">Paid</h3><div class="list">' + pays.slice(0, 20).map(function (p) { return '<div class="bl"><span class="t"><b>' + esc(p.shop) + '</b><small>' + esc(tShort(p.at)) + ' · ' + esc(p.pot) + (p.ref ? ' ' + esc(p.ref) : '') + ' · ' + esc(p.by) + (p.note ? ' · ' + esc(p.note) : '') + (p.fix ? ' · <button class="linkbtn" type="button" data-orm="' + esc(p.id) + '">Remove</button>' : '') + '</small></span><span class="a">' + inr(p.amount) + '</span></div>'; }).join('') + '</div>' : '');
+      $$('[data-pay]', body).forEach(function (b) { b.onclick = function () { openOwePay(open.filter(function (x) { return x.shop === b.dataset.pay; })[0], draw); }; });
+      $$('[data-orm]', body).forEach(function (b) { b.onclick = function () { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Sure? Tap again'; return; } b.disabled = true; api('deskOwePayRemove', { id: b.dataset.orm }).then(function (r) { toast('Removed'); CSH.data = null; draw(r.list); refresh(); }, function (e) { b.disabled = false; toast(errText(e)); }); }; });
+    }
+    api('deskOwes', {}).then(function (r) { draw(r.list); }, function (e) { body.innerHTML = '<p class="err">' + esc(errText(e)) + '</p>'; });
+  }
+  function openOwePay(x, done) {
+    var body = openSheet('Pay ' + x.shop);
+    body.innerHTML = '<div class="calc">We owe: <b>' + inr(x.owed) + '</b></div><div class="field"><span>How much</span>' + seg('ow-h', ['Full', 'Half', 'Other amount'], 'Full') + '</div>' + field('Amount (₹)', '<input class="input" id="ow-a" inputmode="numeric" value="' + x.owed + '">', true) +
+      '<div class="field"><span>Paid from <i>*</i></span>' + seg('ow-p', POTS.concat('UPI', 'Bank transfer'), '') + '</div>' + field('Transaction no. or note', '<input class="input" id="ow-r" maxlength="40" placeholder="optional">') + '<p class="small" id="ow-l"></p><p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" type="button" id="go"></button>';
+    var A = $('#ow-a', body); function amt() { return Number(A.value.replace(/\D/g, '')) || 0; }
+    function lab() { var a = amt(); $('#go', body).textContent = 'Paid ' + inr(a); $('#ow-l', body).textContent = a > x.owed ? 'That is more than we owe.' : a === x.owed ? 'This clears the bill.' : 'Still to pay after this: ' + inr(x.owed - a); }
+    var was = 'Full'; wireSegs(body, function () { var h = segVal(body, 'ow-h'); if (h !== was) { was = h; A.value = h === 'Full' ? x.owed : h === 'Half' ? Math.round(x.owed / 2) : ''; if (h === 'Other amount') A.focus(); } lab(); });
+    A.oninput = lab; lab();
+    $('#go', body).onclick = function () { submit(this, $('#err', body), 'deskOwePay', { shop: x.shop, amount: amt(), pot: segVal(body, 'ow-p'), ref: $('#ow-r', body).value }, function (r) { vibrate(); toast('Written: ' + x.shop + ' paid'); CSH.data = null; closeSheet(); done(r.list); refresh(); }); };
   }
   function cashDone(msg) { return function () { vibrate(); toast(msg); CSH.data = null; closeSheet(); render(); refresh(); }; }
   function viewCash(v) {
@@ -1675,11 +1705,12 @@
       '<div class="kpis two-k">' + box(POTS[0], s.rec, 'at the reception now') + (d.office ? box(POTS[1], s.off, 'at the Nikadi Office now') : '') + '</div>' +
       (d.can ? ready ? '<button class="btn btn-gold big-cta" type="button" id="c-col">Collect cash for the office</button><div class="btns"><button class="btn btn-line" type="button" id="c-exp">+ Cash expense</button><button class="btn btn-line" type="button" id="c-oth">Other: change, bank</button></div>'
         : '<div class="note gold"><b>To start</b>Count the cash in Reception and in the Office, and write both amounts once. After that the app keeps count by itself.</div>' : '<p class="small">Only managers collect the cash for the office.</p>') +
-      monthBar(d.month, 'c') + (d.office ? seg('c-pot', ['All'].concat(POTS), CSH.pot) : '') +
+      (oweStrip() || '') + monthBar(d.month, 'c') + (d.office ? seg('c-pot', ['All'].concat(POTS), CSH.pot) : '') +
       (list.length ? '<div class="list">' + list.map(function (x) {
         var amt = x.count !== undefined ? '<span class="a">' + inr(x.count) + '</span>' : '<span class="a ' + (x.amount < 0 ? 'c-minus' : 'c-plus') + '">' + (x.amount < 0 ? '−' : '+') + inr(Math.abs(x.amount)) + '</span>';
         return '<div class="bl"><span class="t"><b>' + esc(x.what) + '</b><small>' + (x.sub ? esc(x.sub) + '<br>' : '') + esc(tShort(x.at)) + (d.office ? ' · ' + esc(x.pot) : '') + ' · ' + esc(x.by) + (x.diff ? ' · <b class="warn-t">' + inr(Math.abs(x.diff)) + (x.diff < 0 ? ' less' : ' more') + ' than written</b>' : '') + (x.fix && x.amount < 0 ? ' · <button class="linkbtn" type="button" data-crm="' + esc(x.move) + '">Remove</button>' : '') + '</small></span>' + amt + '</div>';
       }).join('') + '</div>' : '<p class="small">Nothing written in ' + esc(monthName(d.month)) + ' yet.</p>');
+    $$('[data-owe]', v).forEach(function (b) { b.onclick = openOwes; });
     $('#cprev', v).onclick = function () { CSH.month = monthShift(CSH.month, -1); CSH.data = null; render(); };
     $('#cnext', v).onclick = function () { CSH.month = monthShift(CSH.month, 1); CSH.data = null; render(); };
     if (d.office) wireSegs(v, function () { CSH.pot = segVal(v, 'c-pot'); render(); });
@@ -3138,12 +3169,12 @@
       '<div class="kpi c-out"><span>Leaving</span><b>' + leaving.length + '</b><small>check-out by 9 AM</small></div>' +
       '<div class="kpi c-dirty"><span>To clean</span><b>' + dirty.length + '</b><small>' + (st.rooms.length - inHouse.length - dirty.length) + ' rooms ready</small></div>' +
       '<div class="kpi cash"><span>Collected today</span><b>' + inr(sm.collected) + '</b><small>' + st.methods.filter(function (m) { return sm.byMethod[m]; }).map(function (m) { return m + ' ' + inr(sm.byMethod[m]); }).join(' · ') + (sm.bought ? '<br>+ ' + inr(sm.bought) + ' for guest purchases' : '') + '</small></div>' +
-      '<div class="kpi cash"><span>Still due</span><b>' + inr(sm.outstanding) + '</b><small>from guests in house</small></div></div>' + cashStrip() +
+      '<div class="kpi cash"><span>Still due</span><b>' + inr(sm.outstanding) + '</b><small>from guests in house</small></div></div>' + cashStrip() + oweStrip() +
       '<div class="dash"><div class="dcol">' + arrivals + leavingP + stayingP + '</div><div class="dcol">' + apprP + pendingP + buyP + recentP + '</div></div>' +
       '<p class="small">Every entry is saved in the Google Sheet with the name of the person who made it.</p>';
     $('#rf', v).onclick = function () { refresh(this); };
     $('#nb', v).onclick = function () { openBookingForm(null); };
-    wireLauPanel(v); wireCouponPanel(v);
+    wireLauPanel(v); wireCouponPanel(v); $$('[data-owe]', v).forEach(function (b) { b.onclick = openOwes; });
     if ($('#hereBox', v)) { loadHere(); if (!hereTimer) hereTimer = setInterval(loadHere, 60000); }
     $$('[data-room]', v).forEach(function (b) { b.onclick = function () { openRoom(Number(b.dataset.room)); }; });
     $$('[data-booking]', v).forEach(function (b) { b.onclick = function () { openBooking(b.dataset.booking); }; });
@@ -4747,7 +4778,7 @@
   var CL = { rows: null, who: '', more: true, people: [] };
   var CL_ACT = { deskCheckIn: 'Check-in', deskCheckOut: 'Check-out', deskUpdateStay: 'Edit stay', deskShift: 'Extend / shift room', deskShiftNow: 'Guest shifted room', deskShiftCancel: 'Room shift cancelled', deskCharge: 'Item added', deskEditCharge: 'Item changed', deskPay: 'Payment', deskRefund: 'Refund', deskVoidPayment: 'Payment cancelled',
     deskPayAmount: 'Payment amount changed', deskBookingSave: 'Booking', deskBookingConfirm: 'Booking confirmed', deskBookingCancel: 'Booking cancelled', deskBookingCloseEdit: 'Cancellation changed', deskBookingReopen: 'Cancellation reversed', deskBookingUpdate: 'Booking changed', deskRoomStatus: 'Room status', deskServiceDone: 'Housekeeping',
-    deskStock: 'Stock', deskExpenseSave: 'Expense', deskCommissionSave: 'Commission', deskCashMove: 'Cash moved', deskIdMove: 'ID moved to another room', deskCashCount: 'Cash counted', deskCashRemove: 'Cash entry removed', deskIdSave: 'ID copy', deskItemSave: 'Item / price', deskItemBack: 'Item brought back', deskStaffSave: 'Team', deskApprove: 'Approval', deskKit: 'Free kit', deskBillEdit: 'Bill edited',
+    deskStock: 'Stock', deskExpenseSave: 'Expense', deskCommissionSave: 'Commission', deskCashMove: 'Cash moved', deskOwePay: 'Shop paid', deskOwePayRemove: 'Shop payment removed', deskIdMove: 'ID moved to another room', deskCashCount: 'Cash counted', deskCashRemove: 'Cash entry removed', deskIdSave: 'ID copy', deskItemSave: 'Item / price', deskItemBack: 'Item brought back', deskStaffSave: 'Team', deskApprove: 'Approval', deskKit: 'Free kit', deskBillEdit: 'Bill edited',
     deskOwnBillSave: 'Own bill', timer: 'Automatic (timer)', 'whatsapp-webhook': 'WhatsApp bot', join: 'Member joined (website)', book: 'Booking (website)' };
   function clAct(a) { return CL_ACT[a] || String(a || '').replace(/^desk/, '').replace(/([a-z])([A-Z])/g, '$1 $2') || 'Change'; }
   function clVal(v) { if (v && typeof v === 'object') return v.$d ? String(v.$d).slice(0, 16).replace('T', ' ') : JSON.stringify(v).slice(0, 60); v = String(v == null ? '' : v); return v.length > 60 ? v.slice(0, 60) + '…' : v; }
@@ -4982,9 +5013,10 @@
     list = list.filter(function (m) { return m[0] === 'help' || m[0] === 'settings' ? true : m[0] === 'approvals' ? can('approve') || can('money') : m[0] === 'cash' ? can('money') : (S.me.perm ? can(m[0]) : true); });
     v.innerHTML = '<div><p class="kicker">' + esc(S.me.name) + ' · ' + esc(S.me.role) + '</p><h1>More</h1></div><div class="menu">' + list.map(function (m) {
       return '<button type="button" class="menu-item" data-go="' + m[0] + '">' + ICON[m[0]] + '<span><b>' + m[1] + '</b><small>' + m[2] + '</small></span>' + badge(m[0]) + '<i aria-hidden="true">›</i></button>';
-    }).join('') + (approver() ? '<button type="button" class="menu-item" id="m-cpp">' + ICON.cash + '<span><b>Prasadam prices</b><small>Thali, coupon and delivery prices; the website changes too</small></span><i aria-hidden="true">›</i></button>' : '') + '</div><div data-install></div>' + (can('admin') ? '<a class="btn btn-line" href="/admin/" target="_blank" rel="noopener">Website admin: visitors and members</a>' : '') + '<button class="btn btn-quiet" type="button" id="lo">Log out</button><p class="small" style="text-align:center">App version 79</p>';
+    }).join('') + (mgr() ? '<button type="button" class="menu-item" data-owe="1">' + ICON.cash + '<span><b>Shops we owe</b><small>Prasadam and other things bought for guests, not paid to the shop yet</small></span><i aria-hidden="true">›</i></button>' : '') + (approver() ? '<button type="button" class="menu-item" id="m-cpp">' + ICON.cash + '<span><b>Prasadam prices</b><small>Thali, coupon and delivery prices; the website changes too</small></span><i aria-hidden="true">›</i></button>' : '') + '</div><div data-install></div>' + (can('admin') ? '<a class="btn btn-line" href="/admin/" target="_blank" rel="noopener">Website admin: visitors and members</a>' : '') + '<button class="btn btn-quiet" type="button" id="lo">Log out</button><p class="small" style="text-align:center">App version 79</p>';
     installUi($('[data-install]', v));
     $$('[data-go]', v).forEach(function (b) { b.onclick = function () { go(b.dataset.go); }; });
+    $$('[data-owe]', v).forEach(function (b) { b.onclick = openOwes; });
     if ($('#m-cpp', v)) $('#m-cpp', v).onclick = function () { var b = this; b.disabled = true; api('deskCoupons', {}).then(function (r) { b.disabled = false; openCouponPrices(r.list); }, function (e) { b.disabled = false; toast(errText(e)); }); };
     $('#lo', v).onclick = function () { logout(false); };
   }
