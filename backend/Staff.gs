@@ -1684,7 +1684,7 @@ function deskCore(db, hooks) {
       pinWarn: pinWarnings(me),
       approvals: canApprove(me) ? reqs.filter(function (r) { return r.status === 'Pending'; }).length : 0,
       backToReady: true, waAuto: waAutoOn(), waConsent: true, waToSend: mgr ? waKitCount() : 0,
-      laundryOpen: laundryPending(me), couponsOpen: isMgr(me) ? couponsOpen() : [], owes: isMgr(me) ? owesNow().filter(function (x) { return x.owed; }).map(function (x) { return { shop: x.shop, owed: x.owed }; }) : [],
+      laundryOpen: laundryPending(me), couponsOpen: isMgr(me) ? couponsOpen() : [], owes: isMgr(me) && seeOffice(me) ? owesNow().filter(function (x) { return x.owed; }).map(function (x) { return { shop: x.shop, owed: x.owed }; }) : [],
       laundryNew: (mgr ? db.all('laundry').filter(function (x) { return x.status === 'Waiting for approval' || x.status === 'Return to check'; }).length : 0) + clothTodo(me),
       myRequests: me.role === 'Receptionist' ? reqs.filter(function (r) { return r.status === 'Pending' && r.by === me.name; }).length : 0,
       stocklog: db.all('stocklog').slice(-15).reverse(), others: othersView(),
@@ -3916,11 +3916,11 @@ function deskCore(db, hooks) {
     return out.sort(function (a, b) { return b.owed - a.owed; });
   }
   function owesView(me) {
-    return owesNow().map(function (x) { return { shop: x.shop, owed: x.owed, got: x.got, list: x.list, pays: x.pays.slice(-10).reverse().map(function (p) { return { id: p.id, at: p.at, amount: Number(p.amount), pot: p.pot, ref: p.ref, note: p.note, by: p.by, fix: can(me, 'approve') || (p.by === me.name && String(p.at).slice(0, 10) === today()) }; }) }; });
+    return owesNow().map(function (x) { return { shop: x.shop, owed: x.owed, got: x.got, list: x.list, pays: x.pays.slice(-10).reverse().map(function (p) { return { id: p.id, at: p.at, amount: Number(p.amount), pot: p.pot, ref: p.ref, note: p.note, by: p.by, fix: cashCan(me) && can(me, 'approve') || cashCan(me) && (p.by === me.name && String(p.at).slice(0, 10) === today()) }; }) }; });
   }
-  api.owes = function (req) { var me = auth(req); if (!isMgr(me)) fail('not_allowed'); return { list: owesView(me) }; };
+  api.owes = function (req) { var me = auth(req); if (!isMgr(me) || !seeOffice(me)) fail('not_allowed'); return { list: owesView(me), can: cashCan(me) }; }; // not for reception; only managers and the owner write payments (owner, 31 Dec 2026)
   api.owePay = function (req) {
-    var me = auth(req); if (!isMgr(me)) fail('not_allowed');
+    var me = auth(req); if (!cashCan(me)) fail('not_allowed');
     var x = owesNow().filter(function (z) { return z.shop === String(req.shop || ''); })[0] || fail('not_found'), amt = money(req.amount);
     if (!(amt > 0)) fail('invalid_amount'); if (amt > x.owed) fail('owe_over');
     if (POTS.concat('UPI', 'Bank transfer').indexOf(req.pot) < 0) fail('cash_shop');
@@ -3928,7 +3928,7 @@ function deskCore(db, hooks) {
     return { list: owesView(me) };
   };
   api.owePayRemove = function (req) {
-    var me = auth(req); if (!isMgr(me)) fail('not_allowed'); var p = find('shoppays', 'id', req.id); if (!p || p.removed) fail('not_found');
+    var me = auth(req); if (!cashCan(me)) fail('not_allowed'); var p = find('shoppays', 'id', req.id); if (!p || p.removed) fail('not_found');
     if (!(p.by === me.name && String(p.at).slice(0, 10) === today())) needApprover(me);
     db.set('shoppays', p, { removed: stamp() + ' · ' + me.name }); return { list: owesView(me) };
   };
