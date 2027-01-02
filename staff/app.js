@@ -21,6 +21,7 @@
     drive_unavailable: 'Google Drive is not connected here.',
     too_big: 'This bill is too long to save.',
     id_full: 'There is no free box left in that room.',
+    split_bad: 'Write both amounts: how much cash and how much UPI.',
     cash_pot: 'Choose which cash was used: Reception cash or Office cash.', cash_shop: 'Choose what we paid the shop from, or “Not paid yet”.', shop_name: 'Write which shop we owe.', owe_over: 'That is more than we owe them.', cash_managers: 'Only managers can collect or move the cash, and only from another manager.', cash_two: 'The person who gives and the person who collects must be two different managers.',
     cash_start: 'First write how much cash is in Reception and in the Office now.', cash_short: 'That is more than the cash that is there. Check the amount.', cash_note: 'Write where the money went.',
     director_not_shown: 'Directors are not shown on the website.', job_not_shown: 'Only managers, reception and housekeeping can be shown on the website.', category_required: 'Choose what kind of expense it is.', date_future: 'The date can\'t be in the future.', bad_photo: 'That photo could not be uploaded. Try another photo.', photos_unavailable: 'Photo upload is not set up yet. Save without the photo for now.', not_found: 'That entry was not found. Refresh and try again.',
@@ -139,6 +140,28 @@
   function dLong(ymd) { return ymd ? wd(ymd) + ' ' + dShort(ymd) : ''; }
   function isDesk() { return window.matchMedia('(min-width: 1000px)').matches; }
   function refField(id) { return field('Transaction / reference no. (UPI, card or bank)', '<input class="input" id="' + id + '" maxlength="40" autocomplete="off" placeholder="Needed for UPI and bank transfer">'); }
+  /* Paid by: cash, UPI, bank, card, or cash and UPI together. With both, two boxes appear and the amount is their sum. */
+  var BOTH = 'Cash + UPI';
+  function paySeg(def) {
+    return seg('method', S.st.methods.concat(BOTH), def) + '</div><div class="split" hidden><div class="two">' + field('Cash (₹)', '<input class="input" data-sp="Cash" inputmode="numeric" autocomplete="off">') + field('UPI (₹)', '<input class="input" data-sp="UPI" inputmode="numeric" autocomplete="off">') + '</div><p class="small" data-spt></p>';
+  }
+  function wirePay(body, amtSel) { // call after wireSegs
+    var sg = $('[data-seg="method"]', body), box = $('.split', body), A = $(amtSel, body), c = $('[data-sp="Cash"]', body), u = $('[data-sp="UPI"]', body), want = 0, own = false;
+    function n(i) { return Number(i.value.replace(/\D/g, '')) || 0; }
+    function put(v) { A.value = v || ''; A.dispatchEvent(new Event('input')); }
+    function both() { return segVal(body, 'method') === BOTH; }
+    function draw() { var t = n(c) + n(u); put(t); $('[data-spt]', body).textContent = t ? 'Together ' + inr(t) + (want && t < want ? ' · ' + inr(want - t) + ' left' : want && t > want ? ' · ' + inr(t - want) + ' more than before' : '') : 'Write how much was cash and how much was UPI.'; }
+    sg.addEventListener('click', function () {
+      var on = both(); if (on === !box.hidden) return; box.hidden = !on; A.readOnly = on;
+      if (on) { want = n(A); own = false; c.value = ''; u.value = ''; draw(); c.focus(); } else put(want);
+    });
+    c.oninput = function () { if (!own) u.value = want > n(c) && n(c) ? want - n(c) : ''; draw(); }; // the UPI box fills with the rest until someone writes in it
+    u.oninput = function () { own = true; draw(); };
+  }
+  function payArgs(body, refSel) { // what goes to the server
+    var m = segVal(body, 'method'), ref = $(refSel, body).value; if (m !== BOTH) return { method: m, ref: ref };
+    return { method: 'Cash', ref: ref, split: ['Cash', 'UPI'].map(function (k) { return { method: k, amount: Number($('[data-sp="' + k + '"]', body).value.replace(/\D/g, '')) || 0, ref: k === 'UPI' ? ref : '' }; }) };
+  }
   function dShort(ymd) { if (!ymd) return ''; var p = String(ymd).slice(0, 10).split('-'); return (+p[2]) + ' ' + MON[+p[1] - 1]; }
   function tShort(st) {
     if (!st) return ''; var t = String(st).slice(11, 16).split(':'), h = +t[0];
@@ -1129,7 +1152,7 @@
         }).join('') +
         '<div class="bl due"><span class="t">' + (dueOf(s) > 0 ? 'Balance due' : dueOf(s) < 0 ? 'Refund due to guest' : 'Fully paid') + '</span>' + (s.buyDue > 0 && dueOf(s) > 0 ? '<span class="d">' + (s.balance > 0 ? 'Room ' + inr(s.balance) + ' + purchases ' + inr(s.buyDue) : 'For the purchases') + '</span>' : '') + '<span class="a">' + inr(Math.abs(dueOf(s))) + '</span></div></div>' +
         (s.buyDue > 0 && s.balance > 0 ? '<button class="linkbtn" type="button" id="bgt-pay" data-due="' + s.buyDue + '">Take only ' + inr(s.buyDue) + ' for the purchases</button>' : '') +
-        '<p class="small">Tap an extra to change or remove it. Tap a payment to correct a mistake.' + (rcp() ? ' Changes to recorded money go to the manager for approval.' : '') + '</p>';
+        '<p class="small">Tap an extra to change or remove it. Tap a payment to edit it: amount, cash or UPI.' + (rcp() ? ' Changes to recorded money go to the manager for approval.' : '') + '</p>';
       h += '<div class="btns">' + (inHouse ? '<button class="btn btn-gold" id="b-add" type="button">Add item</button>' : '') +
         '<button class="btn btn-line" id="b-pay" type="button">Take payment</button>' + (inHouse || approver() ? '<button class="btn btn-line" id="b-disc" type="button">' + (s.discount ? 'Change discount' : 'Give discount') + '</button>' : '') +
         (can('bills') ? '<button class="btn btn-line" id="b-rcpt" type="button">Payment receipt</button>' : '') +
@@ -2156,7 +2179,7 @@
       field('Rate note (negotiation)', '<input class="input" id="f-rnote" maxlength="160" placeholder="e.g. Agreed ₹4,000 instead of ₹5,000">') +
       discBox() + '<div class="calc" id="calc"></div>' +
       field('Paid now (₹)', '<input class="input" id="f-adv" inputmode="numeric" placeholder="0">') +
-      '<div class="field"><span>Paid by</span>' + seg('method', S.st.methods, 'Cash') + '</div>' + refField('f-ref') + '</div>' +
+      '<div class="field"><span>Paid by</span>' + paySeg('Cash') + '</div>' + refField('f-ref') + '</div>' +
       kitField() +
       field('Notes', '<textarea class="input" id="f-notes" rows="2" maxlength="300" placeholder="Special requests…"></textarea>') +
       '<p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" id="go" type="button">Check in</button>';
@@ -2166,7 +2189,7 @@
     }
     discWire(body, calc);
     ['#f-in', '#f-out', '#f-rate'].forEach(function (s) { $(s, body).addEventListener('input', calc); });
-    wireSegs(body, function () { var fr = segVal(body, 'stype') === 'Free stay'; $('#f-freew', body).hidden = !fr; $('#f-paid', body).hidden = fr; }); wireSteppers(body, function () { compDraw(body, Number($('#f-guests', body).textContent)); }); calc(); compDraw(body, 2);
+    wireSegs(body, function () { var fr = segVal(body, 'stype') === 'Free stay'; $('#f-freew', body).hidden = !fr; $('#f-paid', body).hidden = fr; }); wirePay(body, '#f-adv'); wireSteppers(body, function () { compDraw(body, Number($('#f-guests', body).textContent)); }); calc(); compDraw(body, 2);
     var lastPh = '';
     /* the rate fills itself: the usual price for these dates, or the member price when the phone number is a member's.
        Once someone types a rate by hand it is left alone. */
@@ -2207,7 +2230,7 @@
         comp: free ? segVal(body, 'comp') : '', compRef: free ? $('#f-cref', body).value : '',
         room: r.room, guest: $('#f-guest', body).value, phone: nkPhoneVal('f-phone', body), guests: Number($('#f-guests', body).textContent), companions: compVal(body),
         checkin: $('#f-in', body).value, checkout: $('#f-out', body).value, rate: $('#f-rate', body).value.replace(/[^\d]/g, ''),
-        rateNote: $('#f-rnote', body).value, advance: $('#f-adv', body).value.replace(/[^\d]/g, ''), method: segVal(body, 'method'), ref: $('#f-ref', body).value, notes: $('#f-notes', body).value,
+        rateNote: $('#f-rnote', body).value, advance: $('#f-adv', body).value.replace(/[^\d]/g, ''), method: payArgs(body, '#f-ref').method, split: free ? null : payArgs(body, '#f-ref').split, ref: $('#f-ref', body).value, notes: $('#f-notes', body).value,
         kit: kitVal(body), kitQty: kitVal(body) === 'Morning kit' ? 1 : Number($('#f-guests', body).textContent)
       }, function (res) {
         if (res.same) return sameAsk(body, res.same, { again: function () { send(true); }, dates: '#f-in', what: 'No, check in as a separate guest' });
@@ -2221,12 +2244,12 @@
     var body = openSheet('Take payment · Room ' + s.room);
     body.innerHTML = '<div class="calc">Balance due: <b>' + inr(Math.max(0, dueOf(s))) + '</b>' + (s.buyDue > 0 ? '<br><small>Room ' + inr(Math.max(0, s.balance)) + ' + purchases ' + inr(s.buyDue) + '</small>' : '') + '</div>' +
       field('Amount (₹)', '<input class="input" id="f-amt" inputmode="numeric" value="' + (dueOf(s) > 0 ? dueOf(s) : '') + '">', true) +
-      '<div class="field"><span>Paid by</span>' + seg('method', S.st.methods, 'Cash') + '</div>' + refField('f-ref') +
+      '<div class="field"><span>Paid by</span>' + paySeg('Cash') + '</div>' + refField('f-ref') +
       field('Note', '<input class="input" id="f-note" maxlength="120" placeholder="Optional">') +
       '<p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" id="go" type="button">Save payment</button>';
-    wireSegs(body);
+    wireSegs(body); wirePay(body, '#f-amt');
     $('#go', body).onclick = function () {
-      submit(this, $('#err', body), 'deskPay', { id: s.id, amount: $('#f-amt', body).value.replace(/[^\d]/g, ''), method: segVal(body, 'method'), ref: $('#f-ref', body).value, note: $('#f-note', body).value },
+      submit(this, $('#err', body), 'deskPay', Object.assign({ id: s.id, amount: $('#f-amt', body).value.replace(/[^\d]/g, ''), note: $('#f-note', body).value }, payArgs(body, '#f-ref')),
         function (res) { vibrate(); toast(res.shared ? 'Saved: ' + res.shared.map(function (x) { return inr(x.amount) + ' to room ' + x.room; }).join(', ') : res.buy > 0 ? 'Saved, with ' + inr(res.buy) + ' for the purchases' : 'Payment saved'); closeSheet(); drawStay(parentBody, res.stay); });
     };
   }
@@ -2440,12 +2463,12 @@
       if (cp) cp.onclick = function () {
         var nn = Number($('#f-n', body).textContent);
         var pb = openSheet('Payment before check-out');
-        pb.innerHTML = field('Amount (₹)', '<input class="input" id="p-amt" inputmode="numeric" value="' + b + '">') + '<div class="field"><span>Paid by</span>' + seg('method', S.st.methods, 'Cash') + '</div>' + refField('p-ref') +
+        pb.innerHTML = field('Amount (₹)', '<input class="input" id="p-amt" inputmode="numeric" value="' + b + '">') + '<div class="field"><span>Paid by</span>' + paySeg('Cash') + '</div>' + refField('p-ref') +
           '<p class="err" id="perr" role="alert"></p><button class="btn btn-gold big-cta" id="pgo" type="button">Save payment and check out</button>';
-        wireSegs(pb);
+        wireSegs(pb); wirePay(pb, '#p-amt');
         $('#pgo', pb).onclick = function () {
           var x = this, amt = Number($('#p-amt', pb).value.replace(/\D/g, '')) || 0; busy(x, true);
-          api('deskPay', { id: s.id, amount: amt, buy: Math.min(s.buyDue || 0, Math.max(0, amt - Math.max(0, b - (s.buyDue || 0)))), method: segVal(pb, 'method'), ref: $('#p-ref', pb).value, note: 'At check-out' })
+          api('deskPay', { id: s.id, amount: amt, buy: Math.min(s.buyDue || 0, Math.max(0, amt - Math.max(0, b - (s.buyDue || 0)))), method: payArgs(pb, '#p-ref').method, split: payArgs(pb, '#p-ref').split, ref: $('#p-ref', pb).value, note: 'At check-out' })
             .then(function () { return api('deskCheckOut', Object.assign({ id: s.id, nights: nn }, billArgs())); })
             .then(function (res) { vibrate(); toast('Paid and checked out. Room ' + s.room + ' needs cleaning.'); after(3); if (res && res.bill) setTimeout(function () { openBill(res.bill, { emailed: res.emailed, auto: true }); }, 350); }, function (e) { busy(x, false); $('#perr', pb).textContent = errText(e); });
         };
@@ -3620,7 +3643,7 @@
     if ((b.status === 'Cancelled' || b.status === 'No-show') && mgr() && S.st.cancelEdit) h += '<div class="btns"><button class="btn btn-line" id="k-cedit" type="button">Change the cancellation</button>' + (b.canReopen ? '<button class="btn btn-line" id="k-reopen" type="button">Reverse the cancellation</button>' : '') + '</div>' +
       '<p class="small">Change: guest cancelled, guest did not come, or we cancelled; also the date and the reason. The invoice and the WhatsApp message follow it.' + (b.canReopen ? ' Reverse: the booking is open again.' : ' The booked dates are over, so it cannot be opened again.') + '</p>';
     if (b.closeLog && b.closeLog.length > 1 || (b.closeLog && b.closeLog.length && open)) h += '<details class="small"><summary>Cancellation history</summary>' + b.closeLog.slice().reverse().map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') + '</details>';
-    if (b.payments.length) h += '<p class="small">Tap a payment to correct a mistake.' + (rcp() ? ' Changes go to the manager for approval.' : '') + '</p>';
+    if (b.payments.length) h += '<p class="small">Tap a payment to edit it: amount, cash or UPI.' + (rcp() ? ' Changes go to the manager for approval.' : '') + '</p>';
     if (open && !b.comp && b.fest) h += b.festOld ? '<div class="note gold"><b>Festival months · old rule for this booking</b>The advance was recorded before 30 Nov 2026, when the guest was told the 3-day rule, so that rule still applies to this booking.</div>'
       : '<div class="note bad fest-note"><b>NON-REFUNDABLE ADVANCE · festival months</b>This stay is between 24 December and 31 March. The advance is not refunded if the guest cancels, and cannot be moved to another date.</div>';
     if (open && !b.comp) h += '<div class="policy"><b>Cancellation policy</b>' + esc(S.st.policy.text) + '</div>';
@@ -3918,11 +3941,11 @@
       '<div class="calc" id="c-calc"></div>' +
       '<p class="label">2 · Money received</p>' +
       field('Amount received (₹)', '<input class="input" id="c-amt" inputmode="numeric" value="' + b.advanceDue + '">', true) +
-      '<div class="field"><span>Received by</span>' + seg('method', S.st.methods, 'UPI') + '</div>' + refField('c-ref') +
+      '<div class="field"><span>Received by</span>' + paySeg('UPI') + '</div>' + refField('c-ref') +
       (!b.comp && festStay(b.checkin, b.checkout) ? FEST_TELL : '') + '<div class="policy"><b>Cancellation policy</b>' + esc(S.st.policy.text) + '</div>' + (b.comp ? '</div>' : '') +
       '<p class="err" id="err" role="alert"></p><div id="c-warn"></div><button class="btn btn-gold big-cta" id="go" type="button">' + (b.comp ? 'Reserve the rooms: confirm' : 'Money received: confirm booking') + '</button>' +
       '<p class="small">Saved with your name (' + esc(S.me.name) + ') and the time. The rooms are then blocked on the calendar.</p>';
-    wireSegs(body);
+    wireSegs(body); wirePay(body, '#c-amt');
     if (b.said) { $('#c-ref', body).value = b.said.ref; $('#c-amt', body).value = b.said.amount; $$('[data-seg="method"] button', body).forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.v === b.said.method); }); }
     var picked = [];
     /* rooms of different types: each type at its own rate (the booking's own rates, or the usual / member price of each type) */
@@ -3973,7 +3996,7 @@
         $('#c-warn', body).innerHTML = '<div class="conf">' + inr(amt) + ' is less than the 50% advance (' + inr(need) + '). Tap the button again to confirm: the advance for this booking will be set to ' + inr(amt) + '.</div>';
         return;
       }
-      submit(btn, $('#err', body), 'deskBookingConfirm', { id: b.id, rooms: picked, rate: b.comp || cSplit() ? '' : $('#c-rate', body).value.replace(/\D/g, ''), amount: $('#c-amt', body).value.replace(/\D/g, ''), method: segVal(body, 'method'), ref: $('#c-ref', body).value, refSure: refSure(btn, $('#c-ref', body).value) },
+      submit(btn, $('#err', body), 'deskBookingConfirm', { id: b.id, rooms: picked, rate: b.comp || cSplit() ? '' : $('#c-rate', body).value.replace(/\D/g, ''), amount: $('#c-amt', body).value.replace(/\D/g, ''), method: payArgs(body, '#c-ref').method, split: payArgs(body, '#c-ref').split, ref: $('#c-ref', body).value, refSure: refSure(btn, $('#c-ref', body).value) },
         function (r) { vibrate(); toast((b.comp ? 'Reserved for ' + b.guest : 'Confirmed') + ' · room ' + r.booking.rooms.join(', ') + ' blocked'); X.cal = null; X.bookings = null; closeSheet(); drawBooking(parentBody, r.booking); refresh(); });
     };
   }
@@ -3996,11 +4019,11 @@
   function openBookingPay(b, parentBody) {
     var body = openSheet('Add payment');
     body.innerHTML = '<div class="calc">Balance at check-in: <b>' + inr(Math.max(0, b.total - b.advancePaid)) + '</b></div>' +
-      field('Amount (₹)', '<input class="input" id="f-amt" inputmode="numeric">', true) + '<div class="field"><span>Paid by</span>' + seg('method', S.st.methods, 'UPI') + '</div>' + refField('f-ref') +
+      field('Amount (₹)', '<input class="input" id="f-amt" inputmode="numeric">', true) + '<div class="field"><span>Paid by</span>' + paySeg('UPI') + '</div>' + refField('f-ref') +
       field('Note', '<input class="input" id="f-note" maxlength="120">') + '<p class="err" id="err" role="alert"></p><button class="btn btn-gold big-cta" id="go" type="button">Save payment</button>';
-    wireSegs(body);
+    wireSegs(body); wirePay(body, '#f-amt');
     $('#go', body).onclick = function () {
-      submit(this, $('#err', body), 'deskBookingPay', { id: b.id, amount: $('#f-amt', body).value.replace(/\D/g, ''), method: segVal(body, 'method'), ref: $('#f-ref', body).value, refSure: refSure(this, $('#f-ref', body).value), note: $('#f-note', body).value },
+      submit(this, $('#err', body), 'deskBookingPay', { id: b.id, amount: $('#f-amt', body).value.replace(/\D/g, ''), method: payArgs(body, '#f-ref').method, split: payArgs(body, '#f-ref').split, ref: $('#f-ref', body).value, refSure: refSure(this, $('#f-ref', body).value), note: $('#f-note', body).value },
         function (r) { toast('Payment saved'); closeSheet(); drawBooking(parentBody, r.booking); });
     };
   }
@@ -4127,26 +4150,26 @@
     };
   }
 
+  /* Edit a payment: amount, cash / UPI / both, transaction no.; or cancel a wrong entry */
   function openVoid(p, kind, parentBody) {
-    var body = openSheet('Correct a payment');
+    var body = openSheet('Edit payment'), known = S.st.methods.indexOf(p.method) >= 0;
     body.innerHTML = '<div class="bill"><div class="bl ' + (p.amount < 0 ? 'refund' : 'paid') + '"><span class="t">' + (p.amount < 0 ? 'Refund · ' : 'Payment · ') + esc(p.method) + '</span><span class="d">' + esc(tShort(p.at)) + ' · ' + esc(p.by) + (p.ref ? ' · Ref ' + esc(p.ref) : '') + (p.note ? ' · ' + esc(p.note) : '') + '</span><span class="a">' + inr(Math.abs(p.amount)) + '</span></div></div>' +
-      '<div class="sec-h"><h2>Transaction number</h2></div>' + field('Transaction / reference no.', '<input class="input" id="v-ref" maxlength="40" value="' + esc(p.ref || '') + '">') +
-      '<p class="err" id="rerr" role="alert"></p><button class="btn btn-line" type="button" id="sref">Save transaction no.</button>' +
-      '<div class="sec-h"><h2>Change the amount</h2></div>' +
-      '<p class="small">The guest paid a different amount than what was written? Put the exact amount. The old entry stays in the sheet as corrected.</p>' +
-      field('Correct amount (₹)', '<input class="input" id="v-amt" inputmode="numeric" value="' + Math.abs(p.amount) + '">') + approvalNote() + reasonField('v-why2', 'e.g. Guest paid ₹2,000, not ₹3,500') +
-      '<p class="err" id="aerr" role="alert"></p><button class="btn btn-line" type="button" id="samt">' + goLabel('Save new amount') + '</button>' +
-      '<div class="sec-h"><h2>Entered by mistake?</h2></div>' +
-      '<p class="small">Use this only if the whole entry is wrong, for example entered twice. The entry is cancelled (it stays visible in the sheet as voided).</p>' +
-      reasonField('v-why', 'e.g. Entered twice by mistake') +
-      '<p class="err" id="err" role="alert"></p><button class="btn btn-danger big-cta" id="go" type="button">' + goLabel('Cancel this entry') + '</button>';
+      field('Amount (₹)', '<input class="input" id="v-amt" inputmode="numeric" value="' + Math.abs(p.amount) + '">') +
+      '<div class="field"><span>' + (p.amount < 0 ? 'Paid back by' : 'Paid by') + '</span>' + paySeg(known ? p.method : 'UPI') + '</div>' +
+      field('Transaction / reference no. (UPI, card or bank)', '<input class="input" id="v-ref" maxlength="40" value="' + esc(p.ref || '') + '">') +
+      '<div id="v-whyw" hidden>' + approvalNote() + reasonField('v-why2', 'e.g. ₹1,500 was cash and ₹2,000 UPI') + '</div>' +
+      '<p class="err" id="aerr" role="alert"></p><button class="btn btn-gold big-cta" type="button" id="samt">Save</button><p class="small">The old entry stays in the record as corrected.</p>' +
+      '<details class="billx"><summary>Entered by mistake? Cancel the whole entry</summary>' +
+      '<p class="small">Only if the whole entry is wrong, for example entered twice.</p>' + reasonField('v-why', 'e.g. Entered twice by mistake') +
+      '<p class="err" id="err" role="alert"></p><button class="btn btn-danger big-cta" id="go" type="button">' + goLabel('Cancel this entry') + '</button></details>';
+    function done(msg) { return function (r) { toast(msg); closeSheet(); if (r.stay) drawStay(parentBody, r.stay); else if (r.booking) drawBooking(parentBody, r.booking); }; }
+    function args() { var a = payArgs(body, '#v-ref'), amt = Number($('#v-amt', body).value.replace(/\D/g, '')) || 0; return a.split || [{ method: a.method, amount: amt, ref: a.method === 'Cash' ? '' : a.ref.trim() }]; }
+    function money() { var L = args(); return L.length > 1 || L[0].amount !== Math.abs(p.amount) || L[0].method !== p.method; } // more than the transaction no. changed
+    function look() { var m = money(); $('#v-whyw', body).hidden = !m; $('#samt', body).textContent = m ? goLabel('Save the change') : 'Save transaction no.'; }
+    wireSegs(body); wirePay(body, '#v-amt'); $('[data-seg="method"]', body).addEventListener('click', look); $('#v-amt', body).addEventListener('input', look); look();
     $('#samt', body).onclick = function () {
-      submit(this, $('#aerr', body), 'deskPayAmount', { id: p.id, amount: $('#v-amt', body).value.replace(/\D/g, ''), reason: $('#v-why2', body).value }, function (r) {
-        toast('Amount corrected'); closeSheet(); if (r.stay) drawStay(parentBody, r.stay); else if (r.booking) drawBooking(parentBody, r.booking); });
-    };
-    $('#sref', body).onclick = function () {
-      submit(this, $('#rerr', body), 'deskPaymentRef', { id: p.id, ref: $('#v-ref', body).value.trim() }, function (r) {
-        toast('Transaction number saved'); closeSheet(); if (r.stay) drawStay(parentBody, r.stay); else if (r.booking) drawBooking(parentBody, r.booking); });
+      if (!money()) return submit(this, $('#aerr', body), 'deskPaymentRef', { id: p.id, ref: $('#v-ref', body).value.trim() }, done('Transaction number saved'));
+      submit(this, $('#aerr', body), 'deskPayEdit', { id: p.id, split: args(), reason: $('#v-why2', body).value }, done('Payment updated'));
     };
     $('#go', body).onclick = function () {
       var x = this;
@@ -4158,7 +4181,7 @@
   }
 
   /* ---------- Approvals (managers) / My requests (reception) ---------- */
-  var TYPE_LABEL = { editCharge: 'Bill item', refund: 'Refund', voidPayment: 'Payment correction', payAmount: 'Payment amount change', updateStay: 'Rate change', bookingUpdate: 'Rate change', bookingCancel: 'Cancellation', bookingCloseEdit: 'Cancellation changed', bookingReopen: 'Cancellation reversed', bookingRefund: 'Refund', undoCheckout: 'Reverse check-out', undoCheckin: 'Reverse check-in', shift: 'Room shift price' };
+  var TYPE_LABEL = { editCharge: 'Bill item', refund: 'Refund', voidPayment: 'Payment correction', payEdit: 'Payment change', payAmount: 'Payment amount change', updateStay: 'Rate change', bookingUpdate: 'Rate change', bookingCancel: 'Cancellation', bookingCloseEdit: 'Cancellation changed', bookingReopen: 'Cancellation reversed', bookingRefund: 'Refund', undoCheckout: 'Reverse check-out', undoCheckin: 'Reverse check-in', shift: 'Room shift price' };
   var REQ = null;
   function viewApprovals(v) {
     var title = approver() ? 'Approvals' : 'My requests';
@@ -4839,7 +4862,7 @@
   /* ---------- Change log (owner only, new server): who changed what ---------- */
   var CL = { rows: null, who: '', more: true, people: [] };
   var CL_ACT = { deskCheckIn: 'Check-in', deskCheckOut: 'Check-out', deskUpdateStay: 'Edit stay', deskShift: 'Extend / shift room', deskShiftNow: 'Guest shifted room', deskShiftCancel: 'Room shift cancelled', deskCharge: 'Item added', deskEditCharge: 'Item changed', deskPay: 'Payment', deskRefund: 'Refund', deskVoidPayment: 'Payment cancelled',
-    deskPayAmount: 'Payment amount changed', deskBookingSave: 'Booking', deskBookingConfirm: 'Booking confirmed', deskBookingCancel: 'Booking cancelled', deskBookingCloseEdit: 'Cancellation changed', deskBookingReopen: 'Cancellation reversed', deskBookingUpdate: 'Booking changed', deskRoomStatus: 'Room status', deskServiceDone: 'Housekeeping',
+    deskPayAmount: 'Payment amount changed', deskPayEdit: 'Payment changed', deskBookingSave: 'Booking', deskBookingConfirm: 'Booking confirmed', deskBookingCancel: 'Booking cancelled', deskBookingCloseEdit: 'Cancellation changed', deskBookingReopen: 'Cancellation reversed', deskBookingUpdate: 'Booking changed', deskRoomStatus: 'Room status', deskServiceDone: 'Housekeeping',
     deskStock: 'Stock', deskExpenseSave: 'Expense', deskCommissionSave: 'Commission', deskCashMove: 'Cash moved', deskOwePay: 'Shop paid', deskOwePayRemove: 'Shop payment removed', deskIdMove: 'ID moved to another room', deskCashCount: 'Cash counted', deskCashRemove: 'Cash entry removed', deskIdSave: 'ID copy', deskItemSave: 'Item / price', deskItemBack: 'Item brought back', deskStaffSave: 'Team', deskApprove: 'Approval', deskKit: 'Free kit', deskBillEdit: 'Bill edited',
     deskOwnBillSave: 'Own bill', timer: 'Automatic (timer)', 'whatsapp-webhook': 'WhatsApp bot', join: 'Member joined (website)', book: 'Booking (website)' };
   function clAct(a) { return CL_ACT[a] || String(a || '').replace(/^desk/, '').replace(/([a-z])([A-Z])/g, '$1 $2') || 'Change'; }

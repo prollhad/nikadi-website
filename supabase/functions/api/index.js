@@ -3773,6 +3773,7 @@ function deskCore(db, hooks) {
     if (comp && DESK_COMP_HOSTS.indexOf(comp) < 0) fail('comp_host');
     var rate = comp ? 0 : money(req.rate); if (!comp && !(rate > 0)) fail('rate_required');
     var adv = comp || req.advance === '' || req.advance == null ? 0 : money(req.advance); if (isNaN(adv)) fail('invalid_amount');
+    var advL = adv > 0 ? payList(req, adv) : [];
     var disc = comp ? { discKind: '', discVal: 0 } : discIn(req, null);
     if (!req.newOk) { var sm = sameAs({ guest: guest, phone: phoneOk(req.phone), checkin: cin, checkout: cout }, '', '').filter(function (x) { return x.status !== 'Checked in'; }); if (sm.length) return { same: sm }; }
     var clash = roomClash(r.room, cin, cout); if (clash) clashFail(r.room, clash);
@@ -3783,8 +3784,7 @@ function deskCore(db, hooks) {
       notes: text(req.notes, 300), inBy: me.name, inAt: stamp(), outBy: '', outAt: '', booking: '', companions: companionsIn(req.companions, guests), comp: comp, compRef: comp ? text(req.compRef, 120) : '',
       waOk: consent(req.waOk), waOffers: consent(req.waOk) === 'Yes' ? consent(req.waOffers) : 'No' });
     if (adv > 0) {
-      if (METHODS.indexOf(req.method) < 0) fail('method_required');
-      db.add('payments', { id: id('P'), at: stamp(), stay: s.id, room: r.room, amount: adv, method: req.method, note: 'Paid at check-in', by: me.name, booking: '', ref: text(req.ref, 40) });
+      advL.forEach(function (x) { db.add('payments', { id: id('P'), at: stamp(), stay: s.id, room: r.room, amount: x.amount, method: x.method, note: 'Paid at check-in', by: me.name, booking: '', ref: x.ref }); });
     }
     recompute(s);
     db.set('rooms', r, { status: 'Occupied', stay: s.id, updated: stamp(), by: me.name });
@@ -4026,8 +4026,21 @@ function deskCore(db, hooks) {
     return { stay: stayView(s, me) };
   };
 
+  /* Paid partly in cash and partly by UPI, written in one go (owner, 2 Jan 2027): req.split = [{method, amount, ref}]. Each part is its own payment entry. */
+  function payList(req, total) {
+    if (!Array.isArray(req.split) || !req.split.length) { if (METHODS.indexOf(req.method) < 0) fail('method_required'); return [{ method: req.method, amount: total, ref: text(req.ref, 40) }]; }
+    var L = req.split.slice(0, 4).map(function (x) { return { method: String(x && x.method || ''), amount: money(x && x.amount), ref: text(x && x.ref, 40) }; }), seen = {};
+    L.forEach(function (x) { if (METHODS.indexOf(x.method) < 0) fail('method_required'); if (!(x.amount > 0) || seen[x.method]) fail('split_bad'); seen[x.method] = 1; });
+    if (total != null && L.reduce(function (a, x) { return a + x.amount; }, 0) !== total) fail('split_bad');
+    return L;
+  }
   api.pay = function (req) {
     var me = auth(req); needMgr(me);
+    if (Array.isArray(req.split) && req.split.length) {
+      var SL = payList(req, money(req.amount)), left = req.buy != null && req.buy !== '' ? Math.max(0, money(req.amount) - (money(req.buy) || 0)) : null, got = 0, res = null; // left = the part for the room
+      SL.forEach(function (x) { var q = Object.assign({}, req, { split: null, method: x.method, amount: x.amount, ref: x.ref }); if (left !== null) { q.buy = Math.max(0, x.amount - left); left = Math.max(0, left - x.amount); } res = api.pay(q); got += res.buy || 0; });
+      res.shared = null; res.buy = got; return res;
+    }
     var s = stay(req.id);
     if (s.comp) fail('comp_no_money');
     lockedOut(me, s);
@@ -4374,7 +4387,11 @@ function deskCore(db, hooks) {
     all[pot] = { amt: amt, at: at, seen: seen, first: o ? o.first : at, fseen: o ? o.fseen : seen };
     cfgSet('cashBase', JSON.stringify(all));
   }
-  function cashRebase() { var rows = cashRows(); POTS.forEach(function (p) { var b = cashBal(p, rows); if (b !== null) cashSetBase(p, b, rows); }); }
+  function cashFold(moving) { // records going to the archive: their amounts move into the base; the count date stays, so a later correction of a newer entry still counts
+    var all = cashBase(), rows = cashRows(), gone = {}, hit = false; Object.keys(moving).forEach(function (t) { moving[t].forEach(function (x) { if (x.id) gone[x.id] = 1; }); });
+    rows.forEach(function (r) { var b = all[r.pot]; if (gone[String(r.key).replace(/[+-]\d*$/, '')] && cashCounts(b, r)) { b.amt = (Number(b.amt) || 0) + r.amount; hit = true; } });
+    if (hit) cfgSet('cashBase', JSON.stringify(all));
+  }
   function seeOffice(me) { return me.role !== 'Receptionist'; } // the office total is for managers, directors and the owner
   function cashSums(me) { var rows = cashRows(); return { rec: cashBal(POTS[0], rows), off: seeOffice(me) ? cashBal(POTS[1], rows) : undefined }; }
   function cashManagers() { return db.all('staff').filter(function (s) { return yes(s.active) && (s.role === 'Manager' || s.role2 === 'Manager'); }).map(function (s) { return s.name; }); }
@@ -4786,6 +4803,26 @@ function deskCore(db, hooks) {
     return {};
   };
 
+  /* Edit a recorded payment: the amount, how it was paid, or this much cash and this much UPI (owner, 2 Jan 2027). The old entry is kept as voided; the date and time stay. */
+  api.payEdit = function (req) {
+    var me = auth(req); needMgr(me);
+    var p = find('payments', 'id', req.id) || fail('no_payment');
+    if (p.voided || p.method === FROM_ADV) fail('no_payment');
+    var neg = Number(p.amount) < 0, L = payList(Array.isArray(req.split) && req.split.length ? req : fail('split_bad'), null), tx = function (x) { return x.method + ' ₹' + x.amount + (x.ref ? ' (' + x.ref + ')' : ''); };
+    if (L.length === 1 && L[0].amount === Math.abs(Number(p.amount)) && L[0].method === p.method) fail('same_amount');
+    if (!text(req.reason, 200)) fail('reason_required');
+    if (p.stay) lockedOut(me, stay(p.stay));
+    var now = L.map(tx).join(' + '), was = p.method + ' ₹' + Math.abs(p.amount);
+    var g = gate(me, 'payEdit', req, (p.stay ? 'Room ' + p.room : 'Booking ' + p.booking) + ': change ' + (neg ? 'refund' : 'payment') + ' of ' + was + (p.ref ? ' (' + p.ref + ')' : '') + ', ' + p.at + ' to ' + now);
+    if (g) return g;
+    db.set('payments', p, { voided: 'Corrected to ' + now + ' by ' + who(me, req) + ' ' + stamp() + ': ' + text(req.reason, 120) });
+    L.forEach(function (x) { db.add('payments', { id: id('P'), at: p.at, stay: p.stay, room: p.room, amount: neg ? -x.amount : x.amount, method: x.method, note: text((p.note ? p.note + ' · ' : '') + 'corrected from ' + was, 120), by: p.by, booking: p.booking, ref: x.ref }); });
+    if (p.stay) { var s = stay(p.stay); recompute(s); afterChange(s, me, s.roomTotal); return { stay: stayView(s, me) }; }
+    var b = find('bookings', 'id', p.booking);
+    if (b) { recomputeBooking(b); db.all('stays').forEach(function (x) { if (x.booking === b.id) recompute(x); }); return { booking: bookingView(b, me) }; }
+    return {};
+  };
+
   api.checkOut = function (req) {
     var me = auth(req); needMgr(me);
     var s = stay(req.id);
@@ -5047,7 +5084,7 @@ function deskCore(db, hooks) {
       var m = /^(.*\/)(\d+)$/.exec(String(b.no)); if (!m) return;
       if (Number(m[2]) > (Number(cfgGet('billMax ' + m[1])) || 0)) cfgSet('billMax ' + m[1], m[2]);
     });
-    cashRebase(); // the cash totals no longer need the old records
+    cashFold(moving); // the cash totals no longer need the old records
     summarize(moving); // totals first: if anything fails after this, the records are still in the main Sheet (nothing lost)
     Object.keys(moving).forEach(function (t) { db.moveOut(t, moving[t]); moved[t] = moving[t].length; });
     return { moved: moved, cut: plan.cut };
@@ -7395,14 +7432,11 @@ function deskCore(db, hooks) {
       return { booking: bookingView(b, me) };
     }
     var amt = money(req.amount); if (!(amt > 0)) fail('advance_required');
-    if (METHODS.indexOf(req.method) < 0) fail('method_required');
-    var ref = text(req.ref, 40);
-    if ((req.method === 'UPI' || req.method === 'Bank transfer') && !ref) fail('ref_required');
-    if (ref && !req.refSure && refUsed(ref, b.id)) fail('ref_used'); // the same payment number is already on another booking: ask once
+    var PL = payList(req, amt); PL.forEach(function (x) { if ((x.method === 'UPI' || x.method === 'Bank transfer') && !x.ref) fail('ref_required'); if (x.ref && !req.refSure && refUsed(x.ref, b.id)) fail('ref_used'); }); // the same payment number is already on another booking: ask once
     db.set('bookings', b, { rooms: rooms.join(', '), roomsNeeded: rooms.length, status: 'Confirmed', confirmedBy: me.name, confirmedAt: stamp() });
     recomputeBooking(b);
     if (amt < Number(b.advanceDue)) db.set('bookings', b, { advanceSet: amt }); // the guest paid less than 50%: that is the agreed advance
-    db.add('payments', { id: id('P'), at: stamp(), stay: '', room: rooms.join(', '), amount: amt, method: req.method, note: 'Booking advance', by: me.name, booking: b.id, ref: ref });
+    PL.forEach(function (x) { db.add('payments', { id: id('P'), at: stamp(), stay: '', room: rooms.join(', '), amount: x.amount, method: x.method, note: 'Booking advance', by: me.name, booking: b.id, ref: x.ref }); });
     recomputeBooking(b);
     if (b.waOk === 'Yes') waQueue('booking', b.phone, b.guest, b.id);
     var wc = find('wachats', 'phone', String(b.phone || '')); if (wc && wc.important) db.set('wachats', wc, { important: '', readBy: me.name, readAt: stamp() }); // advance checked
@@ -7426,11 +7460,8 @@ function deskCore(db, hooks) {
     if (b.status !== 'Confirmed') fail('booking_closed');
     if (b.comp) fail('comp_no_money');
     var amt = money(req.amount); if (!(amt > 0)) fail('invalid_amount');
-    if (METHODS.indexOf(req.method) < 0) fail('method_required');
-    var ref = text(req.ref, 40);
-    if ((req.method === 'UPI' || req.method === 'Bank transfer') && !ref) fail('ref_required');
-    if (ref && !req.refSure && refUsed(ref, b.id)) fail('ref_used');
-    db.add('payments', { id: id('P'), at: stamp(), stay: '', room: b.rooms, amount: amt, method: req.method, note: text(req.note, 120) || 'Booking payment', by: me.name, booking: b.id, ref: ref });
+    var PL = payList(req, amt); PL.forEach(function (x) { if ((x.method === 'UPI' || x.method === 'Bank transfer') && !x.ref) fail('ref_required'); if (x.ref && !req.refSure && refUsed(x.ref, b.id)) fail('ref_used'); });
+    PL.forEach(function (x) { db.add('payments', { id: id('P'), at: stamp(), stay: '', room: b.rooms, amount: x.amount, method: x.method, note: text(req.note, 120) || 'Booking payment', by: me.name, booking: b.id, ref: x.ref }); });
     recomputeBooking(b);
     return { booking: bookingView(b, me) };
   };
@@ -7700,7 +7731,7 @@ function deskCore(db, hooks) {
   };
 
   /* ================= Approvals ================= */
-  var APPROVABLE = ['laundryEdit', 'laundryDelete', 'editCharge', 'refund', 'voidPayment', 'payAmount', 'updateStay', 'bookingUpdate', 'discount', 'bookingCancel', 'bookingCloseEdit', 'bookingReopen', 'bookingRefund', 'undoCheckout', 'undoCheckin', 'shift'];
+  var APPROVABLE = ['laundryEdit', 'laundryDelete', 'editCharge', 'refund', 'voidPayment', 'payAmount', 'payEdit', 'updateStay', 'bookingUpdate', 'discount', 'bookingCancel', 'bookingCloseEdit', 'bookingReopen', 'bookingRefund', 'undoCheckout', 'undoCheckin', 'shift'];
   function reqView(r) { return { id: r.id, at: r.at, by: r.by, type: r.type, summary: r.summary, reason: r.reason, status: r.status, decidedBy: r.decidedBy, decidedAt: r.decidedAt, decisionNote: r.decisionNote }; }
   api.requests = function (req) {
     var me = auth(req); needMgr(me);

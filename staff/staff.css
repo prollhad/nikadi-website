@@ -1099,3 +1099,5 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 button.kpi{width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;align-content:start}button.kpi:active{opacity:.8}
 .owe-t{font-size:1.05rem}.owe-t,.owe-t b{color:var(--gold-hi)}.owek .btns{margin:4px 0 0}
 button.kpi{position:relative}button.kpi::after{content:"›";position:absolute;right:14px;bottom:10px;font-size:1.4rem;line-height:1;color:var(--gold-hi)}
+.split .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.split{margin-top:6px}.split .small{margin:6px 0 0}input[readonly].input{opacity:.75}
+[data-seg="method"]:has(button:nth-child(5)){grid-auto-flow:row;grid-template-columns:repeat(6,1fr)}[data-seg="method"] button:nth-child(-n+3):nth-last-child(n+3){grid-column:span 2}[data-seg="method"]:has(button:nth-child(5)) button:nth-child(n+4){grid-column:span 3;border-top:1px solid var(--line)}[data-seg="method"]:has(button:nth-child(5)) button:nth-child(3){border-right:0}
