@@ -1701,11 +1701,12 @@ function deskCore(db, hooks) {
       var byMethod = {};
       METHODS.forEach(function (m) { byMethod[m] = 0; });
       pays.forEach(function (p) { byMethod[p.method] = (byMethod[p.method] || 0) + Number(p.amount || 0); });
-      var inHouse = Object.keys(stays).map(function (k) { return stays[k]; });
+      var inHouse = Object.keys(stays).map(function (k) { return stays[k]; }), buyIn = 0;
+      db.all('purchases').forEach(function (p) { if (!p.removed) buyPays(p).forEach(function (x) { if (String(x.at).slice(0, 10) === t) { buyIn += Number(x.amount || 0); byMethod[x.method] = (byMethod[x.method] || 0) + Number(x.amount || 0); } }); });
       out.summary = {
-        collected: pays.reduce(function (a, p) { return a + Number(p.amount || 0); }, 0), byMethod: byMethod,
-        bought: db.all('purchases').filter(function (p) { return !p.removed; }).reduce(function (a, p) { return a + buyPays(p).reduce(function (n, x) { return n + (String(x.at).slice(0, 10) === t ? Number(x.amount || 0) : 0); }, 0); }, 0),
-        outstanding: inHouse.reduce(function (a, s) { return a + Math.max(0, Number(s.balance || 0) + (owedBuy[s.id] || 0)); }, 0),
+        collected: pays.reduce(function (a, p) { return a + Number(p.amount || 0); }, 0) + buyIn, byMethod: byMethod,
+        bought: buyIn,
+        outstanding: parties(inHouse).reduce(function (a, g) { return a + Math.max(0, g.reduce(function (n, s) { return n + Number(s.balance || 0) + (owedBuy[s.id] || 0); }, 0)); }, 0), // one guest with several rooms counts as one
         guests: inHouse.reduce(function (a, s) { return a + Number(s.guests || 0); }, 0)
       };
       out.cash = cashSums(me);
@@ -3944,6 +3945,42 @@ function deskCore(db, hooks) {
   function owesView(me) {
     return owesNow().map(function (x) { return { shop: x.shop, owed: x.owed, got: x.got, list: x.list, pays: x.pays.slice(-10).reverse().map(function (p) { return { id: p.id, at: p.at, amount: Number(p.amount), pot: p.pot, ref: p.ref, note: p.note, by: p.by, fix: can(me, 'approve') || (p.by === me.name && String(p.at).slice(0, 10) === today()) }; }) }; });
   }
+  /* ---- Today page: what was collected (one line per payment, first one first) and who still has to pay (one card per guest, all rooms) (owner, 2 Jan 2027) ---- */
+  function parties(list) { // stays of the same guest together
+    var G = []; list.forEach(function (s) { var g = G.filter(function (x) { return x.some(function (y) { return sameParty(y, s); }); })[0]; if (g) g.push(s); else G.push([s]); });
+    G.forEach(function (g) { g.sort(function (a, b) { return Number(a.room) - Number(b.room); }); }); return G;
+  }
+  api.collected = function (req) {
+    var me = auth(req); if (!isMgr(me)) fail('not_allowed');
+    var d = isYmd(String(req.date || '')) ? String(req.date) : today(), M = {}, out = [], S = {}, B = {};
+    function st(i) { return i ? S[i] || (S[i] = find('stays', 'id', i) || {}) : {}; } function bk(i) { return i ? B[i] || (B[i] = find('bookings', 'id', i) || {}) : {}; }
+    function add(x, s, b, room, amt, what) { // money taken in one go for several rooms or things is one payment
+      var who = s.phone || b.phone || s.id || b.id || '', k = [x.at, x.method, x.ref || '', x.by, who, amt < 0 ? 'r' : ''].join('|'), e = M[k];
+      if (!e) { e = M[k] = { at: x.at, guest: s.guest || b.guest || '', rooms: [], amount: 0, method: x.method, ref: x.ref || '', by: x.by || '', booking: s.id ? '' : b.id || '', stay: s.id || '', parts: [] }; out.push(e); }
+      e.amount += amt; String(room || '').split(/\s*,\s*/).forEach(function (r) { if (r && e.rooms.indexOf(Number(r)) < 0) e.rooms.push(Number(r)); }); e.parts.push({ room: String(room || ''), amount: amt, what: what });
+    }
+    db.all('payments').forEach(function (p) { if (p.method !== FROM_ADV && !p.voided && String(p.at).slice(0, 10) === d) add(p, st(p.stay), bk(p.booking), p.room, Number(p.amount || 0), String(p.note || '').replace(/(^| · )Part of ₹.*$/, '')); });
+    db.all('purchases').forEach(function (p) { if (!p.removed) buyPays(p).forEach(function (x) { if (String(x.at).slice(0, 10) === d) add(x, st(p.stay), {}, p.room, Number(x.amount || 0), 'Purchased for the guest: ' + p.what); }); });
+    out.sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; }); out.forEach(function (e) { e.rooms.sort(function (a, b) { return a - b; }); });
+    var by = {}; out.forEach(function (e) { by[e.method] = (by[e.method] || 0) + e.amount; });
+    return { date: d, today: today(), total: out.reduce(function (a, e) { return a + e.amount; }, 0), byMethod: by, list: out };
+  };
+  api.dues = function (req) {
+    var me = auth(req); if (!isMgr(me)) fail('not_allowed');
+    var M = buyDueMap(), all = db.all('stays'), now = all.filter(function (s) { return s.status === 'In house'; }), old = all.filter(function (s) { return s.status === 'Checked out' && !s.comp; }), out = [];
+    function one(g, here) {
+      var due = g.reduce(function (a, s) { return a + Number(s.balance || 0) + (M[s.id] || 0); }, 0); if (Math.abs(due) < 1) return;
+      out.push({ guest: g[0].guest, phone: g[0].phone, here: here, due: due, at: g.reduce(function (a, s) { var x = String(s.inAt || s.checkin); return !a || x < a ? x : a; }, ''), rooms: g.map(function (s) {
+        return { stay: s.id, room: Number(s.room), checkin: s.checkin, checkout: s.checkout, nights: Number(s.nights || 0), total: Number(s.roomTotal || 0), discount: Number(s.discount || 0), comp: s.comp || '',
+          extras: s.comp ? [] : chargesOf(s.id).filter(function (c) { return c.free !== 'Yes' && Number(c.total); }).map(function (c) { return { what: (c.mats ? c.mats + ' × ' + c.item + ' · ' + c.nights + ' nights' : c.qty + ' × ' + c.item), amount: Number(c.total) }; }),
+          bought: boughtOf(s.id).map(function (p) { return { what: p.what, amount: Number(p.amount || 0) }; }), pays: paymentsOf(s.id).map(function (p) { return { at: p.at, method: p.method === FROM_ADV ? 'Advance' : p.method, amount: Number(p.amount || 0) }; }).concat([].concat.apply([], boughtOf(s.id).map(function (p) { return buyPays(p).map(function (x) { return { at: x.at, method: x.method, amount: Number(x.amount) }; }); }))), due: Number(s.balance || 0) + (M[s.id] || 0) };
+      }) });
+    }
+    parties(now).forEach(function (g) { one(g, true); });
+    parties(old.filter(function (s) { return Math.abs(Number(s.balance || 0) + (M[s.id] || 0)) >= 1; })).forEach(function (g) { one(g, false); });
+    out.sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; });
+    return { list: out };
+  };
   api.owes = function (req) { var me = auth(req); if (!isMgr(me)) fail('not_allowed'); return { list: owesView(me) }; };
   api.owePay = function (req) {
     var me = auth(req); if (!isMgr(me)) fail('not_allowed');

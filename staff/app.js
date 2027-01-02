@@ -1667,6 +1667,50 @@
     var c = S.st.summary && S.st.summary.cash || S.st.cash; if (!c) return '';
     return '<button type="button" class="cashrow" data-go="cash"><span><small>Cash in Reception</small><b' + (c.rec < 0 ? ' class="warn-t"' : '') + '>' + (c.rec === null ? 'Write it' : cashAmt(c.rec)) + '</b></span>' + (c.off !== undefined ? '<span><small>Cash in Office</small><b' + (c.off < 0 ? ' class="warn-t"' : '') + '>' + (c.off === null ? 'Write it' : cashAmt(c.off)) + '</b></span>' : '') + '<i aria-hidden="true">›</i></button>';
   }
+  /* ---------- Today: what was collected, and who still has to pay (owner, 2 Jan 2027) ---------- */
+  function payTime(at) { return dShort(String(at).slice(0, 10)) + tShort(at).replace(/^[^,]*/, ''); } // always with the date: 2 Jan, 10:32 AM
+  function roomsText(R) { return !R.length ? '' : (R.length > 1 ? 'Rooms ' : 'Room ') + R.join(', ').replace(/, (\d+)$/, ' and $1'); }
+  function openPast(id) { var b = openSheet('Room and bill'); b.innerHTML = '<div class="loading">Loading…</div>'; loadStay(b, id); }
+  function openCollected() {
+    var body = openSheet('Collected'), how = 'All';
+    function load(d) { body.innerHTML = '<div class="loading">Loading…</div>'; api('deskCollected', { date: d || '' }).then(draw, function (e) { body.innerHTML = '<p class="err">' + esc(errText(e)) + '</p>'; }); }
+    function draw(r) {
+      var ms = Object.keys(r.byMethod); if (how !== 'All' && ms.indexOf(how) < 0) how = 'All';
+      var L = r.list.map(function (x, i) { return Object.assign({ no: i + 1 }, x); }).filter(function (x) { return how === 'All' || x.method === how; });
+      body.innerHTML = '<div class="mbar"><button class="btn btn-quiet sm" type="button" id="cd-p" aria-label="The day before">‹</button><b>' + (r.date === r.today ? 'Today, ' : '') + esc(dShort(r.date)) + '</b><button class="btn btn-quiet sm" type="button" id="cd-n" aria-label="The next day"' + (r.date >= r.today ? ' disabled' : '') + '>›</button></div>' +
+        '<div class="calc">' + (how === 'All' ? 'Collected' : esc(how)) + ': <b>' + inr(how === 'All' ? r.total : r.byMethod[how]) + '</b>' + (how === 'All' && ms.length > 1 ? '<br><small>' + ms.map(function (m) { return esc(m) + ' ' + inr(r.byMethod[m]); }).join(' · ') + '</small>' : '') + '</div>' + (ms.length > 1 ? seg('cd-m', ['All'].concat(ms), how) : '') +
+        (L.length ? '<div class="list">' + L.map(function (x) {
+          var back = x.amount < 0, many = x.parts.length > 1;
+          return '<div class="bl' + (x.stay || x.booking ? ' tap' : '') + '" data-i="' + (x.no - 1) + '"><span class="t">' + x.no + '. ' + esc(x.guest || 'Guest') + (x.rooms.length ? ' · ' + roomsText(x.rooms) : '') + '</span><span class="d"><b>' + esc(payTime(x.at)) + ' · ' + (back ? 'Given back · ' : '') + esc(x.method) + '</b>' + (x.ref ? ' · Ref ' + esc(x.ref) : '') + '<br>Taken by ' + esc(x.by) +
+            x.parts.map(function (p) { var w = p.what.replace(/^(Purchased for the guest): (.*)$/, function (a, b, c) { var n = NikadiBill.buyName(c); return n.t + (n.d ? ': ' + n.d + ' (' + n.day + ')' : ', purchased for the guest'); }); return many || w ? '<br>' + (many && p.room ? 'Room ' + esc(p.room) + ': ' : '') + (many ? inr(Math.abs(p.amount)) + (w ? ' · ' : '') : '') + esc(w) : ''; }).join('') + '</span><span class="a ' + (back ? 'c-minus' : 'c-plus') + '">' + (back ? '−' : '') + inr(Math.abs(x.amount)) + '</span></div>';
+        }).join('') + '</div>' : '<p class="small">Nothing was collected on this day.</p>');
+      $('#cd-p', body).onclick = function () { load(addDays(r.date, -1)); }; $('#cd-n', body).onclick = function () { load(addDays(r.date, 1)); };
+      wireSegs(body, function () { how = segVal(body, 'cd-m'); draw(r); });
+      $$('[data-i].tap', body).forEach(function (b) { b.onclick = function () { var x = r.list[+b.dataset.i]; if (x.stay) openPast(x.stay); else openBooking(x.booking); }; });
+    }
+    load('');
+  }
+  function openDues() {
+    var body = openSheet('Who still has to pay'); body.innerHTML = '<div class="loading">Loading…</div>';
+    api('deskDues', {}).then(function (r) {
+      var A = r.list.filter(function (x) { return x.here && x.due > 0; }), B = r.list.filter(function (x) { return !x.here && x.due > 0; }), C = r.list.filter(function (x) { return x.due < 0; });
+      function sum(L) { return L.reduce(function (a, x) { return a + Math.abs(x.due); }, 0); }
+      function card(x) {
+        var many = x.rooms.length > 1, paid = []; // one payment for several rooms is one line
+        x.rooms.forEach(function (z) { z.pays.forEach(function (p) { var h = paid.filter(function (y) { return y.at === p.at && y.method === p.method && (y.amount < 0) === (p.amount < 0); })[0]; if (!h) paid.push(h = { at: p.at, method: p.method, amount: 0, rooms: [] }); h.amount += p.amount; if (h.rooms.indexOf(z.room) < 0) h.rooms.push(z.room); }); });
+        paid.sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; });
+        return '<div class="cpk owek"><h3>' + esc(x.guest) + '</h3><p class="owe-a"><b>' + inr(Math.abs(x.due)) + '</b> ' + (x.due > 0 ? 'to pay' : 'paid too much') + ' · ' + roomsText(x.rooms.map(function (z) { return z.room; })) + '</p>' + x.rooms.map(function (z) {
+          function l(t, d, a) { return '<div class="owe-l"><span>' + t + (d ? '<small>' + d + '</small>' : '') + '</span><b>' + a + '</b></div>'; }
+          return l('Room ' + z.room + ' · ' + nn(z.nights), esc(dShort(z.checkin)) + ' to ' + esc(dShort(z.checkout)) + (z.discount ? ' · after discount ' + inr(z.discount) : '') + (z.comp ? ' · free stay' : ''), inr(z.total)) +
+            z.extras.map(function (e) { return l(esc(e.what), many ? 'Room ' + z.room : 'Extra', inr(e.amount)); }).join('') +
+            z.bought.map(function (e) { var n = NikadiBill.buyName(e.what); return l(esc(n.t), (n.d ? esc(n.d) + ' · ' + esc(n.day) : 'Purchased for the guest') + (many ? ' · Room ' + z.room : ''), inr(e.amount)); }).join('');
+        }).join('') + paid.map(function (p) { return '<div class="owe-l"><span>' + (p.amount < 0 ? 'Given back · ' : 'Paid · ') + esc(p.method) + '<small>' + esc(payTime(p.at)) + (many ? ' · ' + roomsText(p.rooms) : '') + '</small></span><b><span class="' + (p.amount < 0 ? 'c-minus' : 'c-plus') + '">' + (p.amount < 0 ? '+ ' : '− ') + inr(Math.abs(p.amount)) + '</span></b></div>'; }).join('') + '<div class="owe-l owe-t"><span>' + (x.due > 0 ? 'Still to pay' : 'To give back') + '</span><b>' + inr(Math.abs(x.due)) + '</b></div><div class="btns">' + x.rooms.map(function (z) { return '<button class="btn btn-line" type="button" data-st="' + esc(z.stay) + '">Open room ' + z.room + '</button>'; }).join('') + '</div></div>';
+      }
+      body.innerHTML = '<div class="calc">Guests in house have to pay: <b>' + inr(sum(A)) + '</b></div>' + (A.length ? A.map(card).join('') : '<p class="small">Everyone staying now has paid.</p>') +
+        (B.length ? '<h3 class="idc-h">Checked out, not fully paid · ' + inr(sum(B)) + '</h3>' + B.map(card).join('') : '') + (C.length ? '<h3 class="idc-h">Paid too much · ' + inr(sum(C)) + '</h3>' + C.map(card).join('') : '');
+      $$('[data-st]', body).forEach(function (b) { b.onclick = function () { openPast(b.dataset.st); }; });
+    }, function (e) { body.innerHTML = '<p class="err">' + esc(errText(e)) + '</p>'; });
+  }
   /* ---------- Shops we owe: bought for guests, not paid to the shop yet ---------- */
   function oweStrip() {
     var L = (S.st.owes || []).filter(function (x) { return x.owed > 0; }), t = L.reduce(function (a, x) { return a + x.owed; }, 0); if (!t) return '';
@@ -3177,12 +3221,13 @@
       '<div class="kpi c-arr"><span>Arriving</span><b>' + st.arrivals.length + '</b><small>booked arrivals</small></div>' +
       '<div class="kpi c-out"><span>Leaving</span><b>' + leaving.length + '</b><small>check-out by 9 AM</small></div>' +
       '<div class="kpi c-dirty"><span>To clean</span><b>' + dirty.length + '</b><small>' + (st.rooms.length - inHouse.length - dirty.length) + ' rooms ready</small></div>' +
-      '<div class="kpi cash"><span>Collected today</span><b>' + inr(sm.collected) + '</b><small>' + st.methods.filter(function (m) { return sm.byMethod[m]; }).map(function (m) { return m + ' ' + inr(sm.byMethod[m]); }).join(' · ') + (sm.bought ? '<br>+ ' + inr(sm.bought) + ' for guest purchases' : '') + '</small></div>' +
-      '<div class="kpi cash"><span>Still due</span><b>' + inr(sm.outstanding) + '</b><small>from guests in house</small></div></div>' + cashStrip() + oweStrip() +
+      '<button type="button" class="kpi cash tap" id="k-in"><span>Collected today</span><b>' + inr(sm.collected) + '</b><small>' + st.methods.filter(function (m) { return sm.byMethod[m]; }).map(function (m) { return m + ' ' + inr(sm.byMethod[m]); }).join(' · ') + (sm.bought ? '<br>with ' + inr(sm.bought) + ' for guest purchases' : '') + '</small></button>' +
+      '<button type="button" class="kpi cash tap" id="k-due"><span>Still due</span><b>' + inr(sm.outstanding) + '</b><small>from guests in house</small></button></div>' + cashStrip() + oweStrip() +
       '<div class="dash"><div class="dcol">' + arrivals + leavingP + stayingP + '</div><div class="dcol">' + apprP + pendingP + buyP + recentP + '</div></div>' +
       '<p class="small">Every entry is saved in the Google Sheet with the name of the person who made it.</p>';
     $('#rf', v).onclick = function () { refresh(this); };
     $('#nb', v).onclick = function () { openBookingForm(null); };
+    $('#k-in', v).onclick = function () { openCollected(); }; $('#k-due', v).onclick = openDues;
     wireLauPanel(v); wireCouponPanel(v); $$('[data-owe]', v).forEach(function (b) { b.onclick = openOwes; });
     if ($('#hereBox', v)) { loadHere(); if (!hereTimer) hereTimer = setInterval(loadHere, 60000); }
     $$('[data-room]', v).forEach(function (b) { b.onclick = function () { openRoom(Number(b.dataset.room)); }; });
